@@ -1,0 +1,79 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>YoboLabs — Jira Live</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='88'>🍰</text></svg>">
+<link rel="stylesheet" href="/static/vendor/tom-select.min.css">
+<link rel="stylesheet" href="/static/css/app.css">
+</head><body>
+<header><h1>YoboLabs — Jira Live <span class="live">● LIVE · EDITABLE</span></h1>
+<div class="meta">Fetched <b>{{ now }}</b> · {{ countinfo }} · edits write straight to Jira · <a href="{{ jira_url }}">{{ jira_url }}</a></div>
+{{ errbanner|safe }}
+<div class="qvrow"><span class="lbl">Quick views:</span>{{ qvbtns|safe }}
+  <span id="savedviews"></span>
+  <button type="button" class="savebtn" onclick="saveView()"><i data-lucide="plus"></i>Save current view</button>
+  <button type="button" class="newbtn" onclick="openNew()" style="margin-left:auto"><i data-lucide="ticket-plus"></i>New ticket</button></div>
+<div class="gsrow">
+  <div class="gsbox"><i data-lucide="search"></i>
+    <input id="gsearch" type="search" value="{{ gsearch_val }}" placeholder="Search all tickets by summary…" onkeydown="if(event.key==='Enter')globalSearch()">
+    <label class="gsdesc" title="Also match the ticket description"><input type="checkbox" id="gsdesc"{{ gsdesc_checked|safe }}> include description</label>
+  </div>
+  <button type="button" class="gsbtn" onclick="globalSearch()"><i data-lucide="search"></i>Search</button>
+</div>
+<form class="controls" method="get" action="/" onsubmit="showLoading()">
+  <input type="text" name="jql" value="{{ jql }}" style="min-width:420px;flex:1" placeholder="JQL, e.g. project = YOBO ORDER BY created DESC">
+  <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--ink-soft);white-space:nowrap">Limit <select class="maxsel" name="max">{{ maxopts|safe }}</select></label>
+  <button type="submit"><i data-lucide="refresh-cw"></i>Run</button>
+</form>
+<div class="controls">
+  <input id="q" type="search" placeholder="🔍 Search within results (instant)…" oninput="filt()" title="Instantly filters the rows already loaded below — no reload. Type any text (key, summary, assignee…) to narrow the visible list.">
+  <select id="statusFilter" onchange="filt()"><option value="">All statuses</option>{{ opts|safe }}</select>
+  <select id="fixfilter" class="favsel" onchange="applyFilters()"><option value="">Fix version…</option>{{ vfopts|safe }}</select>
+  <select id="compfilter" class="compfilter" multiple>{{ comp_filter_opts|safe }}</select>
+  <button type="button" class="applybtn" onclick="applyFilters()"><i data-lucide="filter"></i>Filter</button>
+  {{ clear_cta|safe }}
+  <span class="count" id="count" style="color:var(--ink-soft);font-size:12px;margin-left:auto"></span>
+</div>
+<div class="chips">{{ chips|safe }}</div>
+<div class="bulkbar" id="bulkbar"><b id="selcount">0 selected</b>
+  <select id="bulkver"><option value="">⤳ set fix version to…</option>{{ vopts|safe }}</select>
+  <button type="button" id="bulkbtn" onclick="bulkApply()"><i data-lucide="check-check"></i>Apply to selected</button>
+  <span id="bulkprog" class="prog"><span class="spin"></span><span id="progtxt"></span></span></div>
+</header>
+<div class="wrap"><table id="t"><thead><tr>
+<th class="selh"><input type="checkbox" id="selall" title="select all visible"></th><th>Key</th><th>Type</th><th>Summary</th><th>Status</th><th>Priority</th><th>Assignee</th><th>Reporter</th>
+<th>Components</th><th>Labels</th><th>Fix Version/s (editable)</th><th>Resolution</th><th>Created</th><th>Updated</th><th>Due</th><th>Description</th>
+</tr></thead><tbody>{{ rows|safe }}</tbody></table></div>
+<div id="newModal" class="modal-bg" onclick="if(event.target===this)closeNew()">
+  <div class="modal" role="dialog" aria-modal="true" aria-label="Create ticket">
+    <div class="modal-h"><span class="modal-t"><i data-lucide="ticket-plus"></i> Create ticket</span><button type="button" class="modal-x" onclick="closeNew()" aria-label="Close"><i data-lucide="x"></i></button></div>
+    <div class="modal-b">
+      <label class="fld"><span>Summary <em>*</em></span><input id="nt-sum" type="text" maxlength="255" placeholder="Short, descriptive title…"></label>
+      <label class="fld"><span>Description</span><textarea id="nt-desc" rows="4" placeholder="Steps, context, acceptance criteria…"></textarea></label>
+      <div class="fld-row">
+        <label class="fld"><span>Type</span><select id="nt-type">{{ type_opts|safe }}</select></label>
+        <label class="fld"><span>Fix version</span><select id="nt-fix"><option value="">— none —</option>{{ create_ver_opts|safe }}</select></label>
+      </div>
+      <div class="fld-row">
+        <label class="fld"><span>Component</span><select id="nt-comp"><option value="">— none —</option>{{ comp_opts|safe }}</select></label>
+        <label class="fld"><span>Assignee</span><select id="nt-asg"><option value="">— unassigned —</option>{{ user_opts|safe }}</select></label>
+      </div>
+      <label class="fld"><span>Attachments</span><input id="nt-file" type="file" multiple></label>
+    </div>
+    <div class="modal-f"><button type="button" class="btn-ghost" onclick="closeNew()">Cancel</button>
+      <button type="button" id="nt-submit" onclick="submitNew()"><i data-lucide="check"></i>Create ticket</button></div>
+  </div>
+</div>
+<div id="loadingOverlay"><div class="load-card"><span class="spin-lg"></span><span>Loading…</span></div></div>
+<div id="confirmModal" class="modal-bg" onclick="if(event.target===this)confirmResolve(false)">
+  <div class="modal modal-sm" role="dialog" aria-modal="true">
+    <div class="modal-h"><span class="modal-t" id="cf-title">Confirm</span><button type="button" class="modal-x" onclick="confirmResolve(false)" aria-label="Close"><i data-lucide="x"></i></button></div>
+    <div class="modal-b" id="cf-body"></div>
+    <div class="modal-f"><button type="button" class="btn-ghost" onclick="confirmResolve(false)">Cancel</button>
+      <button type="button" id="cf-ok" onclick="confirmResolve(true)">Confirm</button></div>
+  </div>
+</div>
+<div id="toast"></div>
+<script src="/static/vendor/tom-select.complete.min.js"></script>
+<script src="/static/vendor/sweetalert2.all.min.js"></script>
+<script src="/static/vendor/lucide.min.js"></script>
+<script>window.APP={maxr: {{ maxr }}, jira: {{ jira_url|tojson }}};</script>
+<script src="/static/js/app.js"></script></body></html>

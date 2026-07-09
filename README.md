@@ -4,8 +4,13 @@ A lightweight local tool for browsing and bulk-editing Jira (Server / Data Cente
 from a fast web page — no Jira admin, no plugins. Built for the **YOBO** project workflow
 (release / fix-version management) but works against any Jira Server instance.
 
-The whole app is a single Python file (`live_server.py`): it serves a live web UI **and**
+The app is a small **FastAPI** service (the `app/` package): it serves a live web UI **and**
 talks to the Jira REST API. Your token stays server-side and is never sent to the browser.
+
+> **Architecture note:** the tool originally lived in one file (`live_server.py`). It has
+> been split into a proper package so features are easy to add safely. `live_server.py` is
+> kept only as a **deprecated fallback** and will be removed once the FastAPI version has
+> proven itself in daily use — see [Project structure](#project-structure).
 
 ## Features
 
@@ -24,8 +29,9 @@ talks to the Jira REST API. Your token stays server-side and is never sent to th
 Requires Python 3.9+.
 
 ```bash
-# 1. install the one dependency
-pip3 install -r requirements.txt
+# 1. create a virtualenv and install dependencies
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
 
 # 2. configure credentials
 cp .env.example .env        # then edit .env with your JIRA_URL + JIRA_TOKEN
@@ -39,12 +45,35 @@ Get a **Personal Access Token** in Jira: *Profile → Personal Access Tokens →
 ## Run
 
 ```bash
-python3 live_server.py
+# FastAPI app (recommended)
+.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8765
+# or equivalently:  .venv/bin/python -m app.main
 # then open http://127.0.0.1:8765/
 ```
 
 The page defaults to the current release view; use the JQL box / quick views / dropdowns to
 navigate. Edits write straight to Jira.
+
+Override host/port/db via environment variables: `HOST`, `PORT`, `DB_PATH`.
+
+### Tests
+
+```bash
+.venv/bin/pip install pytest httpx
+.venv/bin/python -m pytest -q
+```
+
+The suite runs fully offline (Jira is mocked). It includes a **parity** check that the
+FastAPI rendering produces byte-identical HTML fragments to the legacy `live_server.py`,
+plus smoke tests for routing, templating, static files, and the write endpoints.
+
+### Legacy fallback
+
+The pre-refactor monolith still runs if ever needed:
+
+```bash
+.venv/bin/python live_server.py   # deprecated — same UI, single file
+```
 
 ## Configuration
 
@@ -59,20 +88,38 @@ Config is read from real environment variables first, then from `.env`:
 ## Project structure
 
 ```
-jira management/
-├── live_server.py        # the app — web UI + Jira backend
-├── .env                  # your credentials (git-ignored, never committed)
-├── .env.example          # template for others
+jira-management/
+├── app/                      # the FastAPI application
+│   ├── main.py               # app wiring: routes, static mount, startup
+│   ├── config.py             # env/.env loading, paths, constants
+│   ├── jira_client.py        # Jira REST layer: session, retry, caches, reads + writes
+│   ├── rendering.py          # builds the HTML fragments the template needs
+│   ├── templating.py         # the Jinja2 environment
+│   ├── db.py                 # SQLite scaffold (connection + migration runner, no tables yet)
+│   ├── routes/
+│   │   ├── views.py          # GET /  — the live issue table
+│   │   └── api.py            # POST /api/*  — fixversion, bulk, create-issue, attach
+│   └── templates/
+│       └── index.html        # the page (Jinja2), was an inline Python string
+├── static/
+│   ├── css/app.css           # extracted styles
+│   ├── js/app.js             # extracted frontend JS
+│   └── vendor/               # Tom Select, SweetAlert2, Lucide
+├── tests/
+│   └── test_smoke.py         # parity vs monolith + routing/template/static/api smoke
+├── live_server.py            # DEPRECATED single-file version (kept as fallback)
+├── data/                     # SQLite db lives here (git-ignored)
+├── logs/                     # audit logs (git-ignored)
+├── .env / .env.example       # credentials (real one git-ignored)
 ├── requirements.txt
 ├── README.md
-├── logs/                 # audit logs + local data (git-ignored)
-└── scripts/              # optional CLI helpers
-    ├── jira.sh           # quick Jira reads/updates from the terminal
-    ├── gen_html.py       # one-off static HTML report generator
-    ├── ut_to_pv.sh       # bulk: "Under Testing" → "Pending Verification" (2-hop)
-    ├── rfd_to_pv.sh      # bulk: "Ready for Deploy" → "Pending Verification" (1-hop)
-    ├── run_batches.sh    # loop ut_to_pv in batches
-    └── run_batches_rfd.sh# loop rfd_to_pv in batches
+└── scripts/                  # optional CLI helpers
+    ├── jira.sh               # quick Jira reads/updates from the terminal
+    ├── gen_html.py           # one-off static HTML report generator
+    ├── ut_to_pv.sh           # bulk: "Under Testing" → "Pending Verification" (2-hop)
+    ├── rfd_to_pv.sh          # bulk: "Ready for Deploy" → "Pending Verification" (1-hop)
+    ├── run_batches.sh        # loop ut_to_pv in batches
+    └── run_batches_rfd.sh    # loop rfd_to_pv in batches
 ```
 
 ## Security

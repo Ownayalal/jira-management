@@ -1,0 +1,116 @@
+"""Builds the context (HTML fragments + scalars) that templates/index.html renders.
+
+This is the body of the old `render()` with the trailing HTML f-string removed:
+instead of returning one big string, it returns a dict the Jinja template fills in.
+The fragment-building logic (rows, chips, option lists) is unchanged, so output
+is identical to the monolith.
+"""
+import re, datetime, urllib.parse
+from collections import Counter
+
+import requests
+
+from .config import JIRA_URL
+from . import jira_client as jc
+from .jira_client import esc, fmt_dt, names, user, STATUS_COLORS, PRI_COLORS
+
+
+def build_context(jql, maxr):
+    try:
+        vopts = jc.project_versions()
+    except Exception:
+        vopts = ""
+    # Options for the "New ticket" form (each guarded so a hiccup never blanks the page).
+    try: comp_opts = jc.component_options()          # clean (nothing pre-selected) — for the create modal
+    except Exception: comp_opts = ""
+    # Which components are already filtered in the current JQL? Pre-select them in the filter dropdown.
+    _mc = re.search(r'component\s+in\s*\(([^)]*)\)', jql, re.I)
+    if _mc:
+        comp_sel = re.findall(r'"([^"]+)"', _mc.group(1))
+    else:
+        _mc1 = re.search(r'component\s*=\s*"([^"]+)"', jql, re.I)
+        comp_sel = [_mc1.group(1)] if _mc1 else []
+    try: comp_filter_opts = jc.component_options(comp_sel)   # pre-selected — for the filter
+    except Exception: comp_filter_opts = ""
+    # Global summary search — pre-fill the box + "include description" from the current JQL.
+    _mgs = re.search(r'summary\s*~\s*"([^"]+)"', jql, re.I)
+    gsearch_val = _mgs.group(1) if _mgs else ""   # raw — the template auto-escapes it
+    gsdesc_checked = " checked" if re.search(r'description\s*~', jql, re.I) else ""
+    try: user_opts = jc.assignable_users()
+    except Exception: user_opts = ""
+    try: type_opts = jc.project_issue_types()
+    except Exception: type_opts = '<option value="Story" selected>Story</option>'
+    try: create_ver_opts = jc.all_unreleased_version_options()
+    except Exception: create_ver_opts = ""
+    err = ""; issues = []; total = 0
+    try:
+        data = jc.jira_search(jql, maxr); issues = data["issues"]; total = data.get("total", len(issues))
+    except requests.exceptions.HTTPError as e:
+        err = f"JQL error ({e.response.status_code}): " + (e.response.text[:400] if e.response is not None else "")
+    except Exception as e:
+        err = f"Jira fetch failed: {e}"
+    cnt = Counter(i["fields"]["status"]["name"] for i in issues)
+    chips = "".join(f'<span class="chip" style="background:{STATUS_COLORS.get(s,"#42526e")}">{esc(s)} <b>{n}</b></span>' for s,n in cnt.most_common())
+    rows = []
+    for it in issues:
+        f = it["fields"]; k = it["key"]; st = f["status"]["name"]
+        pri = (f.get("priority") or {}).get("name","")
+        desc = f.get("description") or ""
+        desc_cell = f'<details><summary>view</summary><pre>{esc(desc)}</pre></details>' if desc else '<span class="muted">—</span>'
+        curfix = names(f.get("fixVersions"))
+        fixcell = (f'<span class="curfix">{esc(curfix) or "<span class=muted>—</span>"}</span>'
+                   f'<select class="fixsel" data-key="{esc(k)}" data-cur="{esc(curfix)}" onchange="changeFix(this)">'
+                   f'<option value="">⤳ change…</option>{vopts}</select>')
+        rows.append(f"""<tr data-status="{esc(st)}"><td class="sel"><input type="checkbox" class="rowsel" data-key="{esc(k)}"></td><td class="key"><a href="{JIRA_URL}/browse/{k}" target="_blank">{k}</a></td>
+        <td>{esc((f.get('issuetype') or {}).get('name',''))}</td><td class="summary">{esc(f.get('summary',''))}</td>
+        <td><span class="badge" style="background:{STATUS_COLORS.get(st,'#42526e')}">{esc(st)}</span></td>
+        <td><span class="pri" style="color:{PRI_COLORS.get(pri,'#7a869a')}">{esc(pri)}</span></td>
+        <td>{user(f.get('assignee'))}</td><td>{user(f.get('reporter'))}</td>
+        <td>{names(f.get('components')) or '<span class=muted>—</span>'}</td>
+        <td>{', '.join(esc(l) for l in f.get('labels',[])) or '<span class=muted>—</span>'}</td>
+        <td class="fixv">{fixcell}</td>
+        <td>{esc((f.get('resolution') or {}).get('name','') or '—')}</td>
+        <td class="date">{fmt_dt(f.get('created'))}</td><td class="date">{fmt_dt(f.get('updated'))}</td>
+        <td class="date">{fmt_dt(f.get('duedate')) or '<span class=muted>—</span>'}</td><td class="desc">{desc_cell}</td></tr>""")
+    now = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    opts = "".join(f'<option value="{esc(s)}">{esc(s)} ({cnt[s]})</option>' for s in sorted(cnt))
+    capped = total > len(issues)
+    countinfo = "query error" if err else (f"{len(issues)} shown" + (f" of {total} — capped, raise limit" if capped else ""))
+    QV = [("All · newest first", "project = YOBO ORDER BY created DESC"),
+          ("Unassigned New", "project = YOBO AND status = New AND assignee is EMPTY ORDER BY created DESC"),
+          ("My open", "project = YOBO AND assignee = currentUser() AND resolution = Unresolved ORDER BY updated DESC"),
+          ("Updated recently", "project = YOBO ORDER BY updated DESC")]
+    qvbtns = "".join(f'<a class="qv" href="/?jql={urllib.parse.quote(j)}&max={maxr}" onclick="showLoading()">{esc(n)}</a>' for n, j in QV)
+    maxopts = "".join(f'<option value="{m}"{" selected" if m==maxr else ""}>{m}</option>' for m in (100, 200, 500, 1000))
+    errbanner = f'<div class="errbar">{esc(err)}</div>' if err else ""
+    # Fix-version filter dropdown: option value = version name; pre-select the one in the current JQL.
+    _mfv = re.search(r'fixVersion\s*=\s*"([^"]+)"', jql, re.I)
+    cur_fv = _mfv.group(1) if _mfv else ("__NONE__" if re.search(r'fixVersion\s+is\s+EMPTY', jql, re.I) else "")
+    try:
+        vgroups = {}
+        for n in jc.all_versions():
+            g = re.sub(r"\s+[0-9].*$", "", n) or "Other"
+            vgroups.setdefault(g, []).append(n)
+        vfopts = f'<option value="__NONE__"{" selected" if cur_fv == "__NONE__" else ""}>— No fix version —</option>'
+        for g in sorted(vgroups):
+            vfopts += f'<optgroup label="{esc(g)}">'
+            for n in sorted(vgroups[g], key=jc._vkey):
+                vfopts += f'<option value="{esc(n)}"{" selected" if n == cur_fv else ""}>{esc(n)}</option>'
+            vfopts += "</optgroup>"
+    except Exception:
+        vfopts = ""
+    # "Clear filters" CTA — only when a fix-version or component filter is currently applied.
+    _allq = urllib.parse.quote("project = YOBO ORDER BY created DESC")
+    clear_cta = (f'<a class="clearbtn" href="/?jql={_allq}&max={maxr}" onclick="showLoading()"><i data-lucide="x"></i>Clear filters</a>'
+                 if (cur_fv or comp_sel or gsearch_val) else "")
+
+    return {
+        "now": now, "countinfo": countinfo, "jira_url": JIRA_URL,
+        "errbanner": errbanner, "qvbtns": qvbtns, "gsearch_val": gsearch_val,
+        "gsdesc_checked": gsdesc_checked, "jql": jql, "maxopts": maxopts,
+        "opts": opts, "vfopts": vfopts, "comp_filter_opts": comp_filter_opts,
+        "clear_cta": clear_cta, "chips": chips, "vopts": vopts,
+        "rows": "".join(rows), "type_opts": type_opts,
+        "create_ver_opts": create_ver_opts, "comp_opts": comp_opts,
+        "user_opts": user_opts, "maxr": maxr,
+    }

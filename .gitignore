@@ -5,10 +5,15 @@ env
 
 # ── Local data / outputs / logs ────────────────────────
 logs/
+data/
 *.tsv
 *.csv
+*.db
 mp124.json
 mp_1.24.html
+
+# ── Pytest ─────────────────────────────────────────────
+.pytest_cache/
 
 # ── Python ─────────────────────────────────────────────
 __pycache__/
