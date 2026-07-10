@@ -17,7 +17,7 @@ from .jira_client import esc, fmt_dt, names, user, STATUS_COLORS, PRI_COLORS
 
 def build_context(jql, maxr):
     try:
-        vopts = jc.project_versions()
+        vopts = jc.all_version_options_grouped()   # edit dropdowns: all versions (unreleased + released), grouped
     except Exception:
         vopts = ""
     # Options for the "New ticket" form (each guarded so a hiccup never blanks the page).
@@ -36,12 +36,33 @@ def build_context(jql, maxr):
     _mgs = re.search(r'summary\s*~\s*"([^"]+)"', jql, re.I)
     gsearch_val = _mgs.group(1) if _mgs else ""   # raw — the template auto-escapes it
     gsdesc_checked = " checked" if re.search(r'description\s*~', jql, re.I) else ""
+    # Assignee filter — pre-select the assignee in the current JQL (or the Unassigned sentinel).
+    _ma = re.search(r'assignee\s*=\s*"([^"]+)"', jql, re.I)
+    if _ma:
+        cur_asg = _ma.group(1)
+    elif re.search(r'assignee\s+is\s+EMPTY', jql, re.I):
+        cur_asg = "__UNASSIGNED__"
+    else:
+        cur_asg = ""
+    try: asg_filter_opts = jc.assignee_filter_options(cur_asg)
+    except Exception: asg_filter_opts = ""
+    # Ticket-type filter — pre-select the type(s) in the current JQL.
+    _mt = re.search(r'issuetype\s+in\s*\(([^)]*)\)', jql, re.I)
+    if _mt:
+        type_sel = re.findall(r'"([^"]+)"', _mt.group(1))
+    else:
+        _mt1 = re.search(r'issuetype\s*=\s*"([^"]+)"', jql, re.I)
+        type_sel = [_mt1.group(1)] if _mt1 else []
+    try: type_filter_opts = jc.type_filter_options(type_sel)
+    except Exception: type_filter_opts = ""
     try: user_opts = jc.assignable_users()
     except Exception: user_opts = ""
     try: type_opts = jc.project_issue_types()
     except Exception: type_opts = '<option value="Story" selected>Story</option>'
-    try: create_ver_opts = jc.all_unreleased_version_options()
+    try: create_ver_opts = jc.all_version_options_grouped()   # unreleased + released, grouped
     except Exception: create_ver_opts = ""
+    # Target statuses for the bulk status-change control.
+    bulk_status_opts = "".join(f'<option value="{esc(s)}">{esc(s)}</option>' for s in STATUS_COLORS)
     err = ""; issues = []; total = 0
     try:
         data = jc.jira_search(jql, maxr); issues = data["issues"]; total = data.get("total", len(issues))
@@ -102,7 +123,7 @@ def build_context(jql, maxr):
     # "Clear filters" CTA — only when a fix-version or component filter is currently applied.
     _allq = urllib.parse.quote("project = YOBO ORDER BY created DESC")
     clear_cta = (f'<a class="clearbtn" href="/?jql={_allq}&max={maxr}" onclick="showLoading()"><i data-lucide="x"></i>Clear filters</a>'
-                 if (cur_fv or comp_sel or gsearch_val) else "")
+                 if (cur_fv or comp_sel or gsearch_val or cur_asg or type_sel) else "")
 
     return {
         "now": now, "countinfo": countinfo, "jira_url": JIRA_URL,
@@ -112,5 +133,6 @@ def build_context(jql, maxr):
         "clear_cta": clear_cta, "chips": chips, "vopts": vopts,
         "rows": "".join(rows), "type_opts": type_opts,
         "create_ver_opts": create_ver_opts, "comp_opts": comp_opts,
-        "user_opts": user_opts, "maxr": maxr,
+        "user_opts": user_opts, "maxr": maxr, "asg_filter_opts": asg_filter_opts,
+        "type_filter_opts": type_filter_opts, "bulk_status_opts": bulk_status_opts,
     }

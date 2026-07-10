@@ -10,7 +10,8 @@
 <div class="qvrow"><span class="lbl">Quick views:</span>{{ qvbtns|safe }}
   <span id="savedviews"></span>
   <button type="button" class="savebtn" onclick="saveView()"><i data-lucide="plus"></i>Save current view</button>
-  <button type="button" class="newbtn" onclick="openNew()" style="margin-left:auto"><i data-lucide="ticket-plus"></i>New ticket</button></div>
+  <button type="button" class="savebtn" onclick="openVersions()" style="margin-left:auto"><i data-lucide="tag"></i>Versions</button>
+  <button type="button" class="newbtn" onclick="openNew()"><i data-lucide="ticket-plus"></i>New ticket</button></div>
 <div class="gsrow">
   <div class="gsbox"><i data-lucide="search"></i>
     <input id="gsearch" type="search" value="{{ gsearch_val }}" placeholder="Search all tickets by summary…" onkeydown="if(event.key==='Enter')globalSearch()">
@@ -18,15 +19,23 @@
   </div>
   <button type="button" class="gsbtn" onclick="globalSearch()"><i data-lucide="search"></i>Search</button>
 </div>
-<form class="controls" method="get" action="/" onsubmit="showLoading()">
+<div class="jqlwrap" id="jqlwrap">
+  <span class="jqllabel"><i data-lucide="terminal"></i> JQL</span>
+  <code class="jqlview" title="{{ jql }}">{{ jql }}</code>
+  <button type="button" class="jqledit" onclick="toggleJql()"><i data-lucide="pencil"></i>Edit query</button>
+</div>
+<form class="controls jqlform" id="jqlform" method="get" action="/" onsubmit="showLoading()" style="display:none">
   <input type="text" name="jql" value="{{ jql }}" style="min-width:420px;flex:1" placeholder="JQL, e.g. project = YOBO ORDER BY created DESC">
   <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--ink-soft);white-space:nowrap">Limit <select class="maxsel" name="max">{{ maxopts|safe }}</select></label>
   <button type="submit"><i data-lucide="refresh-cw"></i>Run</button>
+  <button type="button" class="jqlcollapse btn-ghost" onclick="toggleJql()">Cancel</button>
 </form>
 <div class="controls">
   <input id="q" type="search" placeholder="🔍 Search within results (instant)…" oninput="filt()" title="Instantly filters the rows already loaded below — no reload. Type any text (key, summary, assignee…) to narrow the visible list.">
-  <select id="statusFilter" onchange="filt()"><option value="">All statuses</option>{{ opts|safe }}</select>
+  <select id="statusFilter" class="statusfilter" multiple>{{ opts|safe }}</select>
+  <select id="typefilter" class="typefilter" multiple>{{ type_filter_opts|safe }}</select>
   <select id="fixfilter" class="favsel" onchange="applyFilters()"><option value="">Fix version…</option>{{ vfopts|safe }}</select>
+  <select id="asgfilter" class="favsel" onchange="applyFilters()"><option value="">Assignee…</option>{{ asg_filter_opts|safe }}</select>
   <select id="compfilter" class="compfilter" multiple>{{ comp_filter_opts|safe }}</select>
   <button type="button" class="applybtn" onclick="applyFilters()"><i data-lucide="filter"></i>Filter</button>
   {{ clear_cta|safe }}
@@ -35,7 +44,10 @@
 <div class="chips">{{ chips|safe }}</div>
 <div class="bulkbar" id="bulkbar"><b id="selcount">0 selected</b>
   <select id="bulkver"><option value="">⤳ set fix version to…</option>{{ vopts|safe }}</select>
-  <button type="button" id="bulkbtn" onclick="bulkApply()"><i data-lucide="check-check"></i>Apply to selected</button>
+  <button type="button" id="bulkbtn" onclick="bulkApply()"><i data-lucide="check-check"></i>Apply version</button>
+  <span class="bulksep"></span>
+  <select id="bulkstatus"><option value="">⤳ set status to…</option>{{ bulk_status_opts|safe }}</select>
+  <button type="button" id="bulkstatusbtn" onclick="bulkStatus()"><i data-lucide="check-check"></i>Set status</button>
   <span id="bulkprog" class="prog"><span class="spin"></span><span id="progtxt"></span></span></div>
 </header>
 <div class="wrap"><table id="t"><thead><tr>
@@ -47,7 +59,7 @@
     <div class="modal-h"><span class="modal-t"><i data-lucide="ticket-plus"></i> Create ticket</span><button type="button" class="modal-x" onclick="closeNew()" aria-label="Close"><i data-lucide="x"></i></button></div>
     <div class="modal-b">
       <label class="fld"><span>Summary <em>*</em></span><input id="nt-sum" type="text" maxlength="255" placeholder="Short, descriptive title…"></label>
-      <label class="fld"><span>Description</span><textarea id="nt-desc" rows="4" placeholder="Steps, context, acceptance criteria…"></textarea></label>
+      <label class="fld"><span>Description <em class="fld-hint">— paste a screenshot to attach &amp; embed it</em></span><textarea id="nt-desc" rows="4" placeholder="Steps, context, acceptance criteria…"></textarea></label>
       <div class="fld-row">
         <label class="fld"><span>Type</span><select id="nt-type">{{ type_opts|safe }}</select></label>
         <label class="fld"><span>Fix version</span><select id="nt-fix"><option value="">— none —</option>{{ create_ver_opts|safe }}</select></label>
@@ -56,10 +68,55 @@
         <label class="fld"><span>Component</span><select id="nt-comp"><option value="">— none —</option>{{ comp_opts|safe }}</select></label>
         <label class="fld"><span>Assignee</span><select id="nt-asg"><option value="">— unassigned —</option>{{ user_opts|safe }}</select></label>
       </div>
-      <label class="fld"><span>Attachments</span><input id="nt-file" type="file" multiple></label>
+      <label class="fld"><span>Attachments</span>
+        <div class="dropzone" id="nt-drop" onclick="if(event.target===this||event.target.classList.contains('dz-text')||event.target.tagName==='I'||event.target.tagName==='B')document.getElementById('nt-file').click()">
+          <i data-lucide="upload-cloud"></i>
+          <span class="dz-text">Drag &amp; drop files here, or <b>click to browse</b></span>
+          <input id="nt-file" type="file" multiple style="display:none">
+        </div>
+        <div id="nt-filelist" class="dz-list"></div>
+      </label>
     </div>
     <div class="modal-f"><button type="button" class="btn-ghost" onclick="closeNew()">Cancel</button>
       <button type="button" id="nt-submit" onclick="submitNew()"><i data-lucide="check"></i>Create ticket</button></div>
+  </div>
+</div>
+<div id="createdModal" class="modal-bg" onclick="if(event.target===this)closeCreated()">
+  <div class="modal modal-sm" role="dialog" aria-modal="true" aria-label="Ticket created">
+    <div class="modal-h"><span class="modal-t"><i data-lucide="ticket-check"></i> Ticket created</span><button type="button" class="modal-x" onclick="closeCreated()" aria-label="Close"><i data-lucide="x"></i></button></div>
+    <div class="modal-b created-b">
+      <div class="created-check"><i data-lucide="check"></i></div>
+      <div class="created-key" id="cr-key"></div>
+      <div class="created-msg" id="cr-msg"></div>
+      <a class="created-open" id="cr-open" href="#" target="_blank"><i data-lucide="external-link"></i> Open in Jira</a>
+    </div>
+    <div class="modal-f"><button type="button" class="btn-ghost" id="cr-copy" onclick="crCopy()"><i data-lucide="copy"></i> Copy link</button>
+      <button type="button" onclick="location.reload()"><i data-lucide="refresh-cw"></i> Reload list</button></div>
+  </div>
+</div>
+<div id="versionsModal" class="modal-bg" onclick="if(event.target===this)closeVersions()">
+  <div class="modal" role="dialog" aria-modal="true" aria-label="Manage fix versions">
+    <div class="modal-h"><span class="modal-t"><i data-lucide="tag"></i> Manage fix versions</span><button type="button" class="modal-x" onclick="closeVersions()" aria-label="Close"><i data-lucide="x"></i></button></div>
+    <div class="modal-b">
+      <div class="ver-add">
+        <input id="nv-name" type="text" placeholder="New version name, e.g. Merchant Portal 1.26">
+        <input id="nv-date" type="date" title="Release date (optional)">
+        <label class="vr-chk"><input type="checkbox" id="nv-released"> released</label>
+        <button type="button" id="nv-add" onclick="createVersion()"><i data-lucide="plus"></i>Add</button>
+      </div>
+      <div id="ver-list" class="ver-list"><div class="ver-loading">Loading…</div></div>
+    </div>
+    <div class="modal-f"><button type="button" class="btn-ghost" onclick="closeVersions()">Close</button></div>
+  </div>
+</div>
+<div id="descModal" class="modal-bg" onclick="if(event.target===this)closeDesc()">
+  <div class="modal" role="dialog" aria-modal="true" aria-label="Description">
+    <div class="modal-h"><span class="modal-t" id="desc-title">Description</span><button type="button" class="modal-x" onclick="closeDesc()" aria-label="Close"><i data-lucide="x"></i></button></div>
+    <div class="modal-b"><pre id="desc-body" class="desc-pre"></pre><textarea id="desc-ta" class="desc-ta" style="display:none" placeholder="Write a description…"></textarea></div>
+    <div class="modal-f"><button type="button" class="btn-ghost" id="desc-close" onclick="closeDesc()">Close</button>
+      <button type="button" id="desc-editbtn" onclick="descEdit()"><i data-lucide="pencil"></i>Edit</button>
+      <button type="button" class="btn-ghost" id="desc-cancel" onclick="descCancel()" style="display:none">Cancel</button>
+      <button type="button" id="desc-save" onclick="descSave()" style="display:none"><i data-lucide="check"></i>Save</button></div>
   </div>
 </div>
 <div id="loadingOverlay"><div class="load-card"><span class="spin-lg"></span><span>Loading…</span></div></div>

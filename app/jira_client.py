@@ -16,6 +16,10 @@ from .config import JIRA_URL, TOKEN, PROJECT, EDIT_LOG
 warnings.filterwarnings("ignore")
 
 SESSION = requests.Session()   # connection pool -> keep-alive (no per-call TLS handshake)
+# Don't route Jira through the local system/VPN proxy (e.g. Clash on 127.0.0.1:1082).
+# Combined with a TUN route-exclude for the Jira IP, this makes API calls egress from
+# the real (allowlisted) IP instead of the proxy exit node. Session only talks to Jira.
+SESSION.trust_env = False
 SESSION.headers.update({"Authorization": f"Bearer {TOKEN}", "Accept": "application/json",
                         "Content-Type": "application/json", "Accept-Encoding": "gzip"})
 if Retry:
@@ -111,41 +115,65 @@ def component_options(selected=()):
                    for n in component_names())
 
 
-_UCACHE = {"t": 0.0, "html": None}
-def assignable_users():
-    """<option>s (value=username) for users assignable on this project (600s cache)."""
-    if _UCACHE["html"] is not None and (time.monotonic() - _UCACHE["t"]) < 600:
-        return _UCACHE["html"]
+_UCACHE = {"t": 0.0, "list": None}
+def assignable_user_pairs():
+    """[(username, displayName)] for users assignable on this project, sorted by name (600s cache)."""
+    if _UCACHE["list"] is not None and (time.monotonic() - _UCACHE["t"]) < 600:
+        return _UCACHE["list"]
     try:
         us = api_get(f"/rest/api/2/user/assignable/search?project={PROJECT}&maxResults=1000")
-        seen, opts = set(), []
+        seen, pairs = set(), []
         for u in sorted(us, key=lambda x: (x.get("displayName") or "").lower()):
             nm = u.get("name") or u.get("accountId") or ""
             if not nm or nm in seen:
                 continue
             seen.add(nm)
-            opts.append(f'<option value="{esc(nm)}">{esc(u.get("displayName") or nm)}</option>')
-        out = "".join(opts)
+            pairs.append((nm, u.get("displayName") or nm))
     except Exception:
-        out = ""
-    _UCACHE["html"] = out; _UCACHE["t"] = time.monotonic()
+        pairs = []
+    _UCACHE["list"] = pairs; _UCACHE["t"] = time.monotonic()
+    return pairs
+
+
+def assignable_users():
+    """<option>s (value=username) for the create modal — nothing pre-selected. Output is unchanged from before."""
+    return "".join(f'<option value="{esc(nm)}">{esc(dn)}</option>' for nm, dn in assignable_user_pairs())
+
+
+def assignee_filter_options(selected=""):
+    """<option>s for the assignee FILTER: an Unassigned sentinel + all users, pre-selecting `selected`."""
+    out = f'<option value="__UNASSIGNED__"{" selected" if selected == "__UNASSIGNED__" else ""}>— Unassigned —</option>'
+    for nm, dn in assignable_user_pairs():
+        out += f'<option value="{esc(nm)}"{" selected" if nm == selected else ""}>{esc(dn)}</option>'
     return out
 
 
-_TCACHE = {"t": 0.0, "html": None}
-def project_issue_types():
-    """<option>s for the project's (non-subtask) issue types; defaults to Story (600s cache)."""
-    if _TCACHE["html"] is not None and (time.monotonic() - _TCACHE["t"]) < 600:
-        return _TCACHE["html"]
+_TCACHE = {"t": 0.0, "list": None}
+def issue_type_names():
+    """List of the project's (non-subtask) issue type names (600s cache)."""
+    if _TCACHE["list"] is not None and (time.monotonic() - _TCACHE["t"]) < 600:
+        return _TCACHE["list"]
     try:
         pr = api_get(f"/rest/api/2/project/{PROJECT}")
         names_ = [t["name"] for t in pr.get("issueTypes", []) if not t.get("subtask")] or ["Story"]
     except Exception:
         names_ = ["Story", "Task", "Bug"]
+    _TCACHE["list"] = names_; _TCACHE["t"] = time.monotonic()
+    return names_
+
+
+def project_issue_types():
+    """<option>s for the create modal; defaults to Story. (Output unchanged from before.)"""
+    names_ = issue_type_names()
     default = "Story" if "Story" in names_ else names_[0]
-    out = "".join(f'<option value="{esc(n)}"{" selected" if n == default else ""}>{esc(n)}</option>' for n in names_)
-    _TCACHE["html"] = out; _TCACHE["t"] = time.monotonic()
-    return out
+    return "".join(f'<option value="{esc(n)}"{" selected" if n == default else ""}>{esc(n)}</option>' for n in names_)
+
+
+def type_filter_options(selected=()):
+    """<option>s for the ticket-TYPE filter (multi), pre-selecting any in `selected`."""
+    sel = set(selected)
+    return "".join(f'<option value="{esc(n)}"{" selected" if n in sel else ""}>{esc(n)}</option>'
+                   for n in issue_type_names())
 
 
 _AUCACHE = {"t": 0.0, "html": None}
@@ -168,6 +196,31 @@ def all_unreleased_version_options():
     except Exception:
         out = ""
     _AUCACHE["html"] = out; _AUCACHE["t"] = time.monotonic()
+    return out
+
+
+_AVOCACHE = {"t": 0.0, "html": None}
+def all_version_options_grouped():
+    """<optgroup> options for the version dropdowns (create + edit): EVERY non-archived version,
+    grouped FIRST by released-or-not, THEN by component/product. All 'Unreleased · X' groups come
+    before all 'Released · X' groups, so the two states are clearly separated."""
+    if _AVOCACHE["html"] is not None and (time.monotonic() - _AVOCACHE["t"]) < 600:
+        return _AVOCACHE["html"]
+    try:
+        vs = [v for v in api_get(f"/rest/api/2/project/{PROJECT}/versions") if not v.get("archived")]
+        buckets = {}   # (released_bool, product) -> [names]
+        for v in vs:
+            n = v["name"]; prod = re.sub(r"\s+[0-9].*$", "", n) or "Other"
+            buckets.setdefault((bool(v.get("released")), prod), []).append(n)
+        out = ""
+        for released in (False, True):                       # Unreleased section first, then Released
+            for prod in sorted(p for (r, p) in buckets if r == released):
+                label = ("Released · " if released else "Unreleased · ") + prod
+                names_ = sorted(buckets[(released, prod)], key=_vkey)
+                out += f'<optgroup label="{esc(label)}">' + "".join(f'<option value="{esc(n)}">{esc(n)}</option>' for n in names_) + "</optgroup>"
+    except Exception:
+        out = ""
+    _AVOCACHE["html"] = out; _AVOCACHE["t"] = time.monotonic()
     return out
 
 
@@ -246,13 +299,120 @@ def do_attach(key, filename, data):
     return {"ok": True}
 
 
+def do_set_summary(payload):
+    key = payload.get("key"); summary = (payload.get("summary") or "").strip()
+    if not key:
+        return {"ok": False, "error": "missing issue key"}
+    if not summary:
+        return {"ok": False, "error": "Summary cannot be empty."}
+    old = payload.get("old", "")
+    api_put(f"/rest/api/2/issue/{key}", {"fields": {"summary": summary}})
+    with open(EDIT_LOG, "a") as f:
+        ts = datetime.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ")
+        f.write(f"{ts}\t{key}\tsummary\t[{old}]\t->\t[{summary}]\n")
+    return {"ok": True, "now": summary, "old": old}
+
+
+def do_set_description(payload):
+    key = payload.get("key")
+    if not key:
+        return {"ok": False, "error": "missing issue key"}
+    desc = payload.get("description")
+    if desc is None:
+        desc = ""
+    api_put(f"/rest/api/2/issue/{key}", {"fields": {"description": desc}})
+    with open(EDIT_LOG, "a") as f:
+        ts = datetime.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ")
+        f.write(f"{ts}\t{key}\tdescription\t->\t[{len(desc)} chars]\n")
+    return {"ok": True}
+
+
+def do_transition(payload):
+    """Move an issue to a target status via a single workflow transition (if one exists directly)."""
+    key = payload.get("key"); target = (payload.get("status") or "").strip()
+    if not key or not target:
+        return {"ok": False, "error": "missing key or status"}
+    data = api_get(f"/rest/api/2/issue/{key}/transitions")
+    trans = data.get("transitions", [])
+    match = next((t for t in trans if ((t.get("to") or {}).get("name") or "").lower() == target.lower()), None)
+    if not match:
+        avail = ", ".join(((t.get("to") or {}).get("name") or "?") for t in trans) or "(none)"
+        return {"ok": False, "error": f"No direct transition to '{target}' from here. Available: {avail}"}
+    r = SESSION.post(f"{JIRA_URL}/rest/api/2/issue/{key}/transitions",
+                     json={"transition": {"id": match["id"]}}, timeout=60)
+    if r.status_code >= 300:
+        return {"ok": False, "status": r.status_code, "error": r.text[:300]}
+    with open(EDIT_LOG, "a") as f:
+        ts = datetime.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ")
+        f.write(f"{ts}\t{key}\tstatus\t->\t[{target}]\n")
+    return {"ok": True, "now": target}
+
+
+# ── fix-version management (list / create / edit) ───────────────────────────
+def list_versions_full():
+    """Every version with id/name/released/archived/releaseDate — for the manage-versions modal (fresh, not cached)."""
+    try:
+        vs = api_get(f"/rest/api/2/project/{PROJECT}/versions")
+    except Exception:
+        return []
+    return [{"id": v.get("id"), "name": v.get("name"),
+             "released": bool(v.get("released")), "archived": bool(v.get("archived")),
+             "releaseDate": v.get("releaseDate") or ""} for v in vs]
+
+
+def _invalidate_version_caches():
+    for c in (_VCACHE, _AVCACHE, _AUCACHE):
+        c["t"] = 0.0
+
+
+def do_create_version(payload):
+    name = (payload.get("name") or "").strip()
+    if not name:
+        return {"ok": False, "error": "Version name is required."}
+    body = {"name": name, "project": PROJECT, "released": bool(payload.get("released"))}
+    if payload.get("releaseDate"):
+        body["releaseDate"] = payload["releaseDate"]
+    if payload.get("description"):
+        body["description"] = payload["description"]
+    r = SESSION.post(f"{JIRA_URL}/rest/api/2/version", json=body, timeout=60)
+    if r.status_code >= 300:
+        return {"ok": False, "status": r.status_code, "error": r.text[:400]}
+    _invalidate_version_caches()
+    with open(EDIT_LOG, "a") as f:
+        ts = datetime.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ")
+        f.write(f"{ts}\t-\tCREATE_VERSION\t\t{name}\n")
+    return {"ok": True, "version": r.json()}
+
+
+def do_update_version(payload):
+    vid = payload.get("id")
+    if not vid:
+        return {"ok": False, "error": "missing version id"}
+    body = {}
+    for k in ("name", "released", "archived", "releaseDate", "description"):
+        if k in payload and payload[k] is not None:
+            body[k] = payload[k]
+    if "name" in body:
+        body["name"] = (body["name"] or "").strip()
+        if not body["name"]:
+            return {"ok": False, "error": "Version name cannot be empty."}
+    r = SESSION.put(f"{JIRA_URL}/rest/api/2/version/{vid}", json=body, timeout=60)
+    if r.status_code >= 300:
+        return {"ok": False, "status": r.status_code, "error": r.text[:400]}
+    _invalidate_version_caches()
+    with open(EDIT_LOG, "a") as f:
+        ts = datetime.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ")
+        f.write(f"{ts}\t{vid}\tUPDATE_VERSION\t\t{body}\n")
+    return {"ok": True, "version": r.json()}
+
+
 # ── cache warming (called at app startup) ───────────────────────────────────
 _META_FNS = (project_versions, all_versions, component_names, assignable_users,
-             project_issue_types, all_unreleased_version_options)
+             project_issue_types, all_unreleased_version_options, all_version_options_grouped)
 def warm_caches(force=False):
     """Prime the metadata caches so page renders never wait on these calls."""
     if force:
-        for c in (_VCACHE, _AVCACHE, _CCACHE, _UCACHE, _TCACHE, _AUCACHE):
+        for c in (_VCACHE, _AVCACHE, _CCACHE, _UCACHE, _TCACHE, _AUCACHE, _AVOCACHE):
             c["t"] = 0.0
     for fn in _META_FNS:
         try: fn()

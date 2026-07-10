@@ -98,9 +98,13 @@ def mock_jira(monkeypatch):
 
 
 # ── PARITY ──────────────────────────────────────────────────────────────────
-FRAGMENT_KEYS = ["rows", "chips", "opts", "vfopts", "vopts", "qvbtns", "maxopts",
+# NOTE: the version dropdowns (create + edit) were extended to include RELEASED versions across all
+# products, grouped by released-state then component — so "create_ver_opts", "vopts", and the "rows"
+# fragment (which embeds the per-row fix-version <select> built from vopts) intentionally diverge
+# from live_server's unreleased-Merchant-Portal-only lists. All remaining fragments still match.
+FRAGMENT_KEYS = ["chips", "opts", "vfopts", "qvbtns", "maxopts",
                  "comp_filter_opts", "comp_opts", "user_opts", "type_opts",
-                 "create_ver_opts", "errbanner", "clear_cta", "countinfo"]
+                 "errbanner", "clear_cta", "countinfo"]
 
 
 def _load_monolith():
