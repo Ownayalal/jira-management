@@ -1,7 +1,9 @@
 const rows=[...document.querySelectorAll('#t tbody tr')],q=document.getElementById('q'),sf=document.getElementById('statusFilter'),c=document.getElementById('count');
 const JIRA_BASE=APP.jira;
+let _tab='all',_aiSel='';   // active tab + selected AI-status chip (declared early: filt() reads them at init)
+let _idKey='';              // resolved ticket-id key for the current global search (e.g. "YOBO-2983")
 function statusVals(){const st=document.getElementById('statusFilter');if(!st)return[];if(st.tomselect)return st.tomselect.getValue()||[];return [...st.selectedOptions].map(o=>o.value).filter(Boolean);}
-function filt(){const t=q.value.toLowerCase(),sv=statusVals();let n=0;rows.forEach(r=>{const okS=!sv.length||sv.includes(r.dataset.status);const v=okS&&(!t||r.textContent.toLowerCase().includes(t));r.style.display=v?'':'none';if(v)n++});c.textContent=n+' of '+rows.length}
+function filt(){const t=q.value.toLowerCase(),sv=statusVals();let n=0;rows.forEach(r=>{const okS=!sv.length||sv.includes(r.dataset.status);const ai=(r.dataset.aistatus||'');const okAI=(_tab!=='ai')?true:(_aiSel===''?ai!=='':ai===_aiSel);const v=okS&&okAI&&(!t||r.textContent.toLowerCase().includes(t));r.style.display=v?'':'none';if(v)n++});c.textContent=n+' of '+rows.length}
 document.querySelectorAll('#t th').forEach(th=>th.onclick=()=>{const i=[...th.parentNode.children].indexOf(th);if(i===0)return;const tb=document.querySelector('#t tbody'),a=th.dataset.a!=='1';th.dataset.a=a?'1':'0';[...tb.querySelectorAll('tr')].sort((x,y)=>{const p=x.children[i].innerText.trim(),r=y.children[i].innerText.trim();return a?p.localeCompare(r,0,{numeric:true}):r.localeCompare(p,0,{numeric:true})}).forEach(r=>tb.appendChild(r))});
 function toast(msg,ok){const d=document.createElement('div');d.className='t '+(ok?'ok':'err');d.textContent=msg;document.getElementById('toast').appendChild(d);setTimeout(()=>d.remove(),4000)}
 let _confirmCb=null;
@@ -111,19 +113,125 @@ function addDescViewers(){
   });
 }
 let _descCur=null;
-function openDesc(btn){const td=btn.closest('td.desc');const d=td._desc||{};_descCur={key:d.key,text:d.text||'',td:td};document.getElementById('desc-title').textContent=(d.key?d.key+' — ':'')+'Description';document.getElementById('desc-body').textContent=d.text||'';descViewMode();document.getElementById('descModal').classList.add('on');if(window.lucide)lucide.createIcons();}
-function closeDesc(){document.getElementById('descModal').classList.remove('on');}
 function _dg(id){return document.getElementById(id);}
-function descViewMode(){const has=_descCur&&_descCur.text.trim();_dg('desc-body').style.display='';if(!has)_dg('desc-body').textContent='(no description yet)';_dg('desc-ta').style.display='none';_dg('desc-editbtn').style.display='';_dg('desc-close').style.display='';_dg('desc-cancel').style.display='none';_dg('desc-save').style.display='none';}
-function descEdit(){const ta=_dg('desc-ta');ta.value=_descCur?_descCur.text:'';_dg('desc-body').style.display='none';ta.style.display='';ta.focus();_dg('desc-editbtn').style.display='none';_dg('desc-close').style.display='none';_dg('desc-cancel').style.display='';_dg('desc-save').style.display='';}
+// ── minimal Jira wiki-markup → HTML (headings, lists, bold/italic/mono, code, links, embedded images) ──
+function _esc(s){return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function inlineMarkup(s,attMap){
+  attMap=attMap||{};
+  s=s.replace(/!([^!|\n]+)(\|[^!\n]*)?!/g,(m,fn)=>{const id=attMap[fn.trim()];return id?('<img class="desc-img" src="/api/attachment/'+id+'" alt="'+fn.trim()+'">'):m;});
+  s=s.replace(/\[([^\]|]+)\|((?:https?:|mailto:|\/)[^\]]+)\]/g,(m,t,u)=>'<a href="'+u.trim()+'" target="_blank" rel="noopener">'+t+'</a>');
+  s=s.replace(/\[((?:https?:)\/\/[^\]]+)\]/g,(m,u)=>'<a href="'+u+'" target="_blank" rel="noopener">'+u+'</a>');
+  s=s.replace(/\{\{([^}]+)\}\}/g,'<code>$1</code>');
+  s=s.replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,!?:;]|$)/g,'$1<strong>$2</strong>');
+  s=s.replace(/(^|[\s(])_([^_\n]+)_(?=[\s).,!?:;]|$)/g,'$1<em>$2</em>');
+  return s;
+}
+function renderJiraMarkup(text,attMap){
+  const lines=_esc(text||'').split(/\r?\n/);
+  let html='',listType=null,inCode=false,codeBuf=[];
+  const closeList=()=>{if(listType){html+='</'+listType+'>';listType=null;}};
+  for(const raw of lines){
+    if(/^\s*\{code(:[^}]*)?\}\s*$/.test(raw)){if(!inCode){inCode=true;codeBuf=[];}else{inCode=false;html+='<pre class="desc-code">'+codeBuf.join('\n')+'</pre>';}continue;}
+    if(inCode){codeBuf.push(raw);continue;}
+    let m;
+    if(m=raw.match(/^h([1-6])\.\s+(.*)$/)){closeList();const lvl=Math.min(6,parseInt(m[1])+2);html+='<h'+lvl+' class="desc-hh">'+inlineMarkup(m[2],attMap)+'</h'+lvl+'>';continue;}
+    if(m=raw.match(/^\s*([\*\-]+)\s+(.*)$/)){const lv=Math.min(3,m[1].length);if(listType!=='ul'){closeList();listType='ul';html+='<ul>';}html+='<li class="lv'+lv+'">'+inlineMarkup(m[2],attMap)+'</li>';continue;}
+    if(m=raw.match(/^\s*(#+)\s+(.*)$/)){const lv=Math.min(3,m[1].length);if(listType!=='ol'){closeList();listType='ol';html+='<ol>';}html+='<li class="lv'+lv+'">'+inlineMarkup(m[2],attMap)+'</li>';continue;}
+    if(raw.trim()===''){closeList();continue;}
+    closeList();html+='<p>'+inlineMarkup(raw,attMap)+'</p>';
+  }
+  closeList();if(inCode)html+='<pre class="desc-code">'+codeBuf.join('\n')+'</pre>';
+  return html||'<span class="muted">(no description yet)</span>';
+}
+function fmtCommentDate(s){if(!s)return '';return String(s).slice(0,16).replace('T',' ');}
+function openDesc(btn){
+  const td=btn.closest('td.desc');const d=td._desc||{};
+  _descCur={key:d.key,text:d.text||'',td:td,att:{},comments:null};
+  _dg('desc-title').textContent=(d.key?d.key+' — ':'')+'Description';
+  _dg('desc-comments').innerHTML='<div class="cmt-loading">Loading comments…</div>';
+  descViewMode();
+  _dg('descModal').classList.add('on');
+  if(window.lucide)lucide.createIcons();
+  if(d.key)loadIssueDetail(d.key);
+}
+async function loadIssueDetail(key){
+  try{
+    const r=await fetch('/api/issue/'+encodeURIComponent(key));const d=await r.json();
+    if(!d.ok||!_descCur||_descCur.key!==key)return;
+    const attMap={};(d.attachments||[]).forEach(a=>{attMap[a.filename]=a.id;});
+    _descCur.att=attMap;_descCur.attachments=d.attachments||[];_descCur.comments=d.comments||[];
+    if(typeof d.description==='string')_descCur.text=d.description;   // authoritative copy
+    if(_dg('desc-ta').style.display==='none')_dg('desc-body').innerHTML=renderJiraMarkup(_descCur.text,attMap);
+    renderComments(_descCur.comments);
+    if(window.lucide)lucide.createIcons();
+  }catch(e){}
+}
+function renderComments(list){
+  const box=_dg('desc-comments');box.innerHTML='';
+  const h=document.createElement('div');h.className='cmt-h';h.innerHTML='<i data-lucide="message-square"></i> Comments <b>'+list.length+'</b>';box.appendChild(h);
+  list.forEach(c=>{
+    const el=document.createElement('div');el.className='cmt';
+    const meta=document.createElement('div');meta.className='cmt-meta';meta.textContent=c.author+' · '+fmtCommentDate(c.created);
+    const body=document.createElement('div');body.className='cmt-body';body.innerHTML=renderJiraMarkup(c.body,_descCur?_descCur.att:{});
+    el.appendChild(meta);el.appendChild(body);box.appendChild(el);
+  });
+  const add=document.createElement('div');add.className='cmt-add';
+  const ta=document.createElement('textarea');ta.className='cmt-input';ta.id='cmt-input';ta.placeholder='Add a comment…';
+  const btn=document.createElement('button');btn.type='button';btn.className='cmt-btn';btn.textContent='Comment';btn.onclick=submitComment;
+  add.appendChild(ta);add.appendChild(btn);box.appendChild(add);
+}
+async function submitComment(){
+  if(!_descCur||!_descCur.key)return;
+  const ta=_dg('cmt-input'),body=(ta.value||'').trim();if(!body){notify('Write a comment first.','warning');return;}
+  const btn=ta.nextElementSibling;btn.disabled=true;btn.textContent='Posting…';
+  try{
+    const r=await fetch('/api/comment',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key:_descCur.key,body:body})});
+    const d=await r.json();
+    if(d.ok){ta.value='';loadIssueDetail(_descCur.key);toast(_descCur.key+' comment added  ✓',true);}
+    else{toast('Comment failed: '+(d.error||d.status),false);btn.disabled=false;btn.textContent='Comment';}
+  }catch(e){toast('Error: '+e,false);btn.disabled=false;btn.textContent='Comment';}
+}
+function closeDesc(){document.getElementById('descModal').classList.remove('on');}
+function descViewMode(){
+  _dg('desc-body').style.display='';_dg('desc-body').innerHTML=renderJiraMarkup(_descCur?_descCur.text:'',_descCur?_descCur.att:{});
+  _dg('desc-comments').style.display='';
+  _dg('desc-toolbar').style.display='none';_dg('desc-ta').style.display='none';_dg('desc-attachwrap').style.display='none';
+  _dg('desc-editbtn').style.display='';_dg('desc-close').style.display='';_dg('desc-cancel').style.display='none';_dg('desc-save').style.display='none';
+  if(window.lucide)lucide.createIcons();
+}
+function descEdit(){
+  const ta=_dg('desc-ta');ta.value=_descCur?_descCur.text:'';_fmtTA=ta;
+  _dg('desc-body').style.display='none';_dg('desc-comments').style.display='none';
+  _dg('desc-toolbar').style.display='';ta.style.display='';
+  // reset + reveal the attach zone (paste / drop / browse → embed as !filename! markers, uploaded on Save)
+  const fi=_dg('desc-file');if(fi)fi.value='';const fl=_dg('desc-filelist');if(fl)fl.innerHTML='';
+  _dg('desc-attachwrap').style.display='';
+  wireAttachZone(_dg('desc-drop'),fi,fl,ta);
+  if(window.lucide)lucide.createIcons();
+  ta.focus();
+  _dg('desc-editbtn').style.display='none';_dg('desc-close').style.display='none';_dg('desc-cancel').style.display='';_dg('desc-save').style.display='';
+}
 function descCancel(){descViewMode();}
+// ── description formatting toolbar (inserts Jira wiki markup into the active textarea) ──
+let _fmtTA=null;
+function _fta(){return _fmtTA||_dg('desc-ta');}
+function fmtWrap(pre,post){const ta=_fta();const s=ta.selectionStart,e=ta.selectionEnd,sel=ta.value.slice(s,e)||'text';ta.value=ta.value.slice(0,s)+pre+sel+post+ta.value.slice(e);ta.focus();ta.selectionStart=s+pre.length;ta.selectionEnd=s+pre.length+sel.length;}
+function fmtLine(prefix){const ta=_fta(),v=ta.value,s=ta.selectionStart,e=ta.selectionEnd;const ls=v.lastIndexOf('\n',s-1)+1,le=v.indexOf('\n',e),end=le<0?v.length:le;const out=v.slice(ls,end).split('\n').map(l=>prefix+l).join('\n');ta.value=v.slice(0,ls)+out+v.slice(end);ta.focus();ta.selectionStart=ls;ta.selectionEnd=ls+out.length;}
+function fmtBlock(pre,post){const ta=_fta(),s=ta.selectionStart,e=ta.selectionEnd,sel=ta.value.slice(s,e)||'code',ins=pre+'\n'+sel+'\n'+post;ta.value=ta.value.slice(0,s)+ins+ta.value.slice(e);ta.focus();ta.selectionStart=s+pre.length+1;ta.selectionEnd=s+pre.length+1+sel.length;}
+function fmtLink(){const ta=_fta(),s=ta.selectionStart,e=ta.selectionEnd,sel=ta.value.slice(s,e);const url=prompt('Link URL:','https://');if(!url)return;const ins='['+(sel||url)+'|'+url+']';ta.value=ta.value.slice(0,s)+ins+ta.value.slice(e);ta.focus();ta.selectionStart=ta.selectionEnd=s+ins.length;}
 async function descSave(){
   if(!_descCur||!_descCur.key){notify('No ticket selected.','warning');return;}
   const val=_dg('desc-ta').value,save=_dg('desc-save');save.disabled=true;
+  // Upload any pasted/dropped attachments to the existing ticket first, so the !filename! markers resolve.
+  const fi=_dg('desc-file'),files=fi?[...fi.files]:[];let afail=0;
+  if(files.length){save.textContent='Uploading…';
+    for(const f of files){try{const ar=await fetch('/api/attach?key='+encodeURIComponent(_descCur.key),{method:'POST',headers:{'X-Filename':encodeURIComponent(f.name)},body:f});const ad=await ar.json();if(!ad.ok)afail++;}catch(e){afail++;}}
+    save.textContent='Save';
+  }
   try{
     const r=await fetch('/api/description',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key:_descCur.key,description:val})});
     const d=await r.json();
-    if(d.ok){_descCur.text=val;if(_descCur.td){_descCur.td._desc.text=val;renderDescCell(_descCur.td);if(window.lucide)lucide.createIcons();}_dg('desc-body').textContent=val;descViewMode();toast(_descCur.key+' description updated  ✓',true);}
+    if(d.ok){_descCur.text=val;if(_descCur.td){_descCur.td._desc.text=val;renderDescCell(_descCur.td);if(window.lucide)lucide.createIcons();}descViewMode();if(files.length)loadIssueDetail(_descCur.key);toast(_descCur.key+' description updated'+(files.length?'  ·  '+(files.length-afail)+'/'+files.length+' file(s) attached':'')+(afail?' ('+afail+' failed)':'')+'  ✓',afail===0);}
     else{toast(_descCur.key+' failed: '+(d.error||d.status),false);save.disabled=false;}
   }catch(e){toast('Error: '+e,false);save.disabled=false;}
   save.disabled=false;
@@ -145,7 +253,7 @@ let modalTSinit=false;
 function initModalTS(){
   if(modalTSinit||!window.TomSelect)return;modalTSinit=true;
   const inst={};
-  ['#nt-type','#nt-fix','#nt-comp','#nt-asg'].forEach(s=>{const el=document.querySelector(s);if(el)inst[s]=new TomSelect(el,{allowEmptyOption:true,maxOptions:null});});
+  ['#nt-type','#nt-fix','#nt-comp','#nt-asg'].forEach(s=>{const el=document.querySelector(s);if(el)inst[s]=new TomSelect(el,{allowEmptyOption:true,maxOptions:null,dropdownParent:'body'});});
   // Auto-match component from the chosen fix version's product (e.g. "Merchant Portal 1.25" → component "Merchant Portal").
   const fx=inst['#nt-fix'],cp=inst['#nt-comp'];
   if(fx&&cp){
@@ -159,21 +267,22 @@ function initModalTS(){
     });
   }
 }
-function ntRenderFiles(){
-  const inp=document.getElementById('nt-file'),list=document.getElementById('nt-filelist');if(!inp||!list)return;
+// ── generic file-chip helpers (shared by the create + edit-description modals) ──
+function renderFileChips(inp,list){
+  if(!inp||!list)return;
   list.innerHTML='';[...inp.files].forEach((f,i)=>{
     const chip=document.createElement('span');chip.className='dz-file';
     if(f.type&&f.type.indexOf('image')===0){const img=document.createElement('img');img.className='dz-thumb';const u=URL.createObjectURL(f);img.src=u;img.onload=()=>URL.revokeObjectURL(u);chip.appendChild(img);}
     chip.appendChild(document.createTextNode(f.name));
-    const x=document.createElement('b');x.textContent='✕';x.title='remove';x.onclick=(e)=>{e.stopPropagation();ntRemoveFile(i);};chip.appendChild(x);
+    const x=document.createElement('b');x.textContent='✕';x.title='remove';x.onclick=(e)=>{e.stopPropagation();removeFileAt(inp,list,i);};chip.appendChild(x);
     list.appendChild(chip);
   });
 }
-function ntRemoveFile(i){const inp=document.getElementById('nt-file');const dt=new DataTransfer();[...inp.files].forEach((f,j)=>{if(j!==i)dt.items.add(f);});inp.files=dt.files;ntRenderFiles();}
-function ntAddFiles(fl){const inp=document.getElementById('nt-file');if(!inp)return;const dt=new DataTransfer();[...inp.files].forEach(f=>dt.items.add(f));[...fl].forEach(f=>dt.items.add(f));inp.files=dt.files;ntRenderFiles();}
+function removeFileAt(inp,list,i){const dt=new DataTransfer();[...inp.files].forEach((f,j)=>{if(j!==i)dt.items.add(f);});inp.files=dt.files;renderFileChips(inp,list);}
+function addFilesTo(inp,list,fl){if(!inp)return;const dt=new DataTransfer();[...inp.files].forEach(f=>dt.items.add(f));[...fl].forEach(f=>dt.items.add(f));inp.files=dt.files;renderFileChips(inp,list);}
 function insertAtCursor(ta,text){const s=ta.selectionStart||0,en=ta.selectionEnd||0;ta.value=ta.value.slice(0,s)+text+ta.value.slice(en);ta.selectionStart=ta.selectionEnd=s+text.length;ta.focus();}
-// Paste an image into the description → attach it AND embed a Jira image marker (!filename!) at the cursor.
-function onDescPaste(e){
+// Paste an image into a description textarea → queue it on `inp` AND embed a Jira image marker (!filename!) at the cursor.
+function pasteImages(e,inp,list){
   const items=(e.clipboardData&&e.clipboardData.items)||[];const added=[];let n=0;
   for(const it of items){
     if(it.kind==='file'&&it.type.indexOf('image')===0){
@@ -184,18 +293,24 @@ function onDescPaste(e){
   }
   if(!added.length)return;            // no image on the clipboard → let normal paste happen
   e.preventDefault();
-  ntAddFiles(added);
+  addFilesTo(inp,list,added);
   const ta=e.target,marker=added.map(f=>'!'+f.name+'!').join('\n');
   insertAtCursor(ta,(ta.value&&!ta.value.endsWith('\n')?'\n':'')+marker+'\n');
 }
-function setupDropzone(){
-  const dz=document.getElementById('nt-drop'),inp=document.getElementById('nt-file'),desc=document.getElementById('nt-desc');
+// Wire a dropzone + its textarea's paste to queue files onto `inp`, rendering chips in `list`.
+function wireAttachZone(dz,inp,list,ta){
   if(!dz||!inp||dz._wired)return;dz._wired=true;
-  inp.addEventListener('change',ntRenderFiles);
+  inp.addEventListener('change',()=>renderFileChips(inp,list));
   ['dragenter','dragover'].forEach(ev=>dz.addEventListener(ev,e=>{e.preventDefault();e.stopPropagation();dz.classList.add('drag');}));
   dz.addEventListener('dragleave',e=>{e.preventDefault();e.stopPropagation();if(!dz.contains(e.relatedTarget))dz.classList.remove('drag');});
-  dz.addEventListener('drop',e=>{e.preventDefault();e.stopPropagation();dz.classList.remove('drag');if(e.dataTransfer&&e.dataTransfer.files)ntAddFiles(e.dataTransfer.files);});
-  if(desc)desc.addEventListener('paste',onDescPaste);
+  dz.addEventListener('drop',e=>{e.preventDefault();e.stopPropagation();dz.classList.remove('drag');if(e.dataTransfer&&e.dataTransfer.files)addFilesTo(inp,list,e.dataTransfer.files);});
+  if(ta)ta.addEventListener('paste',e=>pasteImages(e,inp,list));
+}
+function ntRenderFiles(){renderFileChips(document.getElementById('nt-file'),document.getElementById('nt-filelist'));}
+function ntAddFiles(fl){addFilesTo(document.getElementById('nt-file'),document.getElementById('nt-filelist'),fl);}
+function setupDropzone(){
+  wireAttachZone(document.getElementById('nt-drop'),document.getElementById('nt-file'),document.getElementById('nt-filelist'),document.getElementById('nt-desc'));
+  const nd=document.getElementById('nt-desc');if(nd&&!nd._fmtwired){nd._fmtwired=true;nd.addEventListener('focus',()=>_fmtTA=nd);}
 }
 function openNew(){document.getElementById('newModal').classList.add('on');initModalTS();setupDropzone();const nf=document.getElementById('nt-file');if(nf)nf.value='';const nl=document.getElementById('nt-filelist');if(nl)nl.innerHTML='';setTimeout(()=>{const s=document.getElementById('nt-sum');if(s)s.focus();},60);}
 function closeNew(){document.getElementById('newModal').classList.remove('on');}
@@ -217,21 +332,28 @@ async function submitNew(){
     }
     closeNew();
     const amsg=files.length?(aok+' / '+files.length+' file(s) attached'+(afail?' · '+afail+' failed':'')):'';
-    showCreated(key,amsg);
+    showCreated(key,amsg,sum);
   }catch(e){toast('Create error: '+e,false);btn.disabled=false;btn.innerHTML=orig;}
 }
-let _crKey='';
-function showCreated(key,msg){
-  _crKey=key;
+let _crKey='',_crSummary='';
+function showCreated(key,msg,summary){
+  _crKey=key;_crSummary=summary||'';
   document.getElementById('cr-key').textContent=key;
   document.getElementById('cr-msg').textContent=msg||'Created successfully in Jira.';
   document.getElementById('cr-open').href=JIRA_BASE+'/browse/'+key;
-  const cc=document.getElementById('cr-copy');if(cc)cc.innerHTML='<i data-lucide="copy"></i> Copy link';
+  const cc=document.getElementById('cr-copy');if(cc)cc.innerHTML='<i data-lucide="copy"></i> Copy summary + link';
   document.getElementById('createdModal').classList.add('on');
   if(window.lucide)lucide.createIcons();
 }
 function closeCreated(){document.getElementById('createdModal').classList.remove('on');}
-function crCopy(){copyLink(_crKey);const b=document.getElementById('cr-copy');if(b)b.innerHTML='✓ Copied link';}
+function crCopy(){
+  const link=JIRA_BASE+'/browse/'+_crKey;
+  const text=(_crSummary?_crSummary+' ':'')+link;   // "{summary} {jira link}"
+  const b=document.getElementById('cr-copy');
+  const done=()=>{if(b)b.innerHTML='✓ Copied summary + link';};
+  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(text).then(done).catch(()=>{_copyFallback(text,()=>{});done();});}
+  else{_copyFallback(text,()=>{});done();}
+}
 // ── inline summary edit ──────────────────────────────────────────────────
 function addSummaryButtons(){
   document.querySelectorAll('#t tbody td.summary').forEach(td=>{
@@ -328,10 +450,33 @@ async function createVersion(){
   }catch(e){toast('Error: '+e,false);}
   btn.disabled=false;
 }
-applyColOrder();loadViews();filt();updSel();addSummaryButtons();addKeyCopyButtons();addDescViewers();setupColDrag();
+applyColOrder();loadViews();filt();updSel();addSummaryButtons();addKeyCopyButtons();addDescViewers();addStatusEditors();addAssigneeEditors();setupColDrag();
 try{if(window.lucide)lucide.createIcons();}catch(e){}
 function mkTS(el,opts){if(!window.TomSelect||el.tomselect)return null;const ph=(el.options[0]&&el.options[0].value==='')?el.options[0].text:'';return new TomSelect(el,Object.assign({allowEmptyOption:true,maxOptions:null,placeholder:ph},opts||{}));}
 function showLoading(){const o=document.getElementById('loadingOverlay');if(o)o.classList.add('on');}
+// ── optional auto-refresh (off by default; skips while a dialog is open or editing) ──
+let _autoTimer=null;
+function setAutoRefresh(sec){
+  sec=parseInt(sec||'0',10)||0;
+  try{localStorage.setItem('jiraAutoRefresh',String(sec));}catch(_){}
+  if(_autoTimer){clearInterval(_autoTimer);_autoTimer=null;}
+  if(sec>0)_autoTimer=setInterval(()=>{
+    if(document.querySelector('.modal-bg.on'))return;                 // a dialog is open
+    if(document.querySelector('.editing,.status-edit,.sum-input,.ver-row'))return;  // mid-edit
+    if(document.querySelector('.rowsel:checked'))return;              // rows selected for a bulk action
+    showLoading();location.reload();
+  },sec*1000);
+}
+function initAutoRefresh(){let s='0';try{s=localStorage.getItem('jiraAutoRefresh')||'0';}catch(_){}const el=document.getElementById('autoref');if(el)el.value=s;setAutoRefresh(s);}
+// ── theme switcher (pink default; overrides live in CSS via <html data-theme>) ──
+function setTheme(name){
+  name=name||'pink';
+  if(name==='pink')document.documentElement.removeAttribute('data-theme');
+  else document.documentElement.setAttribute('data-theme',name);
+  try{localStorage.setItem('jiraTheme',name);}catch(_){}
+  document.querySelectorAll('.themepick .swatch').forEach(b=>b.classList.toggle('on',b.dataset.theme===name));
+}
+function initTheme(){let t='pink';try{t=localStorage.getItem('jiraTheme')||'pink';}catch(_){}setTheme(t);}
 // ── drag-and-drop column reordering (persisted in localStorage) ─────────────
 let _dragCol=null;
 function colKey(th){return th.classList.contains('selh')?'__sel':th.textContent.trim();}
@@ -399,6 +544,90 @@ function addKeyCopyButtons(){
     const i=document.createElement('i');i.setAttribute('data-lucide','copy');b.appendChild(i);td.appendChild(b);
   });
 }
+// ── inline status edit: click the status badge → pick a status → workflow transition ──
+function addStatusEditors(){
+  document.querySelectorAll('#t tbody tr').forEach(tr=>{
+    const badge=tr.querySelector('td .badge');if(!badge||badge._stw)return;badge._stw=true;
+    badge.classList.add('badge-edit');badge.title='Click to change status';
+    badge.addEventListener('click',()=>openStatusEdit(tr));
+  });
+}
+async function openStatusEdit(tr){
+  if(tr._stEditing)return;
+  const badge=tr.querySelector('td .badge');if(!badge)return;
+  const td=badge.closest('td'),orig=td.innerHTML,rc=tr.querySelector('.rowsel'),key=rc?rc.dataset.key:'';
+  const cols=APP.statusColors||{},cur=tr.dataset.status||td.textContent.trim();
+  tr._stEditing=true;
+  const sel=document.createElement('select');sel.className='status-edit';
+  const names=Object.keys(cols).slice();if(names.indexOf(cur)<0)names.unshift(cur);
+  names.forEach(s=>{const o=document.createElement('option');o.value=s;o.textContent=s;if(s===cur)o.selected=true;sel.appendChild(o);});
+  td.innerHTML='';td.appendChild(sel);
+  let ts=null,handled=false;
+  const restore=()=>{tr._stEditing=false;if(ts)ts.destroy();td.innerHTML=orig;addStatusEditors();if(window.lucide)lucide.createIcons();};
+  const revert=()=>{if(handled)return;handled=true;restore();};
+  const commit=async(to)=>{
+    if(to===cur){revert();return;}
+    handled=true;if(ts)ts.disable();
+    const ok=await confirmDialog({title:'Change status of '+key+'?',html:'<b>'+cur+'</b> &rarr; <b style="color:#cd6c98">'+to+'</b><div style="color:#93818c;margin-top:8px;font-size:13px">Only works if a direct workflow transition to this status exists.</div>',confirm:'Change'});
+    if(!ok){restore();return;}
+    try{
+      const r=await fetch('/api/transition',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key:key,status:to})});
+      const d=await r.json();tr._stEditing=false;if(ts)ts.destroy();
+      if(d.ok){tr.dataset.status=d.now;const b=document.createElement('span');b.className='badge';b.style.background=cols[d.now]||'#42526e';b.textContent=d.now;td.innerHTML='';td.appendChild(b);addStatusEditors();toast(key+'  →  '+d.now+'  ✓',true);filt();}
+      else{td.innerHTML=orig;addStatusEditors();toast(key+' status failed: '+(d.error||d.status),false);}
+    }catch(e){tr._stEditing=false;if(ts)ts.destroy();td.innerHTML=orig;addStatusEditors();toast(key+' error: '+e,false);}
+  };
+  ts=mkTS(sel,{dropdownParent:'body'});
+  if(ts){ts.wrapper.classList.add('fixsel-ts');ts.on('change',v=>commit(v));ts.on('blur',()=>setTimeout(revert,150));ts.focus();ts.open();}
+  else{sel.addEventListener('change',()=>commit(sel.value));sel.addEventListener('blur',()=>setTimeout(revert,150));sel.addEventListener('keydown',e=>{if(e.key==='Escape')revert();});sel.focus();}
+}
+// ── inline assignee edit: click the assignee cell → pick a user (Tom Select) → write ──
+function addAssigneeEditors(){
+  document.querySelectorAll('#t tbody td.assignee').forEach(td=>{
+    if(td._asgw)return;td._asgw=true;td.classList.add('asg-edit');
+    td.addEventListener('click',()=>openAssigneeEdit(td));
+  });
+}
+function openAssigneeEdit(td){
+  if(td._editing)return;td._editing=true;
+  const key=td.dataset.key,cur=td.dataset.asg||'',orig=td.innerHTML;
+  const tmpl=document.getElementById('asgOptions');if(!tmpl){td._editing=false;return;}
+  const sel=tmpl.cloneNode(true);sel.removeAttribute('id');sel.style.display='';sel.className='asg-select';
+  [...sel.options].forEach(o=>{o.selected=(cur?o.value===cur:o.value==='__UNASSIGNED__');});
+  td.innerHTML='';td.appendChild(sel);
+  let ts=null,handled=false;
+  const restore=()=>{td._editing=false;if(ts)ts.destroy();td.innerHTML=orig;};
+  const revert=()=>{if(handled)return;handled=true;restore();};
+  const commit=async(v)=>{
+    const nv=(v==='__UNASSIGNED__')?'':v;
+    if(nv===cur){revert();return;}
+    handled=true;if(ts)ts.disable();
+    try{
+      const r=await fetch('/api/assignee',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key:key,assignee:v})});
+      const d=await r.json();td._editing=false;if(ts)ts.destroy();
+      if(d.ok){td.dataset.asg=d.name||'';if(d.now){td.textContent=d.now;}else{td.innerHTML='<span class="muted">—</span>';}toast(key+'  →  '+(d.now||'Unassigned')+'  ✓',true);}
+      else{td.innerHTML=orig;toast(key+' failed: '+(d.error||d.status),false);}
+    }catch(e){td._editing=false;if(ts)ts.destroy();td.innerHTML=orig;toast(key+' error: '+e,false);}
+  };
+  ts=mkTS(sel,{dropdownParent:'body'});
+  if(ts){ts.wrapper.classList.add('fixsel-ts');ts.on('change',v=>commit(v));ts.on('blur',()=>setTimeout(revert,150));ts.focus();ts.open();}
+  else{sel.addEventListener('change',()=>commit(sel.value));sel.addEventListener('blur',()=>setTimeout(revert,150));sel.focus();}
+}
+// ── tabs: "All tickets" | "AI Status" (AI-triage view, client-side filter on loaded rows) ──
+function setTab(name){
+  _tab=name;
+  document.querySelectorAll('.tabsrow .tab').forEach(b=>b.classList.toggle('on',b.dataset.tab===name));
+  _dg('statuschips').style.display=(name==='ai')?'none':'';
+  _dg('aichips').style.display=(name==='ai')?'':'none';
+  if(name==='ai'){_aiSel='';document.querySelectorAll('#aichips .aichip').forEach(c=>c.classList.toggle('on',c.classList.contains('aichip-all')));}
+  filt();
+  if(window.lucide)lucide.createIcons();
+}
+function aiFilter(btn){
+  _aiSel=btn.dataset.ai||'';
+  document.querySelectorAll('#aichips .aichip').forEach(c=>c.classList.toggle('on',c===btn));
+  filt();
+}
 // All filters combine with AND: reads fix version + components + summary search from the controls and composes ONE JQL.
 function applyFilters(){
   const clauses=['project = YOBO'];
@@ -419,11 +648,26 @@ function applyFilters(){
   if(!Array.isArray(comps))comps=comps?[comps]:[];
   if(comps.length)clauses.push('component in ('+comps.map(v=>'"'+_q(v)+'"').join(', ')+')');
   const term=_q((document.getElementById('gsearch').value||'').trim());
-  if(term){const inc=document.getElementById('gsdesc').checked;clauses.push(inc?'(summary ~ "'+term+'" OR description ~ "'+term+'")':'summary ~ "'+term+'"');}
+  if(term||_idKey){
+    const inc=document.getElementById('gsdesc').checked,parts=[];
+    if(_idKey)parts.push('key = "'+_idKey+'"');                    // exact ticket-id match (verified to exist)
+    if(term){parts.push('summary ~ "'+term+'"');if(inc)parts.push('description ~ "'+term+'"');}
+    clauses.push(parts.length>1?'('+parts.join(' OR ')+')':parts[0]);
+  }
   showLoading();
   location.href='/?jql='+encodeURIComponent(clauses.join(' AND ')+' ORDER BY updated DESC')+'&max='+APP.maxr+'';
 }
-function globalSearch(){applyFilters();}
+// Search also matches a Jira ticket id: "2983" or "yobo-2983" → include YOBO-2983 (if it exists) in the results.
+async function globalSearch(){
+  _idKey='';
+  const raw=(document.getElementById('gsearch').value||'').trim();
+  const m=raw.match(/^(?:yobo-)?(\d+)$/i);
+  if(m){
+    const key='YOBO-'+m[1];
+    try{const r=await fetch('/api/issue-exists/'+key);const d=await r.json();if(d&&d.exists)_idKey=key;}catch(e){}
+  }
+  applyFilters();
+}
 try{
   document.querySelectorAll('#bulkver,#bulkstatus,.favsel,select[name="max"]').forEach(el=>mkTS(el));
   // Status filter is a multi-select (client-side): show rows matching ANY chosen status.
@@ -436,4 +680,6 @@ try{
   const fs=document.querySelectorAll('.fixsel');
   if(fs.length<=300)fs.forEach(el=>{const ts=mkTS(el,{dropdownParent:'body'});if(ts)ts.wrapper.classList.add('fixsel-ts');});
 }catch(e){}
+initAutoRefresh();   // called last: reads `_autoTimer` which is `let`-declared above, so must run after its TDZ
+initTheme();
 if(new URLSearchParams(location.search).get('new'))openNew();

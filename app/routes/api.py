@@ -6,7 +6,7 @@ errors captured into {"ok": False, ...} rather than raising to the client.
 import json
 import urllib.parse
 from fastapi import APIRouter, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 import requests
 
 from .. import jira_client as jc
@@ -88,6 +88,64 @@ async def transition(request: Request):
     except Exception as e:
         result = {"ok": False, "error": str(e)}
     return _respond(result)
+
+
+@router.post("/api/assignee")
+async def set_assignee(request: Request):
+    try:
+        payload = json.loads(await request.body() or b"{}")
+        result = jc.do_set_assignee(payload)
+    except requests.exceptions.HTTPError as e:
+        result = {"ok": False, "status": e.response.status_code, "error": e.response.text[:300]}
+    except Exception as e:
+        result = {"ok": False, "error": str(e)}
+    return _respond(result)
+
+
+@router.get("/api/issue-exists/{key}")
+async def issue_exists(key: str):
+    # Any failure → treat as "not exists" so the caller safely falls back to a summary search.
+    try:
+        return JSONResponse(content={"ok": True, "exists": jc.issue_exists(key)}, status_code=200)
+    except Exception:
+        return JSONResponse(content={"ok": True, "exists": False}, status_code=200)
+
+
+@router.get("/api/issue/{key}")
+async def issue_detail(key: str):
+    try:
+        result = jc.issue_detail(key)
+    except requests.exceptions.HTTPError as e:
+        result = {"ok": False, "status": e.response.status_code, "error": e.response.text[:300]}
+    except Exception as e:
+        result = {"ok": False, "error": str(e)}
+    return _respond(result)
+
+
+@router.post("/api/comment")
+async def add_comment(request: Request):
+    try:
+        payload = json.loads(await request.body() or b"{}")
+        result = jc.add_comment(payload)
+    except requests.exceptions.HTTPError as e:
+        result = {"ok": False, "status": e.response.status_code, "error": e.response.text[:300]}
+    except Exception as e:
+        result = {"ok": False, "error": str(e)}
+    return _respond(result)
+
+
+@router.get("/api/attachment/{att_id}")
+async def attachment(att_id: str):
+    # Proxy a Jira-protected attachment through our authenticated session so the browser can render it.
+    try:
+        got = jc.attachment_bytes(att_id)
+        if not got:
+            return Response(content=b"", status_code=404)
+        data, ctype = got
+        return Response(content=data, media_type=ctype,
+                        headers={"Cache-Control": "private, max-age=3600"})
+    except Exception:
+        return Response(content=b"", status_code=502)
 
 
 @router.get("/api/versions")

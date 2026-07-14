@@ -1,5 +1,6 @@
 <!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>YoboLabs — Jira Live</title>
+<script>try{var _th=localStorage.getItem('jiraTheme');if(_th&&_th!=='pink')document.documentElement.setAttribute('data-theme',_th);}catch(e){}</script>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='88'>🍰</text></svg>">
 <link rel="stylesheet" href="/static/vendor/tom-select.min.css">
 <link rel="stylesheet" href="/static/css/app.css">
@@ -10,11 +11,19 @@
 <div class="qvrow"><span class="lbl">Quick views:</span>{{ qvbtns|safe }}
   <span id="savedviews"></span>
   <button type="button" class="savebtn" onclick="saveView()"><i data-lucide="plus"></i>Save current view</button>
-  <button type="button" class="savebtn" onclick="openVersions()" style="margin-left:auto"><i data-lucide="tag"></i>Versions</button>
+  <label class="autoref" style="margin-left:auto" title="Auto-reload the list on an interval (skips while a dialog is open or you're editing)"><i data-lucide="refresh-cw"></i><select id="autoref" onchange="setAutoRefresh(this.value)"><option value="0">Auto-refresh: Off</option><option value="30">every 30s</option><option value="60">every 1m</option><option value="300">every 5m</option></select></label>
+  <span class="themepick" title="Theme">
+    <button type="button" class="swatch" data-theme="pink" onclick="setTheme('pink')" style="--sw:#f89cc4" aria-label="Pink theme"></button>
+    <button type="button" class="swatch" data-theme="green" onclick="setTheme('green')" style="--sw:#3fbf87" aria-label="Green theme"></button>
+    <button type="button" class="swatch" data-theme="yellow" onclick="setTheme('yellow')" style="--sw:#e0a500" aria-label="Yellow theme"></button>
+    <button type="button" class="swatch" data-theme="blue" onclick="setTheme('blue')" style="--sw:#4b8ef0" aria-label="Blue theme"></button>
+    <button type="button" class="swatch" data-theme="brown" onclick="setTheme('brown')" style="--sw:#a9744f" aria-label="Brown theme"></button>
+  </span>
+  <button type="button" class="savebtn" onclick="openVersions()"><i data-lucide="tag"></i>Versions</button>
   <button type="button" class="newbtn" onclick="openNew()"><i data-lucide="ticket-plus"></i>New ticket</button></div>
 <div class="gsrow">
   <div class="gsbox"><i data-lucide="search"></i>
-    <input id="gsearch" type="search" value="{{ gsearch_val }}" placeholder="Search all tickets by summary…" onkeydown="if(event.key==='Enter')globalSearch()">
+    <input id="gsearch" type="search" value="{{ gsearch_val }}" placeholder="Search all tickets by summary or ticket id (e.g. 2983)…" onkeydown="if(event.key==='Enter')globalSearch()">
     <label class="gsdesc" title="Also match the ticket description"><input type="checkbox" id="gsdesc"{{ gsdesc_checked|safe }}> include description</label>
   </div>
   <button type="button" class="gsbtn" onclick="globalSearch()"><i data-lucide="search"></i>Search</button>
@@ -41,7 +50,16 @@
   {{ clear_cta|safe }}
   <span class="count" id="count" style="color:var(--ink-soft);font-size:12px;margin-left:auto"></span>
 </div>
-<div class="chips">{{ chips|safe }}</div>
+<div class="tabsrow">
+  <button type="button" class="tab on" data-tab="all" onclick="setTab('all')">All tickets</button>
+  <button type="button" class="tab" data-tab="ai" onclick="setTab('ai')"><i data-lucide="sparkles"></i>AI Status {% if ai_total %}<b class="tabn">{{ ai_total }}</b>{% endif %}</button>
+</div>
+<div class="chips" id="statuschips">{{ chips|safe }}</div>
+<div class="chips aichips" id="aichips" style="display:none">
+  <button type="button" class="chip aichip aichip-all on" data-ai="" onclick="aiFilter(this)">All AI-triaged <b>{{ ai_total }}</b></button>
+  {{ ai_chips|safe }}
+  <span class="aihint">Click a state to filter the rows below. Blank = every AI-triaged ticket.</span>
+</div>
 <div class="bulkbar" id="bulkbar"><b id="selcount">0 selected</b>
   <select id="bulkver"><option value="">⤳ set fix version to…</option>{{ vopts|safe }}</select>
   <button type="button" id="bulkbtn" onclick="bulkApply()"><i data-lucide="check-check"></i>Apply version</button>
@@ -50,16 +68,30 @@
   <button type="button" id="bulkstatusbtn" onclick="bulkStatus()"><i data-lucide="check-check"></i>Set status</button>
   <span id="bulkprog" class="prog"><span class="spin"></span><span id="progtxt"></span></span></div>
 </header>
+<select id="asgOptions" style="display:none">{{ user_opts_asg|safe }}</select>
 <div class="wrap"><table id="t"><thead><tr>
-<th class="selh"><input type="checkbox" id="selall" title="select all visible"></th><th>Key</th><th>Type</th><th>Summary</th><th>Status</th><th>Priority</th><th>Assignee</th><th>Reporter</th>
+<th class="selh"><input type="checkbox" id="selall" title="select all visible"></th><th>Key</th><th>Type</th><th>Summary</th><th>Status</th><th>AI Status</th><th>Priority</th><th>Assignee</th><th>Reporter</th>
 <th>Components</th><th>Labels</th><th>Fix Version/s (editable)</th><th>Resolution</th><th>Created</th><th>Updated</th><th>Due</th><th>Description</th>
 </tr></thead><tbody>{{ rows|safe }}</tbody></table></div>
-<div id="newModal" class="modal-bg" onclick="if(event.target===this)closeNew()">
+<div id="newModal" class="modal-bg">
   <div class="modal" role="dialog" aria-modal="true" aria-label="Create ticket">
     <div class="modal-h"><span class="modal-t"><i data-lucide="ticket-plus"></i> Create ticket</span><button type="button" class="modal-x" onclick="closeNew()" aria-label="Close"><i data-lucide="x"></i></button></div>
     <div class="modal-b">
       <label class="fld"><span>Summary <em>*</em></span><input id="nt-sum" type="text" maxlength="255" placeholder="Short, descriptive title…"></label>
-      <label class="fld"><span>Description <em class="fld-hint">— paste a screenshot to attach &amp; embed it</em></span><textarea id="nt-desc" rows="4" placeholder="Steps, context, acceptance criteria…"></textarea></label>
+      <label class="fld"><span>Description <em class="fld-hint">— paste a screenshot to attach &amp; embed it</em></span>
+        <div class="fmt-bar">
+          <button type="button" class="fmt-b" title="Bold" onclick="fmtWrap('*','*')"><b>B</b></button>
+          <button type="button" class="fmt-b" title="Italic" onclick="fmtWrap('_','_')"><i>I</i></button>
+          <button type="button" class="fmt-b" title="Monospace" onclick="fmtWrap('{{','}}')"><span style="font-family:ui-monospace,monospace">M</span></button>
+          <span class="fmt-sep"></span>
+          <button type="button" class="fmt-b" title="Bullet list" onclick="fmtLine('* ')"><i data-lucide="list"></i></button>
+          <button type="button" class="fmt-b" title="Numbered list" onclick="fmtLine('# ')"><i data-lucide="list-ordered"></i></button>
+          <button type="button" class="fmt-b" title="Heading" onclick="fmtLine('h3. ')"><i data-lucide="heading"></i></button>
+          <span class="fmt-sep"></span>
+          <button type="button" class="fmt-b" title="Code block" onclick="fmtBlock('{code}','{code}')"><i data-lucide="code"></i></button>
+          <button type="button" class="fmt-b" title="Link" onclick="fmtLink()"><i data-lucide="link"></i></button>
+        </div>
+        <textarea id="nt-desc" rows="4" placeholder="Steps, context, acceptance criteria…"></textarea></label>
       <div class="fld-row">
         <label class="fld"><span>Type</span><select id="nt-type">{{ type_opts|safe }}</select></label>
         <label class="fld"><span>Fix version</span><select id="nt-fix"><option value="">— none —</option>{{ create_ver_opts|safe }}</select></label>
@@ -90,7 +122,7 @@
       <div class="created-msg" id="cr-msg"></div>
       <a class="created-open" id="cr-open" href="#" target="_blank"><i data-lucide="external-link"></i> Open in Jira</a>
     </div>
-    <div class="modal-f"><button type="button" class="btn-ghost" id="cr-copy" onclick="crCopy()"><i data-lucide="copy"></i> Copy link</button>
+    <div class="modal-f"><button type="button" class="btn-ghost" id="cr-copy" onclick="crCopy()"><i data-lucide="copy"></i> Copy summary + link</button>
       <button type="button" onclick="location.reload()"><i data-lucide="refresh-cw"></i> Reload list</button></div>
   </div>
 </div>
@@ -112,7 +144,32 @@
 <div id="descModal" class="modal-bg" onclick="if(event.target===this)closeDesc()">
   <div class="modal" role="dialog" aria-modal="true" aria-label="Description">
     <div class="modal-h"><span class="modal-t" id="desc-title">Description</span><button type="button" class="modal-x" onclick="closeDesc()" aria-label="Close"><i data-lucide="x"></i></button></div>
-    <div class="modal-b"><pre id="desc-body" class="desc-pre"></pre><textarea id="desc-ta" class="desc-ta" style="display:none" placeholder="Write a description…"></textarea></div>
+    <div class="modal-b">
+      <div id="desc-body" class="desc-rich"></div>
+      <div id="desc-toolbar" class="fmt-bar" style="display:none">
+        <button type="button" class="fmt-b" title="Bold" onclick="fmtWrap('*','*')"><b>B</b></button>
+        <button type="button" class="fmt-b" title="Italic" onclick="fmtWrap('_','_')"><i>I</i></button>
+        <button type="button" class="fmt-b" title="Monospace" onclick="fmtWrap('{{','}}')"><span style="font-family:ui-monospace,monospace">M</span></button>
+        <span class="fmt-sep"></span>
+        <button type="button" class="fmt-b" title="Bullet list" onclick="fmtLine('* ')"><i data-lucide="list"></i></button>
+        <button type="button" class="fmt-b" title="Numbered list" onclick="fmtLine('# ')"><i data-lucide="list-ordered"></i></button>
+        <button type="button" class="fmt-b" title="Heading" onclick="fmtLine('h3. ')"><i data-lucide="heading"></i></button>
+        <span class="fmt-sep"></span>
+        <button type="button" class="fmt-b" title="Code block" onclick="fmtBlock('{code}','{code}')"><i data-lucide="code"></i></button>
+        <button type="button" class="fmt-b" title="Link" onclick="fmtLink()"><i data-lucide="link"></i></button>
+        <span class="fmt-note">Jira formatting</span>
+      </div>
+      <textarea id="desc-ta" class="desc-ta" style="display:none" placeholder="Write a description…  (paste a screenshot to attach &amp; embed it)"></textarea>
+      <div id="desc-attachwrap" style="display:none">
+        <div class="dropzone dropzone-sm" id="desc-drop" onclick="if(event.target===this||event.target.classList.contains('dz-text')||event.target.tagName==='I'||event.target.tagName==='B')document.getElementById('desc-file').click()">
+          <i data-lucide="image-plus"></i>
+          <span class="dz-text">Paste a screenshot, drag &amp; drop, or <b>click to add files</b></span>
+          <input id="desc-file" type="file" multiple style="display:none">
+        </div>
+        <div id="desc-filelist" class="dz-list"></div>
+      </div>
+      <div id="desc-comments" class="desc-comments"></div>
+    </div>
     <div class="modal-f"><button type="button" class="btn-ghost" id="desc-close" onclick="closeDesc()">Close</button>
       <button type="button" id="desc-editbtn" onclick="descEdit()"><i data-lucide="pencil"></i>Edit</button>
       <button type="button" class="btn-ghost" id="desc-cancel" onclick="descCancel()" style="display:none">Cancel</button>
@@ -132,5 +189,5 @@
 <script src="/static/vendor/tom-select.complete.min.js"></script>
 <script src="/static/vendor/sweetalert2.all.min.js"></script>
 <script src="/static/vendor/lucide.min.js"></script>
-<script>window.APP={maxr: {{ maxr }}, jira: {{ jira_url|tojson }}};</script>
+<script>window.APP={maxr: {{ maxr }}, jira: {{ jira_url|tojson }}, statusColors: {{ status_colors|tojson }}};</script>
 <script src="/static/js/app.js"></script></body></html>

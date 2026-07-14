@@ -27,7 +27,8 @@ if Retry:
     _adapter = HTTPAdapter(max_retries=_retry, pool_connections=20, pool_maxsize=20)
     SESSION.mount("https://", _adapter); SESSION.mount("http://", _adapter)
 
-FIELDS = "summary,description,status,assignee,reporter,priority,issuetype,fixVersions,versions,components,labels,created,updated,duedate,resolution"
+AI_STATUS_FIELD = "customfield_10606"   # "AI Status" (free-text) — used for the AI-triage tab
+FIELDS = "summary,description,status,assignee,reporter,priority,issuetype,fixVersions,versions,components,labels,created,updated,duedate,resolution," + AI_STATUS_FIELD
 STATUS_COLORS = {"New":"#42526e","Assigned":"#5243aa","In Progress":"#0052cc","Ready for Code Review":"#0747a6",
     "Ready for Test":"#6554c0","Under Testing":"#ff8b00","Ready for Deploy":"#00857a","Pending Verification":"#008da6",
     "Done":"#006644","Cancelled":"#97a0af"}
@@ -102,10 +103,10 @@ def component_names():
         return _CCACHE["list"]
     try:
         names_ = sorted(c["name"] for c in api_get(f"/rest/api/2/project/{PROJECT}/components"))
+        _CCACHE["list"] = names_; _CCACHE["t"] = time.monotonic()
+        return names_
     except Exception:
-        names_ = []
-    _CCACHE["list"] = names_; _CCACHE["t"] = time.monotonic()
-    return names_
+        return _CCACHE["list"] or []   # transient failure: return last good value, don't cache empty
 
 
 def component_options(selected=()):
@@ -129,10 +130,10 @@ def assignable_user_pairs():
                 continue
             seen.add(nm)
             pairs.append((nm, u.get("displayName") or nm))
+        _UCACHE["list"] = pairs; _UCACHE["t"] = time.monotonic()
+        return pairs
     except Exception:
-        pairs = []
-    _UCACHE["list"] = pairs; _UCACHE["t"] = time.monotonic()
-    return pairs
+        return _UCACHE["list"] or []   # transient failure: keep last good value, don't cache empty
 
 
 def assignable_users():
@@ -156,10 +157,10 @@ def issue_type_names():
     try:
         pr = api_get(f"/rest/api/2/project/{PROJECT}")
         names_ = [t["name"] for t in pr.get("issueTypes", []) if not t.get("subtask")] or ["Story"]
+        _TCACHE["list"] = names_; _TCACHE["t"] = time.monotonic()
+        return names_
     except Exception:
-        names_ = ["Story", "Task", "Bug"]
-    _TCACHE["list"] = names_; _TCACHE["t"] = time.monotonic()
-    return names_
+        return _TCACHE["list"] or ["Story", "Task", "Bug"]
 
 
 def project_issue_types():
@@ -193,10 +194,10 @@ def all_unreleased_version_options():
             out += f'<optgroup label="{esc(g)}">'
             out += "".join(f'<option value="{esc(n)}">{esc(n)}</option>' for n in sorted(groups[g], key=_vkey))
             out += "</optgroup>"
+        _AUCACHE["html"] = out; _AUCACHE["t"] = time.monotonic()
+        return out
     except Exception:
-        out = ""
-    _AUCACHE["html"] = out; _AUCACHE["t"] = time.monotonic()
-    return out
+        return _AUCACHE["html"] or ""
 
 
 _AVOCACHE = {"t": 0.0, "html": None}
@@ -218,10 +219,10 @@ def all_version_options_grouped():
                 label = ("Released · " if released else "Unreleased · ") + prod
                 names_ = sorted(buckets[(released, prod)], key=_vkey)
                 out += f'<optgroup label="{esc(label)}">' + "".join(f'<option value="{esc(n)}">{esc(n)}</option>' for n in names_) + "</optgroup>"
+        _AVOCACHE["html"] = out; _AVOCACHE["t"] = time.monotonic()
+        return out
     except Exception:
-        out = ""
-    _AVOCACHE["html"] = out; _AVOCACHE["t"] = time.monotonic()
-    return out
+        return _AVOCACHE["html"] or ""
 
 
 def esc(x): return html.escape(str(x)) if x is not None else ""
@@ -346,6 +347,92 @@ def do_transition(payload):
         ts = datetime.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ")
         f.write(f"{ts}\t{key}\tstatus\t->\t[{target}]\n")
     return {"ok": True, "now": target}
+
+
+def do_set_assignee(payload):
+    """Assign an issue to a user (empty/'__UNASSIGNED__' → unassign)."""
+    key = payload.get("key")
+    if not key:
+        return {"ok": False, "error": "missing issue key"}
+    name = (payload.get("assignee") or "").strip()
+    unassign = (name == "" or name == "__UNASSIGNED__")
+    api_put(f"/rest/api/2/issue/{key}",
+            {"fields": {"assignee": None if unassign else {"name": name}}})
+    # resolve display name for the response (best-effort)
+    now = "" if unassign else next((dn for nm, dn in assignable_user_pairs() if nm == name), name)
+    with open(EDIT_LOG, "a") as f:
+        ts = datetime.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ")
+        f.write(f"{ts}\t{key}\tassignee\t->\t[{name or 'unassigned'}]\n")
+    return {"ok": True, "now": now, "name": ("" if unassign else name)}
+
+
+def issue_exists(key):
+    """Cheap existence check (fetches only the key field) — lets the search add a
+    `key =` clause safely, since a non-existent key would 400 the whole JQL."""
+    if not key:
+        return False
+    try:
+        api_get(f"/rest/api/2/issue/{key}?fields=key")
+        return True
+    except requests.exceptions.HTTPError as e:
+        if e.response is not None and e.response.status_code == 404:
+            return False
+        raise
+
+
+def issue_detail(key):
+    """Description + attachments + comments for one issue — powers the description modal
+    (inline images, comments). Attachments carry the id our /api/attachment proxy needs."""
+    if not key:
+        return {"ok": False, "error": "missing issue key"}
+    data = api_get(f"/rest/api/2/issue/{key}?fields=description,attachment,comment,summary")
+    f = data.get("fields", {})
+    atts = [{"id": a.get("id"), "filename": a.get("filename"), "mime": a.get("mimeType") or "",
+             "size": a.get("size")} for a in (f.get("attachment") or [])]
+    comments = [{"author": (c.get("author") or {}).get("displayName") or "?",
+                 "created": c.get("created") or "", "body": c.get("body") or ""}
+                for c in ((f.get("comment") or {}).get("comments") or [])]
+    return {"ok": True, "key": key, "summary": f.get("summary") or "",
+            "description": f.get("description") or "", "attachments": atts, "comments": comments}
+
+
+def add_comment(payload):
+    """Post a comment to an issue."""
+    key = payload.get("key"); body = (payload.get("body") or "").strip()
+    if not key:
+        return {"ok": False, "error": "missing issue key"}
+    if not body:
+        return {"ok": False, "error": "empty comment"}
+    r = SESSION.post(f"{JIRA_URL}/rest/api/2/issue/{key}/comment", json={"body": body}, timeout=60)
+    if r.status_code >= 300:
+        return {"ok": False, "status": r.status_code, "error": r.text[:300]}
+    c = r.json()
+    return {"ok": True, "comment": {"author": (c.get("author") or {}).get("displayName") or "?",
+                                    "created": c.get("created") or "", "body": c.get("body") or ""}}
+
+
+def attachment_bytes(att_id):
+    """Fetch an attachment's raw bytes (+ content-type) via our authenticated session,
+    so the browser can display Jira-protected images. Returns (bytes, content_type) or None."""
+    if not att_id or not str(att_id).isdigit():
+        return None
+    meta = api_get(f"/rest/api/2/attachment/{att_id}")
+    url = meta.get("content")
+    if not url:
+        return None
+    # Jira may return the content URL on a different scheme (http vs our https base);
+    # trust only same-host URLs, then fetch via our configured base so auth + TLS match.
+    parts = urllib.parse.urlsplit(url)
+    if parts.netloc and parts.netloc != urllib.parse.urlsplit(JIRA_URL).netloc:
+        return None
+    r = SESSION.get(JIRA_URL + parts.path + (("?" + parts.query) if parts.query else ""), timeout=120)
+    if r.status_code >= 300:
+        return None
+    ctype = meta.get("mimeType") or r.headers.get("Content-Type") or ""
+    if not ctype or ctype == "application/octet-stream":
+        import mimetypes
+        ctype = mimetypes.guess_type(meta.get("filename") or "")[0] or "application/octet-stream"
+    return r.content, ctype
 
 
 # ── fix-version management (list / create / edit) ───────────────────────────

@@ -12,7 +12,11 @@ import requests
 
 from .config import JIRA_URL
 from . import jira_client as jc
-from .jira_client import esc, fmt_dt, names, user, STATUS_COLORS, PRI_COLORS
+from .jira_client import esc, fmt_dt, names, user, STATUS_COLORS, PRI_COLORS, AI_STATUS_FIELD
+
+# Colours for the AI-triage tab (free-text field, but a small known value set in practice).
+AI_STATUS_COLORS = {"Needs Work": "#d04437", "Unclear": "#97a0af",
+                    "Partially Done": "#0052cc", "Done": "#006644"}
 
 
 def build_context(jql, maxr):
@@ -72,6 +76,13 @@ def build_context(jql, maxr):
         err = f"Jira fetch failed: {e}"
     cnt = Counter(i["fields"]["status"]["name"] for i in issues)
     chips = "".join(f'<span class="chip" style="background:{STATUS_COLORS.get(s,"#42526e")}">{esc(s)} <b>{n}</b></span>' for s,n in cnt.most_common())
+    # AI-triage tab: count the free-text AI Status values across the loaded issues → clickable chips (client-side filter).
+    aicnt = Counter((i["fields"].get(AI_STATUS_FIELD) or "").strip() for i in issues)
+    aicnt.pop("", None)
+    ai_chips = "".join(
+        f'<button type="button" class="chip aichip" data-ai="{esc(s)}" onclick="aiFilter(this)" style="background:{AI_STATUS_COLORS.get(s,"#7a869a")}">{esc(s)} <b>{n}</b></button>'
+        for s, n in aicnt.most_common())
+    ai_total = sum(aicnt.values())
     rows = []
     for it in issues:
         f = it["fields"]; k = it["key"]; st = f["status"]["name"]
@@ -82,11 +93,18 @@ def build_context(jql, maxr):
         fixcell = (f'<span class="curfix">{esc(curfix) or "<span class=muted>—</span>"}</span>'
                    f'<select class="fixsel" data-key="{esc(k)}" data-cur="{esc(curfix)}" onchange="changeFix(this)">'
                    f'<option value="">⤳ change…</option>{vopts}</select>')
-        rows.append(f"""<tr data-status="{esc(st)}"><td class="sel"><input type="checkbox" class="rowsel" data-key="{esc(k)}"></td><td class="key"><a href="{JIRA_URL}/browse/{k}" target="_blank">{k}</a></td>
+        ai = (f.get(AI_STATUS_FIELD) or "").strip()
+        aicell = (f'<span class="ai-badge" style="background:{AI_STATUS_COLORS.get(ai, "#7a869a")}">{esc(ai)}</span>'
+                  if ai else '<span class="muted">—</span>')
+        asg = f.get('assignee') or {}
+        asgcell = (f'<td class="assignee" data-key="{esc(k)}" data-asg="{esc(asg.get("name",""))}" title="Click to reassign">'
+                   f'{esc(asg.get("displayName","")) or "<span class=muted>—</span>"}</td>')
+        rows.append(f"""<tr data-status="{esc(st)}" data-aistatus="{esc(ai)}"><td class="sel"><input type="checkbox" class="rowsel" data-key="{esc(k)}"></td><td class="key"><a href="{JIRA_URL}/browse/{k}" target="_blank">{k}</a></td>
         <td>{esc((f.get('issuetype') or {}).get('name',''))}</td><td class="summary">{esc(f.get('summary',''))}</td>
         <td><span class="badge" style="background:{STATUS_COLORS.get(st,'#42526e')}">{esc(st)}</span></td>
+        <td class="aistatus">{aicell}</td>
         <td><span class="pri" style="color:{PRI_COLORS.get(pri,'#7a869a')}">{esc(pri)}</span></td>
-        <td>{user(f.get('assignee'))}</td><td>{user(f.get('reporter'))}</td>
+        {asgcell}<td>{user(f.get('reporter'))}</td>
         <td>{names(f.get('components')) or '<span class=muted>—</span>'}</td>
         <td>{', '.join(esc(l) for l in f.get('labels',[])) or '<span class=muted>—</span>'}</td>
         <td class="fixv">{fixcell}</td>
@@ -135,4 +153,6 @@ def build_context(jql, maxr):
         "create_ver_opts": create_ver_opts, "comp_opts": comp_opts,
         "user_opts": user_opts, "maxr": maxr, "asg_filter_opts": asg_filter_opts,
         "type_filter_opts": type_filter_opts, "bulk_status_opts": bulk_status_opts,
+        "status_colors": STATUS_COLORS, "ai_chips": ai_chips, "ai_total": ai_total,
+        "user_opts_asg": jc.assignee_filter_options(""),
     }
