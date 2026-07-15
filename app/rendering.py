@@ -76,12 +76,10 @@ def build_context(jql, maxr):
         err = f"Jira fetch failed: {e}"
     cnt = Counter(i["fields"]["status"]["name"] for i in issues)
     chips = "".join(f'<span class="chip" style="background:{STATUS_COLORS.get(s,"#42526e")}">{esc(s)} <b>{n}</b></span>' for s,n in cnt.most_common())
-    # AI-triage tab: count the free-text AI Status values across the loaded issues → clickable chips (client-side filter).
+    # AI Status filter: distinct free-text AI Status values across the loaded issues → dropdown options (client-side filter).
     aicnt = Counter((i["fields"].get(AI_STATUS_FIELD) or "").strip() for i in issues)
     aicnt.pop("", None)
-    ai_chips = "".join(
-        f'<button type="button" class="chip aichip" data-ai="{esc(s)}" onclick="aiFilter(this)" style="background:{AI_STATUS_COLORS.get(s,"#7a869a")}">{esc(s)} <b>{n}</b></button>'
-        for s, n in aicnt.most_common())
+    ai_filter_opts = "".join(f'<option value="{esc(s)}">{esc(s)} ({n})</option>' for s, n in aicnt.most_common())
     ai_total = sum(aicnt.values())
     rows = []
     for it in issues:
@@ -153,6 +151,6 @@ def build_context(jql, maxr):
         "create_ver_opts": create_ver_opts, "comp_opts": comp_opts,
         "user_opts": user_opts, "maxr": maxr, "asg_filter_opts": asg_filter_opts,
         "type_filter_opts": type_filter_opts, "bulk_status_opts": bulk_status_opts,
-        "status_colors": STATUS_COLORS, "ai_chips": ai_chips, "ai_total": ai_total,
+        "status_colors": STATUS_COLORS, "ai_filter_opts": ai_filter_opts, "ai_total": ai_total,
         "user_opts_asg": jc.assignee_filter_options(""),
     }

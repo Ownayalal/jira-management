@@ -1,0 +1,98 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fix Versions — YoboLabs Jira</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='88'>🏷️</text></svg>">
+<script>try{var t=localStorage.getItem('jiraTheme');if(t&&t!=='pink')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="/static/vendor/tom-select.min.css">
+<link rel="stylesheet" href="/static/css/app.css">
+</head><body>
+<header>
+  <h1><a href="/" class="backlink" title="Back to the ticket list"><i data-lucide="arrow-left"></i></a> Fix Versions <span class="live">{{ nver }} VERSIONS</span></h1>
+  <div class="meta">Manage every fix version in <b>{{ project }}</b> · counts &amp; progress are live · <a href="/">← back to tickets</a></div>
+  <div class="vp-toolbar">
+    <div class="gsbox vp-search"><i data-lucide="search"></i>
+      <input id="vsearch" type="search" placeholder="Filter versions by name…" oninput="filterVersions()">
+    </div>
+    <select id="vprod" class="favsel" onchange="filterVersions()"><option value="">All products</option>
+      {% for g in groups %}<option value="{{ g.product }}">{{ g.product }}</option>{% endfor %}
+    </select>
+    <label class="vp-chk"><input type="checkbox" id="vshowarch" onchange="filterVersions()"> show archived</label>
+    <a class="savebtn" href="/workload" style="margin-left:auto"><i data-lucide="users"></i>Workload</a>
+    <button type="button" class="newbtn" onclick="openCreate()"><i data-lucide="plus"></i>New version</button>
+  </div>
+  <div class="vp-reorder-hint"><i data-lucide="move"></i> Drag cards within a product to reorder its versions — the new order saves to Jira.</div>
+</header>
+
+<div class="vp-wrap">
+{% if not groups %}
+  <div class="vp-empty">No versions found for this project.</div>
+{% endif %}
+{% for g in groups %}
+  <section class="vp-group" data-product="{{ g.product }}">
+    <div class="vp-group-h"><i data-lucide="folder"></i> {{ g.product }} <span class="vp-group-n">{{ g.versions|length }}</span></div>
+    <div class="vp-cards">
+    {% for v in g.versions %}
+      <div class="vp-card{% if v.archived %} arch{% endif %}{% if v.released %} rel{% endif %}" data-id="{{ v.id }}" data-name="{{ v.name }}"
+           data-released="{{ 1 if v.released else 0 }}" data-archived="{{ 1 if v.archived else 0 }}" data-date="{{ v.releaseDate }}" data-product="{{ g.product }}">
+        <div class="vp-card-top">
+          <span class="vp-name">{{ v.name }}</span>
+          <span class="vp-pill {% if v.archived %}vp-arch{% elif v.released %}vp-rel{% else %}vp-unrel{% endif %}">{% if v.archived %}Archived{% elif v.released %}Released{% else %}Unreleased{% endif %}</span>
+        </div>
+        <div class="vp-stats" data-stats>
+          <div class="vp-bar"><span class="vp-bar-fill" style="width:0%"></span></div>
+          <div class="vp-count"><span class="vp-count-txt">Loading…</span></div>
+        </div>
+        <div class="vp-meta">{% if v.releaseDate %}<i data-lucide="calendar"></i> {{ v.releaseDate }}{% else %}<span class="muted">no release date</span>{% endif %}</div>
+        <div class="vp-actions">
+          <a class="vp-view" href="/?jql={{ ('project = ' + project + ' AND fixVersion = \"' + v.name + '\" ORDER BY updated DESC')|urlencode }}&max=200"><i data-lucide="list"></i> View tickets</a>
+          <button type="button" class="vp-edit-btn" onclick="editVersion(this)"><i data-lucide="pencil"></i> Edit</button>
+        </div>
+      </div>
+    {% endfor %}
+    </div>
+  </section>
+{% endfor %}
+</div>
+
+<!-- create / edit version modal -->
+<div id="vmodal" class="modal-bg" onclick="if(event.target===this)closeVModal()">
+  <div class="modal modal-sm" role="dialog" aria-modal="true">
+    <div class="modal-h"><span class="modal-t"><i data-lucide="tag"></i> <span id="vm-title">New version</span></span><button type="button" class="modal-x" onclick="closeVModal()" aria-label="Close"><i data-lucide="x"></i></button></div>
+    <div class="modal-b">
+      <label class="fld"><span>Name <em>*</em></span><input id="vm-name" type="text" placeholder="e.g. Merchant Portal 1.26"></label>
+      <div class="fld-row">
+        <label class="fld"><span>Release date</span><input id="vm-date" type="date"></label>
+        <div class="fld"><span>Status</span>
+          <div class="vm-toggles">
+            <label class="vp-chk"><input type="checkbox" id="vm-released"> released</label>
+            <label class="vp-chk" id="vm-arch-wrap"><input type="checkbox" id="vm-archived"> archived</label>
+          </div>
+        </div>
+      </div>
+      <div id="vm-danger" class="vm-danger" style="display:none">
+        <button type="button" class="vm-del" onclick="deleteVersion()"><i data-lucide="trash-2"></i> Delete this version</button>
+      </div>
+    </div>
+    <div class="modal-f"><button type="button" class="btn-ghost" onclick="closeVModal()">Cancel</button>
+      <button type="button" id="vm-save" onclick="saveVModal()"><i data-lucide="check"></i> Save</button></div>
+  </div>
+</div>
+
+<!-- delete confirm modal -->
+<div id="vdelModal" class="modal-bg" onclick="if(event.target===this)closeVDel()">
+  <div class="modal modal-sm" role="dialog" aria-modal="true">
+    <div class="modal-h"><span class="modal-t"><i data-lucide="trash-2"></i> Delete version</span><button type="button" class="modal-x" onclick="closeVDel()" aria-label="Close"><i data-lucide="x"></i></button></div>
+    <div class="modal-b">
+      <div id="vdel-msg" style="font-size:14px;line-height:1.6;color:var(--ink)"></div>
+      <label class="fld"><span>Move its tickets' fix version to…</span>
+        <select id="vdel-move"><option value="">— just remove the version from those tickets —</option></select></label>
+    </div>
+    <div class="modal-f"><button type="button" class="btn-ghost" onclick="closeVDel()">Cancel</button>
+      <button type="button" id="vdel-ok" class="vm-del" onclick="confirmDelete()"><i data-lucide="trash-2"></i> Delete</button></div>
+  </div>
+</div>
+
+<div id="toast"></div>
+<script src="/static/vendor/tom-select.complete.min.js"></script>
+<script src="/static/vendor/lucide.min.js"></script>
+<script src="/static/js/versions.js"></script>
+</body></html>

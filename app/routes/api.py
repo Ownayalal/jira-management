@@ -180,6 +180,38 @@ async def update_version(request: Request):
     return _respond(result)
 
 
+@router.get("/api/version-stats/{vid}")
+async def version_stats(vid: str):
+    try:
+        return JSONResponse(content=jc.version_stats(vid), status_code=200)
+    except Exception as e:
+        return JSONResponse(content={"ok": False, "error": str(e)}, status_code=200)
+
+
+@router.post("/api/move-version")
+async def move_version(request: Request):
+    try:
+        payload = json.loads(await request.body() or b"{}")
+        result = jc.do_move_version(payload)
+    except requests.exceptions.HTTPError as e:
+        result = {"ok": False, "status": e.response.status_code, "error": e.response.text[:300]}
+    except Exception as e:
+        result = {"ok": False, "error": str(e)}
+    return _respond(result)
+
+
+@router.post("/api/delete-version")
+async def delete_version(request: Request):
+    try:
+        payload = json.loads(await request.body() or b"{}")
+        result = jc.do_delete_version(payload)
+    except requests.exceptions.HTTPError as e:
+        result = {"ok": False, "status": e.response.status_code, "error": e.response.text[:300]}
+    except Exception as e:
+        result = {"ok": False, "error": str(e)}
+    return _respond(result)
+
+
 @router.post("/api/attach")
 async def attach(request: Request):
     # Raw file bytes in the body; filename in header; issue key in query.

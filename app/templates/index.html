@@ -19,7 +19,8 @@
     <button type="button" class="swatch" data-theme="blue" onclick="setTheme('blue')" style="--sw:#4b8ef0" aria-label="Blue theme"></button>
     <button type="button" class="swatch" data-theme="brown" onclick="setTheme('brown')" style="--sw:#a9744f" aria-label="Brown theme"></button>
   </span>
-  <button type="button" class="savebtn" onclick="openVersions()"><i data-lucide="tag"></i>Versions</button>
+  <a class="savebtn" href="/workload"><i data-lucide="users"></i>Workload</a>
+  <a class="savebtn" href="/versions"><i data-lucide="tag"></i>Versions</a>
   <button type="button" class="newbtn" onclick="openNew()"><i data-lucide="ticket-plus"></i>New ticket</button></div>
 <div class="gsrow">
   <div class="gsbox"><i data-lucide="search"></i>
@@ -46,20 +47,12 @@
   <select id="fixfilter" class="favsel" onchange="applyFilters()"><option value="">Fix version…</option>{{ vfopts|safe }}</select>
   <select id="asgfilter" class="favsel" onchange="applyFilters()"><option value="">Assignee…</option>{{ asg_filter_opts|safe }}</select>
   <select id="compfilter" class="compfilter" multiple>{{ comp_filter_opts|safe }}</select>
+  <select id="aifilter" class="aifilter" multiple>{{ ai_filter_opts|safe }}</select>
   <button type="button" class="applybtn" onclick="applyFilters()"><i data-lucide="filter"></i>Filter</button>
   {{ clear_cta|safe }}
   <span class="count" id="count" style="color:var(--ink-soft);font-size:12px;margin-left:auto"></span>
 </div>
-<div class="tabsrow">
-  <button type="button" class="tab on" data-tab="all" onclick="setTab('all')">All tickets</button>
-  <button type="button" class="tab" data-tab="ai" onclick="setTab('ai')"><i data-lucide="sparkles"></i>AI Status {% if ai_total %}<b class="tabn">{{ ai_total }}</b>{% endif %}</button>
-</div>
 <div class="chips" id="statuschips">{{ chips|safe }}</div>
-<div class="chips aichips" id="aichips" style="display:none">
-  <button type="button" class="chip aichip aichip-all on" data-ai="" onclick="aiFilter(this)">All AI-triaged <b>{{ ai_total }}</b></button>
-  {{ ai_chips|safe }}
-  <span class="aihint">Click a state to filter the rows below. Blank = every AI-triaged ticket.</span>
-</div>
 <div class="bulkbar" id="bulkbar"><b id="selcount">0 selected</b>
   <select id="bulkver"><option value="">⤳ set fix version to…</option>{{ vopts|safe }}</select>
   <button type="button" id="bulkbtn" onclick="bulkApply()"><i data-lucide="check-check"></i>Apply version</button>

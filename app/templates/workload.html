@@ -1,0 +1,55 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Workload — YoboLabs Jira</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='88'>👥</text></svg>">
+<script>try{var t=localStorage.getItem('jiraTheme');if(t&&t!=='pink')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="/static/css/app.css">
+</head><body>
+{% set active_jql = '' if include_closed else ' AND status not in (Done, Cancelled)' %}
+<header>
+  <h1><a href="/" class="backlink" title="Back to the ticket list"><i data-lucide="arrow-left"></i></a> Workload <span class="live">{{ nassignees }} PEOPLE · {{ total_tickets }} TICKETS</span></h1>
+  <div class="meta">Tickets per assignee{% if not include_closed %}, active only (excludes Done &amp; Cancelled){% else %}, all statuses{% endif %} · <a href="/">← back to tickets</a></div>
+  <div class="vp-toolbar">
+    <div class="gsbox vp-search"><i data-lucide="search"></i>
+      <input id="wsearch" type="search" placeholder="Filter people by name…" oninput="filterPeople()">
+    </div>
+    <a class="qv{% if not include_closed %} on{% endif %}" href="/workload">Active only</a>
+    <a class="qv{% if include_closed %} on{% endif %}" href="/workload?all=1">Include Done/Cancelled</a>
+    <a class="savebtn" href="/versions" style="margin-left:auto"><i data-lucide="tag"></i>Versions</a>
+  </div>
+</header>
+
+<div class="vp-wrap">
+{% if not people %}
+  <div class="vp-empty">No tickets found.</div>
+{% endif %}
+<div class="wl-list">
+{% for p in people %}
+  {% set who = 'assignee is EMPTY' if p.name == '__UNASSIGNED__' else ('assignee = "' + p.name + '"') %}
+  <div class="wl-card{% if p.name == '__UNASSIGNED__' %} wl-unassigned{% endif %}" data-name="{{ p.display|lower }}">
+    <div class="wl-head">
+      <span class="wl-avatar">{% if p.name == '__UNASSIGNED__' %}<i data-lucide="user-x"></i>{% else %}{{ p.display[:2]|upper }}{% endif %}</span>
+      <span class="wl-name">{{ p.display }}</span>
+      <span class="wl-total"><b>{{ p.total }}</b> ticket{{ '' if p.total == 1 else 's' }}</span>
+      <a class="wl-view" href="/?jql={{ ('project = ' + project + ' AND ' + who + active_jql + ' ORDER BY updated DESC')|urlencode }}&max=200"><i data-lucide="list"></i> View</a>
+    </div>
+    <div class="wl-bar">
+      {% for st, n in p.chips %}<span class="wl-seg" style="flex:{{ n }};background:{{ status_colors.get(st, '#42526e') }}" title="{{ st }}: {{ n }}"></span>{% endfor %}
+    </div>
+    <div class="wl-chips">
+      {% for st, n in p.chips %}
+      <a class="wl-chip" href="/?jql={{ ('project = ' + project + ' AND ' + who + ' AND status = \"' + st + '\" ORDER BY updated DESC')|urlencode }}&max=200">
+        <span class="wl-dot" style="background:{{ status_colors.get(st, '#42526e') }}"></span>{{ st }} <b>{{ n }}</b></a>
+      {% endfor %}
+    </div>
+  </div>
+{% endfor %}
+</div>
+</div>
+
+<script src="/static/vendor/lucide.min.js"></script>
+<script>
+function filterPeople(){const q=(document.getElementById('wsearch').value||'').toLowerCase().trim();
+  document.querySelectorAll('.wl-card').forEach(c=>{c.style.display=(!q||c.dataset.name.includes(q))?'':'none';});}
+try{if(window.lucide)lucide.createIcons();}catch(e){}
+</script>
+</body></html>

@@ -1,9 +1,9 @@
 const rows=[...document.querySelectorAll('#t tbody tr')],q=document.getElementById('q'),sf=document.getElementById('statusFilter'),c=document.getElementById('count');
 const JIRA_BASE=APP.jira;
-let _tab='all',_aiSel='';   // active tab + selected AI-status chip (declared early: filt() reads them at init)
 let _idKey='';              // resolved ticket-id key for the current global search (e.g. "YOBO-2983")
 function statusVals(){const st=document.getElementById('statusFilter');if(!st)return[];if(st.tomselect)return st.tomselect.getValue()||[];return [...st.selectedOptions].map(o=>o.value).filter(Boolean);}
-function filt(){const t=q.value.toLowerCase(),sv=statusVals();let n=0;rows.forEach(r=>{const okS=!sv.length||sv.includes(r.dataset.status);const ai=(r.dataset.aistatus||'');const okAI=(_tab!=='ai')?true:(_aiSel===''?ai!=='':ai===_aiSel);const v=okS&&okAI&&(!t||r.textContent.toLowerCase().includes(t));r.style.display=v?'':'none';if(v)n++});c.textContent=n+' of '+rows.length}
+function aiVals(){const el=document.getElementById('aifilter');if(!el)return[];if(el.tomselect)return el.tomselect.getValue()||[];return [...el.selectedOptions].map(o=>o.value).filter(Boolean);}
+function filt(){const t=q.value.toLowerCase(),sv=statusVals(),av=aiVals();let n=0;rows.forEach(r=>{const okS=!sv.length||sv.includes(r.dataset.status);const okAI=!av.length||av.includes(r.dataset.aistatus||'');const v=okS&&okAI&&(!t||r.textContent.toLowerCase().includes(t));r.style.display=v?'':'none';if(v)n++});c.textContent=n+' of '+rows.length}
 document.querySelectorAll('#t th').forEach(th=>th.onclick=()=>{const i=[...th.parentNode.children].indexOf(th);if(i===0)return;const tb=document.querySelector('#t tbody'),a=th.dataset.a!=='1';th.dataset.a=a?'1':'0';[...tb.querySelectorAll('tr')].sort((x,y)=>{const p=x.children[i].innerText.trim(),r=y.children[i].innerText.trim();return a?p.localeCompare(r,0,{numeric:true}):r.localeCompare(p,0,{numeric:true})}).forEach(r=>tb.appendChild(r))});
 function toast(msg,ok){const d=document.createElement('div');d.className='t '+(ok?'ok':'err');d.textContent=msg;document.getElementById('toast').appendChild(d);setTimeout(()=>d.remove(),4000)}
 let _confirmCb=null;
@@ -609,24 +609,10 @@ function openAssigneeEdit(td){
       else{td.innerHTML=orig;toast(key+' failed: '+(d.error||d.status),false);}
     }catch(e){td._editing=false;if(ts)ts.destroy();td.innerHTML=orig;toast(key+' error: '+e,false);}
   };
-  ts=mkTS(sel,{dropdownParent:'body'});
-  if(ts){ts.wrapper.classList.add('fixsel-ts');ts.on('change',v=>commit(v));ts.on('blur',()=>setTimeout(revert,150));ts.focus();ts.open();}
+  // clear_button "×" = unassign directly (the "— Unassigned —" row can scroll out of view on open).
+  ts=mkTS(sel,{dropdownParent:'body',plugins:['clear_button']});
+  if(ts){ts.wrapper.classList.add('fixsel-ts','asg-ts');ts.on('change',v=>commit(v));ts.on('blur',()=>setTimeout(revert,150));ts.focus();ts.open();}
   else{sel.addEventListener('change',()=>commit(sel.value));sel.addEventListener('blur',()=>setTimeout(revert,150));sel.focus();}
-}
-// ── tabs: "All tickets" | "AI Status" (AI-triage view, client-side filter on loaded rows) ──
-function setTab(name){
-  _tab=name;
-  document.querySelectorAll('.tabsrow .tab').forEach(b=>b.classList.toggle('on',b.dataset.tab===name));
-  _dg('statuschips').style.display=(name==='ai')?'none':'';
-  _dg('aichips').style.display=(name==='ai')?'':'none';
-  if(name==='ai'){_aiSel='';document.querySelectorAll('#aichips .aichip').forEach(c=>c.classList.toggle('on',c.classList.contains('aichip-all')));}
-  filt();
-  if(window.lucide)lucide.createIcons();
-}
-function aiFilter(btn){
-  _aiSel=btn.dataset.ai||'';
-  document.querySelectorAll('#aichips .aichip').forEach(c=>c.classList.toggle('on',c===btn));
-  filt();
 }
 // All filters combine with AND: reads fix version + components + summary search from the controls and composes ONE JQL.
 function applyFilters(){
@@ -669,10 +655,19 @@ async function globalSearch(){
   applyFilters();
 }
 try{
-  document.querySelectorAll('#bulkver,#bulkstatus,.favsel,select[name="max"]').forEach(el=>mkTS(el));
+  document.querySelectorAll('#bulkver,#bulkstatus,select[name="max"]').forEach(el=>mkTS(el));
+  // Single-select filters (fix version, assignee) get a clear "×" so a chosen value can be unselected.
+  // The × only shows when a real (non-empty) value is picked — toggled via the ts-has-val flag.
+  document.querySelectorAll('.favsel').forEach(el=>{
+    const ts=mkTS(el,{plugins:['clear_button']});
+    if(ts){const upd=()=>ts.wrapper.classList.toggle('ts-has-val',!!ts.getValue());upd();ts.on('change',upd);}
+  });
   // Status filter is a multi-select (client-side): show rows matching ANY chosen status.
   const st=document.getElementById('statusFilter');
   if(st&&window.TomSelect&&!st.tomselect){const sts=new TomSelect(st,{plugins:['remove_button'],maxOptions:null,hideSelected:true,placeholder:'All statuses'});sts.on('change',filt);}
+  // AI Status filter is a multi-select (client-side, exact match on the free-text AI Status value).
+  const aif=document.getElementById('aifilter');
+  if(aif&&window.TomSelect&&!aif.tomselect){const ai=new TomSelect(aif,{plugins:['remove_button'],maxOptions:null,hideSelected:true,placeholder:'AI Status…'});ai.on('change',filt);}
   // Multi-select server filters (component, type) auto-apply when the dropdown closes or a chip is removed.
   initMultiFilter('compfilter','Component…');
   initMultiFilter('typefilter','Type…');

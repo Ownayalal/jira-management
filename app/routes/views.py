@@ -2,9 +2,11 @@
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse
 
-from ..config import DEFAULT_JQL
+from ..config import DEFAULT_JQL, JIRA_URL, PROJECT
 from ..rendering import build_context
 from ..templating import templates
+from .. import jira_client as jc
+from ..jira_client import STATUS_COLORS
 
 router = APIRouter()
 
@@ -20,3 +22,37 @@ def index(request: Request):
         maxr = 200
     ctx = build_context(jql, maxr)
     return templates.TemplateResponse(request, "index.html", ctx)
+
+
+@router.get("/versions", response_class=HTMLResponse)
+def versions_page(request: Request):
+    try:
+        groups = jc.versions_page_data()
+    except Exception:
+        groups = []
+    nver = sum(len(g["versions"]) for g in groups)
+    ctx = {"groups": groups, "jira_url": JIRA_URL, "project": PROJECT, "nver": nver}
+    return templates.TemplateResponse(request, "versions.html", ctx)
+
+
+@router.get("/workload", response_class=HTMLResponse)
+def workload_page(request: Request):
+    include_closed = request.query_params.get("all") == "1"
+    try:
+        rows = jc.workload_data(include_closed=include_closed)
+    except Exception:
+        rows = []
+    # order each person's status chips by the canonical workflow order, then any extras
+    status_order = list(STATUS_COLORS.keys())
+    def ordered(statuses):
+        known = [(s, statuses[s]) for s in status_order if s in statuses]
+        extra = [(s, n) for s, n in statuses.items() if s not in STATUS_COLORS]
+        return known + sorted(extra)
+    people = [{"name": r["name"], "display": r["display"], "total": r["total"],
+               "chips": ordered(r["statuses"])} for r in rows]
+    total_tickets = sum(r["total"] for r in rows)
+    assigned = sum(1 for r in rows if r["name"] != "__UNASSIGNED__")
+    ctx = {"people": people, "jira_url": JIRA_URL, "project": PROJECT,
+           "status_colors": STATUS_COLORS, "total_tickets": total_tickets,
+           "nassignees": assigned, "include_closed": include_closed}
+    return templates.TemplateResponse(request, "workload.html", ctx)

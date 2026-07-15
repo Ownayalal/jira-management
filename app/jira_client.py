@@ -447,6 +447,109 @@ def list_versions_full():
              "releaseDate": v.get("releaseDate") or ""} for v in vs]
 
 
+def version_stats(vid):
+    """Ticket counts for one version: total (fixVersion) + resolved/unresolved split → progress bar."""
+    if not vid:
+        return {"ok": False, "error": "missing version id"}
+    rc = api_get(f"/rest/api/2/version/{vid}/relatedIssueCounts")
+    uc = api_get(f"/rest/api/2/version/{vid}/unresolvedIssueCount")
+    total = int(rc.get("issuesFixedCount") or 0)
+    unresolved = int(uc.get("issuesUnresolvedCount") or 0)
+    resolved = max(0, total - unresolved)
+    return {"ok": True, "total": total, "resolved": resolved, "unresolved": unresolved}
+
+
+def versions_page_data():
+    """All versions grouped by product (name minus trailing version number), newest first,
+    for the dedicated /versions page. Counts are fetched lazily by the client per card."""
+    try:
+        vs = api_get(f"/rest/api/2/project/{PROJECT}/versions")
+    except Exception:
+        return []
+    # Preserve Jira's own version sequence (so manual drag-reorders persist and show through).
+    groups = {}
+    for v in vs:
+        name = v.get("name") or ""
+        prod = re.sub(r"\s+[0-9].*$", "", name).strip() or "Other"
+        groups.setdefault(prod, []).append({
+            "id": v.get("id"), "name": name,
+            "released": bool(v.get("released")), "archived": bool(v.get("archived")),
+            "releaseDate": v.get("releaseDate") or "",
+            "description": v.get("description") or "",
+        })
+    return [{"product": prod, "versions": groups[prod]} for prod in sorted(groups)]
+
+
+def do_move_version(payload):
+    """Reorder a version in the project sequence. `after` = id of the version it should follow
+    (drag-drop); or `position` = First/Last/Earlier/Later."""
+    vid = payload.get("id")
+    if not vid:
+        return {"ok": False, "error": "missing version id"}
+    if payload.get("after"):
+        body = {"after": f"{JIRA_URL}/rest/api/2/version/{payload['after']}"}
+    elif payload.get("position"):
+        body = {"position": payload["position"]}
+    else:
+        return {"ok": False, "error": "need 'after' or 'position'"}
+    r = SESSION.post(f"{JIRA_URL}/rest/api/2/version/{vid}/move", json=body, timeout=60)
+    if r.status_code >= 300:
+        return {"ok": False, "status": r.status_code, "error": r.text[:400]}
+    _invalidate_version_caches()
+    return {"ok": True}
+
+
+def workload_data(include_closed=False):
+    """Per-assignee ticket counts + status breakdown (active tickets by default).
+    One paginated pass over the project; aggregated in-process."""
+    jql = f"project = {PROJECT}"
+    if not include_closed:
+        jql += " AND status not in (Done, Cancelled)"
+    start, total, issues = 0, 1, []
+    while start < total:
+        q = urllib.parse.urlencode({"jql": jql, "maxResults": 1000, "startAt": start,
+                                    "fields": "assignee,status"})
+        d = api_get(f"/rest/api/2/search?{q}")
+        batch = d.get("issues", [])
+        total = d.get("total", len(batch))
+        if not batch:
+            break
+        issues.extend(batch)
+        start += len(batch)
+    agg = {}
+    for it in issues:
+        f = it["fields"]; a = f.get("assignee")
+        nm = (a or {}).get("name") or "__UNASSIGNED__"
+        dn = (a or {}).get("displayName") or "Unassigned"
+        e = agg.setdefault(nm, {"name": nm, "display": dn, "total": 0, "statuses": {}})
+        st = f["status"]["name"]
+        e["total"] += 1
+        e["statuses"][st] = e["statuses"].get(st, 0) + 1
+    # assigned first (by load desc), Unassigned last
+    rows = sorted(agg.values(), key=lambda x: (x["name"] == "__UNASSIGNED__", -x["total"]))
+    return rows
+
+
+def do_delete_version(payload):
+    """Delete a version. Optionally re-point its issues' fixVersion to another version first."""
+    vid = payload.get("id")
+    if not vid:
+        return {"ok": False, "error": "missing version id"}
+    params = {}
+    move_to = payload.get("moveFixIssuesTo")
+    if move_to:
+        params["moveFixIssuesTo"] = f"{JIRA_URL}/rest/api/2/version/{move_to}"
+    q = ("?" + urllib.parse.urlencode(params)) if params else ""
+    r = SESSION.delete(f"{JIRA_URL}/rest/api/2/version/{vid}{q}", timeout=60)
+    if r.status_code >= 300:
+        return {"ok": False, "status": r.status_code, "error": r.text[:400]}
+    _invalidate_version_caches()
+    with open(EDIT_LOG, "a") as f:
+        ts = datetime.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ")
+        f.write(f"{ts}\t{vid}\tDELETE_VERSION\t\tmove_to={move_to or '-'}\n")
+    return {"ok": True}
+
+
 def _invalidate_version_caches():
     for c in (_VCACHE, _AVCACHE, _AUCACHE):
         c["t"] = 0.0
