@@ -138,6 +138,8 @@
   <div class="modal" role="dialog" aria-modal="true" aria-label="Description">
     <div class="modal-h"><span class="modal-t" id="desc-title">Description</span><button type="button" class="modal-x" onclick="closeDesc()" aria-label="Close"><i data-lucide="x"></i></button></div>
     <div class="modal-b">
+      <div id="desc-sum-view" class="desc-sum-view"></div>
+      <input id="desc-sum-input" class="desc-sum-input" type="text" maxlength="255" placeholder="Summary…" style="display:none">
       <div id="desc-body" class="desc-rich"></div>
       <div id="desc-toolbar" class="fmt-bar" style="display:none">
         <button type="button" class="fmt-b" title="Bold" onclick="fmtWrap('*','*')"><b>B</b></button>

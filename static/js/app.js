@@ -146,8 +146,10 @@ function renderJiraMarkup(text,attMap){
 function fmtCommentDate(s){if(!s)return '';return String(s).slice(0,16).replace('T',' ');}
 function openDesc(btn){
   const td=btn.closest('td.desc');const d=td._desc||{};
-  _descCur={key:d.key,text:d.text||'',td:td,att:{},comments:null};
-  _dg('desc-title').textContent=(d.key?d.key+' — ':'')+'Description';
+  const tr=td.closest('tr'),sumTd=tr?tr.querySelector('td.summary'):null;
+  const summary=sumTd?(sumTd.textContent||'').trim():'';
+  _descCur={key:d.key,text:d.text||'',td:td,att:{},comments:null,summary:summary,sumTd:sumTd};
+  _dg('desc-title').textContent=(d.key?d.key+' — ':'')+'Details';
   _dg('desc-comments').innerHTML='<div class="cmt-loading">Loading comments…</div>';
   descViewMode();
   _dg('descModal').classList.add('on');
@@ -161,6 +163,7 @@ async function loadIssueDetail(key){
     const attMap={};(d.attachments||[]).forEach(a=>{attMap[a.filename]=a.id;});
     _descCur.att=attMap;_descCur.attachments=d.attachments||[];_descCur.comments=d.comments||[];
     if(typeof d.description==='string')_descCur.text=d.description;   // authoritative copy
+    if(typeof d.summary==='string'){_descCur.summary=d.summary;if(_dg('desc-sum-input').style.display==='none')_dg('desc-sum-view').textContent=d.summary;}
     if(_dg('desc-ta').style.display==='none')_dg('desc-body').innerHTML=renderJiraMarkup(_descCur.text,attMap);
     renderComments(_descCur.comments);
     if(window.lucide)lucide.createIcons();
@@ -193,6 +196,8 @@ async function submitComment(){
 }
 function closeDesc(){document.getElementById('descModal').classList.remove('on');}
 function descViewMode(){
+  _dg('desc-sum-view').style.display='';_dg('desc-sum-view').textContent=_descCur?_descCur.summary:'';
+  _dg('desc-sum-input').style.display='none';
   _dg('desc-body').style.display='';_dg('desc-body').innerHTML=renderJiraMarkup(_descCur?_descCur.text:'',_descCur?_descCur.att:{});
   _dg('desc-comments').style.display='';
   _dg('desc-toolbar').style.display='none';_dg('desc-ta').style.display='none';_dg('desc-attachwrap').style.display='none';
@@ -200,6 +205,7 @@ function descViewMode(){
   if(window.lucide)lucide.createIcons();
 }
 function descEdit(){
+  const si=_dg('desc-sum-input');si.value=_descCur?_descCur.summary:'';si.style.display='';_dg('desc-sum-view').style.display='none';
   const ta=_dg('desc-ta');ta.value=_descCur?_descCur.text:'';_fmtTA=ta;
   _dg('desc-body').style.display='none';_dg('desc-comments').style.display='none';
   _dg('desc-toolbar').style.display='';ta.style.display='';
@@ -221,18 +227,28 @@ function fmtBlock(pre,post){const ta=_fta(),s=ta.selectionStart,e=ta.selectionEn
 function fmtLink(){const ta=_fta(),s=ta.selectionStart,e=ta.selectionEnd,sel=ta.value.slice(s,e);const url=prompt('Link URL:','https://');if(!url)return;const ins='['+(sel||url)+'|'+url+']';ta.value=ta.value.slice(0,s)+ins+ta.value.slice(e);ta.focus();ta.selectionStart=ta.selectionEnd=s+ins.length;}
 async function descSave(){
   if(!_descCur||!_descCur.key){notify('No ticket selected.','warning');return;}
-  const val=_dg('desc-ta').value,save=_dg('desc-save');save.disabled=true;
+  const key=_descCur.key,val=_dg('desc-ta').value,newSum=_dg('desc-sum-input').value.trim(),save=_dg('desc-save');
+  if(!newSum){notify('Summary cannot be empty.','warning');_dg('desc-sum-input').focus();return;}
+  save.disabled=true;
   // Upload any pasted/dropped attachments to the existing ticket first, so the !filename! markers resolve.
   const fi=_dg('desc-file'),files=fi?[...fi.files]:[];let afail=0;
   if(files.length){save.textContent='Uploading…';
-    for(const f of files){try{const ar=await fetch('/api/attach?key='+encodeURIComponent(_descCur.key),{method:'POST',headers:{'X-Filename':encodeURIComponent(f.name)},body:f});const ad=await ar.json();if(!ad.ok)afail++;}catch(e){afail++;}}
+    for(const f of files){try{const ar=await fetch('/api/attach?key='+encodeURIComponent(key),{method:'POST',headers:{'X-Filename':encodeURIComponent(f.name)},body:f});const ad=await ar.json();if(!ad.ok)afail++;}catch(e){afail++;}}
     save.textContent='Save';
   }
   try{
-    const r=await fetch('/api/description',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key:_descCur.key,description:val})});
+    // Summary (only if changed) → also updates the row's summary cell.
+    let sumMsg='';
+    if(newSum!==_descCur.summary){
+      const sr=await fetch('/api/summary',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key:key,summary:newSum,old:_descCur.summary})});
+      const sd=await sr.json();
+      if(sd.ok){_descCur.summary=sd.now;if(_descCur.sumTd){_descCur.sumTd.classList.remove('editing');_descCur.sumTd.textContent=sd.now;addSummaryButtons();}sumMsg=' · summary';}
+      else{toast(key+' summary failed: '+(sd.error||sd.status),false);save.disabled=false;return;}
+    }
+    const r=await fetch('/api/description',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key:key,description:val})});
     const d=await r.json();
-    if(d.ok){_descCur.text=val;if(_descCur.td){_descCur.td._desc.text=val;renderDescCell(_descCur.td);if(window.lucide)lucide.createIcons();}descViewMode();if(files.length)loadIssueDetail(_descCur.key);toast(_descCur.key+' description updated'+(files.length?'  ·  '+(files.length-afail)+'/'+files.length+' file(s) attached':'')+(afail?' ('+afail+' failed)':'')+'  ✓',afail===0);}
-    else{toast(_descCur.key+' failed: '+(d.error||d.status),false);save.disabled=false;}
+    if(d.ok){_descCur.text=val;if(_descCur.td){_descCur.td._desc.text=val;renderDescCell(_descCur.td);}descViewMode();if(files.length)loadIssueDetail(key);if(window.lucide)lucide.createIcons();toast(key+' updated ('+('description'+sumMsg)+')'+(files.length?'  ·  '+(files.length-afail)+'/'+files.length+' file(s)':'')+(afail?' ('+afail+' failed)':'')+'  ✓',afail===0);}
+    else{toast(key+' description failed: '+(d.error||d.status),false);save.disabled=false;}
   }catch(e){toast('Error: '+e,false);save.disabled=false;}
   save.disabled=false;
 }

@@ -278,6 +278,10 @@ td.assignee.asg-edit:hover{color:var(--pink-deep);text-decoration:underline dott
 .fmt-bar + textarea,.fmt-bar ~ #desc-ta,#desc-toolbar + .desc-ta{border-top-left-radius:0!important;border-top-right-radius:0!important}
 .fld .fmt-bar + textarea{border-top-left-radius:0;border-top-right-radius:0}
 /* ── rich description view ── */
+/* editable summary at the top of the description modal */
+.desc-sum-view{font-size:17px;font-weight:800;color:var(--ink);line-height:1.35;letter-spacing:-.01em;padding-bottom:12px;margin-bottom:2px;border-bottom:1px solid var(--line)}
+.desc-sum-view:empty{display:none}
+.desc-sum-input{width:100%;padding:10px 13px;border:1px solid var(--pink);border-radius:10px;font:inherit;font-size:15px;font-weight:700;color:var(--ink);background:var(--surface);outline:none;box-shadow:0 0 0 3px var(--ring)}
 .desc-rich{font-size:13px;line-height:1.65;color:var(--ink);word-break:break-word}
 .desc-rich p{margin:0 0 9px}.desc-rich ul,.desc-rich ol{margin:6px 0 10px;padding-left:22px}.desc-rich li{margin:2px 0}
 .desc-rich li.lv2,.cmt-body li.lv2{margin-left:22px;list-style:circle}.desc-rich li.lv3,.cmt-body li.lv3{margin-left:44px;list-style:square}
