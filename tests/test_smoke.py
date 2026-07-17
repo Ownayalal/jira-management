@@ -165,6 +165,7 @@ def test_homepage_renders():
     assert 'YOBO-1' in body and 'YOBO-2' in body
     # scalar auto-escaping is active (Jinja), page is not blank
     assert 'Create ticket' in body
+    assert 'Paste list' in body
 
 
 def test_max_is_clamped():
@@ -214,6 +215,135 @@ def test_create_issue_endpoint_wiring(monkeypatch):
     r = client.post("/api/create-issue", json={"summary": "hi"})
     assert r.status_code == 200
     assert r.json()["key"] == "YOBO-9"
+
+
+def test_summary_lookup_endpoint_wiring(monkeypatch):
+    monkeypatch.setattr(jc, "lookup_summary_statuses", lambda p: {
+        "ok": True,
+        "rows": [{"lineNo": 1, "input": "Login page crashes", "matchType": "exact", "resolved": True,
+                  "key": "YOBO-1", "summary": "Login page crashes", "status": "In Progress",
+                  "assignee": "Alice A", "url": "https://jira.example/browse/YOBO-1"}],
+        "stats": {"resolved": 1, "missing": 0, "ambiguous": 0, "errors": 0},
+    })
+    r = client.post("/api/summary-lookup", json={"text": "Login page crashes"})
+    assert r.status_code == 200
+    data = r.json()
+    assert data["ok"] is True
+    assert data["rows"][0]["key"] == "YOBO-1"
+
+
+def test_version_release_preview_endpoint_wiring(monkeypatch):
+    monkeypatch.setattr(jc, "version_release_preview", lambda p: {
+        "ok": True,
+        "version": p["name"],
+        "ready": [{"key": "YOBO-1", "status": "Ready for Deploy"}],
+        "review": [{"key": "YOBO-2", "status": "In Progress"}],
+        "counts": {"total": 2, "ready": 1, "review": 1},
+    })
+    r = client.post("/api/version-release-preview", json={"name": "Merchant Portal 1.24"})
+    assert r.status_code == 200
+    data = r.json()
+    assert data["counts"]["ready"] == 1
+    assert data["review"][0]["key"] == "YOBO-2"
+
+
+def test_version_rfd_to_pv_endpoint_wiring(monkeypatch):
+    monkeypatch.setattr(jc, "do_version_rfd_to_pv", lambda p: {
+        "ok": True,
+        "version": p["name"],
+        "updated": [{"key": "YOBO-1", "status": "Pending Verification"}],
+        "failed": [],
+        "review": [],
+        "counts": {"updated": 1, "failed": 0, "review": 0, "total": 1},
+    })
+    r = client.post("/api/version-rfd-to-pv", json={"name": "Merchant Portal 1.24"})
+    assert r.status_code == 200
+    assert r.json()["updated"][0]["status"] == "Pending Verification"
+
+
+def test_lookup_summary_statuses(monkeypatch):
+    def fake_jira_search(jql, maxr=200):
+        if 'summary ~ "Login page crashes on submit"' in jql:
+            return {"issues": [{
+                "key": "YOBO-1",
+                "fields": {
+                    "summary": "Login page crashes on submit",
+                    "status": {"name": "In Progress"},
+                    "assignee": {"displayName": "Alice A"},
+                },
+            }]}
+        if 'summary ~ "Export CSV shows broken encoding"' in jql:
+            return {"issues": [{
+                "key": "YOBO-2",
+                "fields": {
+                    "summary": "Export CSV shows broken encoding (v2)",
+                    "status": {"name": "Done"},
+                    "assignee": None,
+                },
+            }]}
+        if 'summary ~ "Missing ticket"' in jql:
+            return {"issues": []}
+        return {"issues": []}
+
+    def fake_api_get(path):
+        if path == "/rest/api/2/issue/YOBO-9?fields=summary,status,assignee":
+            return {
+                "key": "YOBO-9",
+                "fields": {
+                    "summary": "Pasted issue key",
+                    "status": {"name": "New"},
+                    "assignee": {"displayName": "Bob B"},
+                },
+            }
+        raise AssertionError(f"unexpected api_get path: {path}")
+
+    monkeypatch.setattr(jc, "jira_search", fake_jira_search)
+    monkeypatch.setattr(jc, "api_get", fake_api_get)
+
+    data = jc.lookup_summary_statuses({"text": "Login page crashes on submit\nYOBO-9\nMissing ticket"})
+    assert data["ok"] is True
+    assert [r["matchType"] for r in data["rows"]] == ["exact", "key", "missing"]
+    assert data["rows"][0]["status"] == "In Progress"
+    assert data["rows"][1]["key"] == "YOBO-9"
+    assert data["rows"][2]["note"] == "not found"
+
+
+def test_version_release_preview_splits_ready_and_review(monkeypatch):
+    def fake_search_all(jql, fields):
+        assert 'fixVersion = "Merchant Portal 1.24"' in jql
+        return [
+            {"key": "YOBO-1", "fields": {"summary": "A", "status": {"name": "Ready for Deploy"},
+                                         "assignee": {"displayName": "Alice A"}}},
+            {"key": "YOBO-2", "fields": {"summary": "B", "status": {"name": "Under Testing"},
+                                         "assignee": None}},
+        ]
+    monkeypatch.setattr(jc, "_search_all", fake_search_all)
+    data = jc.version_release_preview({"name": "Merchant Portal 1.24"})
+    assert data["ok"] is True
+    assert [r["key"] for r in data["ready"]] == ["YOBO-1"]
+    assert [r["key"] for r in data["review"]] == ["YOBO-2"]
+
+
+def test_version_rfd_to_pv_moves_only_ready(monkeypatch):
+    monkeypatch.setattr(jc, "version_release_preview", lambda p: {
+        "ok": True,
+        "version": p["name"],
+        "ready": [{"key": "YOBO-1", "summary": "A", "status": "Ready for Deploy",
+                   "assignee": "", "url": "http://jira/browse/YOBO-1"}],
+        "review": [{"key": "YOBO-2", "summary": "B", "status": "Under Testing",
+                    "assignee": "", "url": "http://jira/browse/YOBO-2"}],
+        "counts": {"total": 2, "ready": 1, "review": 1},
+    })
+    calls = []
+    def fake_transition(payload):
+        calls.append(payload)
+        return {"ok": True, "now": "Pending Verification"}
+    monkeypatch.setattr(jc, "do_transition", fake_transition)
+    data = jc.do_version_rfd_to_pv({"name": "Merchant Portal 1.24"})
+    assert data["ok"] is True
+    assert calls == [{"key": "YOBO-1", "status": "Pending Verification"}]
+    assert data["updated"][0]["status"] == "Pending Verification"
+    assert data["review"][0]["key"] == "YOBO-2"
 
 
 def test_attach_endpoint_wiring(monkeypatch):

@@ -18,6 +18,23 @@ from .jira_client import esc, fmt_dt, names, user, STATUS_COLORS, PRI_COLORS, AI
 AI_STATUS_COLORS = {"Needs Work": "#d04437", "Unclear": "#97a0af",
                     "Partially Done": "#0052cc", "Done": "#006644"}
 
+# Per-issue-type icon (lucide name) + colour — a Jira-style marker at the front of each row.
+TYPE_ICONS = {
+    "Bug":       ("circle-alert", "#e5493a"),
+    "Story":     ("bookmark", "#36b37e"),
+    "Task":      ("square-check-big", "#4b8ef0"),
+    "Epic":      ("zap", "#8b5cf6"),
+    "Sub-task":  ("git-branch", "#00a3bf"),
+    "Subtask":   ("git-branch", "#00a3bf"),
+    "Improvement": ("arrow-up", "#36b37e"),
+    "New Feature": ("plus", "#8b5cf6"),
+}
+
+
+def type_icon(name):
+    ic, col = TYPE_ICONS.get(name, ("circle-dot", "#7a869a"))
+    return f'<i class="type-ic" data-lucide="{ic}" style="color:{col}" title="{esc(name)}"></i>'
+
 
 def build_context(jql, maxr):
     try:
@@ -84,6 +101,7 @@ def build_context(jql, maxr):
     rows = []
     for it in issues:
         f = it["fields"]; k = it["key"]; st = f["status"]["name"]
+        tname = (f.get("issuetype") or {}).get("name", "")
         pri = (f.get("priority") or {}).get("name","")
         desc = f.get("description") or ""
         desc_cell = f'<details><summary>view</summary><pre>{esc(desc)}</pre></details>' if desc else '<span class="muted">—</span>'
@@ -97,8 +115,8 @@ def build_context(jql, maxr):
         asg = f.get('assignee') or {}
         asgcell = (f'<td class="assignee" data-key="{esc(k)}" data-asg="{esc(asg.get("name",""))}" title="Click to reassign">'
                    f'{esc(asg.get("displayName","")) or "<span class=muted>—</span>"}</td>')
-        rows.append(f"""<tr data-status="{esc(st)}" data-aistatus="{esc(ai)}"><td class="sel"><input type="checkbox" class="rowsel" data-key="{esc(k)}"></td><td class="key"><a href="{JIRA_URL}/browse/{k}" target="_blank">{k}</a></td>
-        <td>{esc((f.get('issuetype') or {}).get('name',''))}</td><td class="summary">{esc(f.get('summary',''))}</td>
+        rows.append(f"""<tr data-status="{esc(st)}" data-aistatus="{esc(ai)}" data-type="{esc(tname)}"><td class="sel"><input type="checkbox" class="rowsel" data-key="{esc(k)}"></td><td class="key">{type_icon(tname)}<a href="{JIRA_URL}/browse/{k}" target="_blank">{k}</a></td>
+        <td>{esc(tname)}</td><td class="summary">{esc(f.get('summary',''))}</td>
         <td><span class="badge" style="background:{STATUS_COLORS.get(st,'#42526e')}">{esc(st)}</span></td>
         <td class="aistatus">{aicell}</td>
         <td><span class="pri" style="color:{PRI_COLORS.get(pri,'#7a869a')}">{esc(pri)}</span></td>
@@ -113,10 +131,7 @@ def build_context(jql, maxr):
     opts = "".join(f'<option value="{esc(s)}">{esc(s)} ({cnt[s]})</option>' for s in sorted(cnt))
     capped = total > len(issues)
     countinfo = "query error" if err else (f"{len(issues)} shown" + (f" of {total} — capped, raise limit" if capped else ""))
-    QV = [("All · newest first", "project = YOBO ORDER BY created DESC"),
-          ("Unassigned New", "project = YOBO AND status = New AND assignee is EMPTY ORDER BY created DESC"),
-          ("My open", "project = YOBO AND assignee = currentUser() AND resolution = Unresolved ORDER BY updated DESC"),
-          ("Updated recently", "project = YOBO ORDER BY updated DESC")]
+    QV = [("All · newest first", "project = YOBO ORDER BY created DESC")]
     qvbtns = "".join(f'<a class="qv" href="/?jql={urllib.parse.quote(j)}&max={maxr}" onclick="showLoading()">{esc(n)}</a>' for n, j in QV)
     maxopts = "".join(f'<option value="{m}"{" selected" if m==maxr else ""}>{m}</option>' for m in (100, 200, 500, 1000))
     errbanner = f'<div class="errbar">{esc(err)}</div>' if err else ""

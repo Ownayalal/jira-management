@@ -16,6 +16,7 @@
     <a class="qv{% if include_closed %} on{% endif %}" href="/workload?all=1">Include Done/Cancelled</a>
     <a class="savebtn" href="/versions" style="margin-left:auto"><i data-lucide="tag"></i>Versions</a>
   </div>
+  <div class="wl-sfilter" id="wl-sfilter"></div>
 </header>
 
 <div class="vp-wrap">
@@ -25,7 +26,7 @@
 <div class="wl-list">
 {% for p in people %}
   {% set who = 'assignee is EMPTY' if p.name == '__UNASSIGNED__' else ('assignee = "' + p.name + '"') %}
-  <div class="wl-card{% if p.name == '__UNASSIGNED__' %} wl-unassigned{% endif %}" data-name="{{ p.display|lower }}">
+  <div class="wl-card{% if p.name == '__UNASSIGNED__' %} wl-unassigned{% endif %}" data-name="{{ p.display|lower }}" data-asg="{{ p.name }}">
     <div class="wl-head">
       <span class="wl-avatar">{% if p.name == '__UNASSIGNED__' %}<i data-lucide="user-x"></i>{% else %}{{ p.display[:2]|upper }}{% endif %}</span>
       <span class="wl-name">{{ p.display }}</span>
@@ -33,11 +34,11 @@
       <a class="wl-view" href="/?jql={{ ('project = ' + project + ' AND ' + who + active_jql + ' ORDER BY updated DESC')|urlencode }}&max=200"><i data-lucide="list"></i> View</a>
     </div>
     <div class="wl-bar">
-      {% for st, n in p.chips %}<span class="wl-seg" style="flex:{{ n }};background:{{ status_colors.get(st, '#42526e') }}" title="{{ st }}: {{ n }}"></span>{% endfor %}
+      {% for st, n in p.chips %}<span class="wl-seg" data-status="{{ st }}" data-count="{{ n }}" style="flex:{{ n }};background:{{ status_colors.get(st, '#42526e') }}" title="{{ st }}: {{ n }}"></span>{% endfor %}
     </div>
     <div class="wl-chips">
       {% for st, n in p.chips %}
-      <a class="wl-chip" href="/?jql={{ ('project = ' + project + ' AND ' + who + ' AND status = \"' + st + '\" ORDER BY updated DESC')|urlencode }}&max=200">
+      <a class="wl-chip" data-status="{{ st }}" data-count="{{ n }}" href="/?jql={{ ('project = ' + project + ' AND ' + who + ' AND status = \"' + st + '\" ORDER BY updated DESC')|urlencode }}&max=200">
         <span class="wl-dot" style="background:{{ status_colors.get(st, '#42526e') }}"></span>{{ st }} <b>{{ n }}</b></a>
       {% endfor %}
     </div>
@@ -48,8 +49,47 @@
 
 <script src="/static/vendor/lucide.min.js"></script>
 <script>
-function filterPeople(){const q=(document.getElementById('wsearch').value||'').toLowerCase().trim();
-  document.querySelectorAll('.wl-card').forEach(c=>{c.style.display=(!q||c.dataset.name.includes(q))?'':'none';});}
+const WL={project:{{ project|tojson }}, includeClosed:{{ 'true' if include_closed else 'false' }}};
+const _wlExcluded=new Set();
+let _wlNameQ='';
+function _esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function _q(s){return '"'+String(s).replace(/"/g,'')+'"';}
+// Build a toggle chip per status present, so any status (e.g. Pending Verification) can be filtered out.
+function buildStatusFilter(){
+  const box=document.getElementById('wl-sfilter');if(!box)return;
+  const tot={},col={};
+  document.querySelectorAll('.wl-chip').forEach(c=>{const s=c.dataset.status,n=parseInt(c.dataset.count||'0',10);tot[s]=(tot[s]||0)+n;
+    if(!col[s]){const d=c.querySelector('.wl-dot');col[s]=d?d.style.background:'#42526e';}});
+  const order=Object.keys(tot).sort((a,b)=>tot[b]-tot[a]);
+  if(!order.length){box.style.display='none';return;}
+  let html='<span class="wl-sfilter-lbl">Filter statuses:</span>';
+  order.forEach(s=>{html+='<button type="button" class="wl-stog" data-status="'+_esc(s)+'" onclick="toggleStatus(this)"><span class="wl-dot" style="background:'+col[s]+'"></span>'+_esc(s)+' <b>'+tot[s]+'</b></button>';});
+  box.innerHTML=html;
+}
+function toggleStatus(btn){const s=btn.dataset.status;
+  if(_wlExcluded.has(s)){_wlExcluded.delete(s);btn.classList.remove('off');}else{_wlExcluded.add(s);btn.classList.add('off');}
+  refreshWorkload();}
+function filterPeople(){_wlNameQ=(document.getElementById('wsearch').value||'').toLowerCase().trim();refreshWorkload();}
+function refreshWorkload(){
+  let people=0,grand=0;
+  const baseExcl=WL.includeClosed?[]:['Done','Cancelled'];
+  const allExcl=baseExcl.concat([..._wlExcluded]);
+  document.querySelectorAll('.wl-card').forEach(card=>{
+    let sub=0;
+    card.querySelectorAll('.wl-chip').forEach(c=>{const ex=_wlExcluded.has(c.dataset.status);c.style.display=ex?'none':'';if(!ex)sub+=parseInt(c.dataset.count||'0',10);});
+    card.querySelectorAll('.wl-seg').forEach(sg=>{sg.style.display=_wlExcluded.has(sg.dataset.status)?'none':'';});
+    const tw=card.querySelector('.wl-total');if(tw)tw.innerHTML='<b>'+sub+'</b> ticket'+(sub===1?'':'s');
+    const nameOk=!_wlNameQ||card.dataset.name.includes(_wlNameQ);
+    const vis=sub>0&&nameOk;card.style.display=vis?'':'none';
+    if(vis){people++;grand+=sub;}
+    const a=card.querySelector('.wl-view');
+    if(a){const asg=card.dataset.asg,who=(asg==='__UNASSIGNED__')?'assignee is EMPTY':('assignee = '+_q(asg));
+      let jql='project = '+WL.project+' AND '+who;if(allExcl.length)jql+=' AND status not in ('+allExcl.map(_q).join(', ')+')';jql+=' ORDER BY updated DESC';
+      a.href='/?jql='+encodeURIComponent(jql)+'&max=200';}
+  });
+  const live=document.querySelector('header .live');if(live)live.textContent=people+' PEOPLE · '+grand+' TICKETS';
+}
+buildStatusFilter();
 try{if(window.lucide)lucide.createIcons();}catch(e){}
 </script>
 </body></html>

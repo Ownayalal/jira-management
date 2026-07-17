@@ -10,6 +10,8 @@ from fastapi.responses import JSONResponse, Response
 import requests
 
 from .. import jira_client as jc
+from .. import release_notes as rn
+from ..config import ANTHROPIC_API_KEY, RELEASE_NOTE_MODEL
 
 router = APIRouter()
 
@@ -71,6 +73,18 @@ async def set_description(request: Request):
     try:
         payload = json.loads(await request.body() or b"{}")
         result = jc.do_set_description(payload)
+    except requests.exceptions.HTTPError as e:
+        result = {"ok": False, "status": e.response.status_code, "error": e.response.text[:300]}
+    except Exception as e:
+        result = {"ok": False, "error": str(e)}
+    return _respond(result)
+
+
+@router.post("/api/summary-lookup")
+async def summary_lookup(request: Request):
+    try:
+        payload = json.loads(await request.body() or b"{}")
+        result = jc.lookup_summary_statuses(payload)
     except requests.exceptions.HTTPError as e:
         result = {"ok": False, "status": e.response.status_code, "error": e.response.text[:300]}
     except Exception as e:
@@ -186,6 +200,70 @@ async def version_stats(vid: str):
         return JSONResponse(content=jc.version_stats(vid), status_code=200)
     except Exception as e:
         return JSONResponse(content={"ok": False, "error": str(e)}, status_code=200)
+
+
+@router.get("/api/version-ready-count")
+async def version_ready_count(name: str = ""):
+    try:
+        return JSONResponse(content=jc.version_ready_count(name), status_code=200)
+    except Exception as e:
+        return JSONResponse(content={"ok": False, "error": str(e)}, status_code=200)
+
+
+@router.post("/api/version-release-preview")
+async def version_release_preview(request: Request):
+    try:
+        payload = json.loads(await request.body() or b"{}")
+        result = jc.version_release_preview(payload)
+    except requests.exceptions.HTTPError as e:
+        result = {"ok": False, "status": e.response.status_code, "error": e.response.text[:300]}
+    except Exception as e:
+        result = {"ok": False, "error": str(e)}
+    return _respond(result)
+
+
+@router.post("/api/version-rfd-to-pv")
+async def version_rfd_to_pv(request: Request):
+    try:
+        payload = json.loads(await request.body() or b"{}")
+        result = jc.do_version_rfd_to_pv(payload)
+    except requests.exceptions.HTTPError as e:
+        result = {"ok": False, "status": e.response.status_code, "error": e.response.text[:300]}
+    except Exception as e:
+        result = {"ok": False, "error": str(e)}
+    return _respond(result)
+
+
+@router.get("/api/release-note-prompt")
+async def get_release_prompt():
+    try:
+        return JSONResponse(content={"ok": True, "prompt": rn.get_release_prompt(),
+                                     "default": rn.DEFAULT_PROMPT, "model": RELEASE_NOTE_MODEL,
+                                     "hasKey": bool(ANTHROPIC_API_KEY)}, status_code=200)
+    except Exception as e:
+        return JSONResponse(content={"ok": False, "error": str(e)}, status_code=200)
+
+
+@router.post("/api/release-note-prompt")
+async def save_release_prompt(request: Request):
+    try:
+        payload = json.loads(await request.body() or b"{}")
+        result = rn.set_release_prompt(payload.get("prompt"))
+    except Exception as e:
+        result = {"ok": False, "error": str(e)}
+    return _respond(result)
+
+
+@router.post("/api/generate-release-note")
+async def generate_release_note(request: Request):
+    try:
+        payload = json.loads(await request.body() or b"{}")
+        result = rn.generate_release_note(payload)
+    except requests.exceptions.HTTPError as e:
+        result = {"ok": False, "status": e.response.status_code, "error": e.response.text[:300]}
+    except Exception as e:
+        result = {"ok": False, "error": str(e)}
+    return _respond(result)
 
 
 @router.post("/api/move-version")

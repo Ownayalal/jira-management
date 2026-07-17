@@ -4,6 +4,7 @@ This is a straight extraction of the logic that used to live in live_server.py;
 behaviour is intentionally unchanged (same endpoints, same caches, same audit log).
 """
 import re, time, html, datetime, warnings, urllib.parse
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import requests
 from requests.adapters import HTTPAdapter
 try:
@@ -396,6 +397,135 @@ def issue_detail(key):
             "description": f.get("description") or "", "attachments": atts, "comments": comments}
 
 
+def _lookup_clean_line(line):
+    text = re.sub(r"^\s*(?:[-*•]+|\d+[.)])\s+", "", (line or "").strip())
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def _lookup_norm(text):
+    return re.sub(r"\s+", " ", (text or "").strip()).casefold()
+
+
+def _lookup_issue_snapshot(issue):
+    f = issue.get("fields") or {}
+    st = (f.get("status") or {}).get("name") or ""
+    asg = f.get("assignee") or {}
+    key = issue.get("key") or ""
+    return {
+        "key": key,
+        "summary": f.get("summary") or "",
+        "status": st,
+        "assignee": asg.get("displayName") or asg.get("name") or "",
+        "fixVersion": ", ".join(v.get("name", "") for v in (f.get("fixVersions") or [])),
+        "url": f"{JIRA_URL}/browse/{key}" if key else "",
+    }
+
+
+def _lookup_summary_query(term):
+    return f'project = {PROJECT} AND summary ~ {_jql_quote(term)} ORDER BY updated DESC'
+
+
+def _jql_quote(text):
+    return '"' + (text or "").replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+def _lookup_one_issue(entry, max_candidates=50):
+    line_no, raw_line = entry
+    query = _lookup_clean_line(raw_line)
+    if not query:
+        return {"lineNo": line_no, "input": raw_line, "query": "", "matchType": "empty", "resolved": False,
+                "note": "blank line"}
+
+    # Accept issue keys too. If the direct fetch fails, fall back to summary search.
+    if re.match(r"^[A-Z][A-Z0-9]+-\d+$", query, re.I):
+        try:
+            data = api_get(f"/rest/api/2/issue/{query.upper()}?fields=summary,status,assignee,fixVersions")
+            snap = _lookup_issue_snapshot(data)
+            return {"lineNo": line_no, "input": raw_line, "query": query, "matchType": "key", "resolved": True,
+                    "matchCount": 1, "note": "issue key", **snap}
+        except requests.exceptions.HTTPError as e:
+            if e.response is not None and e.response.status_code != 404:
+                return {"lineNo": line_no, "input": raw_line, "query": query, "matchType": "error", "resolved": False,
+                        "note": e.response.text[:200]}
+        except Exception as e:
+            return {"lineNo": line_no, "input": raw_line, "query": query, "matchType": "error", "resolved": False,
+                    "note": str(e)}
+
+    try:
+        data = jira_search(_lookup_summary_query(query), maxr=max_candidates)
+        issues = data.get("issues") or []
+    except Exception as e:
+        return {"lineNo": line_no, "input": raw_line, "query": query, "matchType": "error", "resolved": False,
+                "note": str(e)}
+
+    snaps = [_lookup_issue_snapshot(i) for i in issues]
+    exact = [s for s in snaps if _lookup_norm(s["summary"]) == _lookup_norm(query)]
+    if len(exact) == 1:
+        return {"lineNo": line_no, "input": raw_line, "query": query, "matchType": "exact", "resolved": True,
+                "matchCount": 1, "note": "exact summary match", **exact[0]}
+    if len(exact) > 1:
+        cand = ", ".join(s["key"] for s in exact[:5])
+        note = f"{len(exact)} exact matches" + (f": {cand}" if cand else "")
+        return {"lineNo": line_no, "input": raw_line, "query": query, "matchType": "ambiguous", "resolved": False,
+                "matchCount": len(exact), "note": note, "candidates": exact[:5]}
+    if len(snaps) == 1:
+        snap = snaps[0]
+        return {"lineNo": line_no, "input": raw_line, "query": query, "matchType": "partial", "resolved": True,
+                "matchCount": 1, "note": "partial match", **snap}
+    if snaps:
+        cand = ", ".join(s["key"] for s in snaps[:5])
+        note = f"{len(snaps)} matches" + (f": {cand}" if cand else "")
+        return {"lineNo": line_no, "input": raw_line, "query": query, "matchType": "ambiguous", "resolved": False,
+                "matchCount": len(snaps), "note": note, "candidates": snaps[:5]}
+    return {"lineNo": line_no, "input": raw_line, "query": query, "matchType": "missing", "resolved": False,
+            "matchCount": 0, "note": "not found"}
+
+
+def lookup_summary_statuses(payload):
+    """Batch lookup: one pasted summary/key per line → return the resolved Jira status."""
+    raw = payload.get("text")
+    if raw is None:
+        raw = payload.get("lines")
+    if raw is None:
+        raw = ""
+    if isinstance(raw, str):
+        lines = raw.splitlines()
+    elif isinstance(raw, list):
+        lines = [str(x) for x in raw]
+    else:
+        return {"ok": False, "error": "text or lines is required"}
+
+    entries = [(i + 1, line) for i, line in enumerate(lines) if _lookup_clean_line(line)]
+    if not entries:
+        return {"ok": True, "rows": [], "stats": {"resolved": 0, "missing": 0, "ambiguous": 0, "errors": 0}}
+
+    workers = min(6, len(entries))
+    results = [None] * len(entries)
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        futs = {pool.submit(_lookup_one_issue, entry): idx for idx, entry in enumerate(entries)}
+        for fut in as_completed(futs):
+            idx = futs[fut]
+            try:
+                results[idx] = fut.result()
+            except Exception as e:
+                line_no, raw_line = entries[idx]
+                results[idx] = {"lineNo": line_no, "input": raw_line, "query": _lookup_clean_line(raw_line),
+                                "matchType": "error", "resolved": False, "note": str(e)}
+
+    stats = {"resolved": 0, "missing": 0, "ambiguous": 0, "errors": 0}
+    for row in results:
+        mt = row.get("matchType")
+        if row.get("resolved"):
+            stats["resolved"] += 1
+        elif mt == "missing":
+            stats["missing"] += 1
+        elif mt == "ambiguous":
+            stats["ambiguous"] += 1
+        elif mt == "error":
+            stats["errors"] += 1
+    return {"ok": True, "rows": results, "stats": stats}
+
+
 def add_comment(payload):
     """Post a comment to an issue."""
     key = payload.get("key"); body = (payload.get("body") or "").strip()
@@ -457,6 +587,95 @@ def version_stats(vid):
     unresolved = int(uc.get("issuesUnresolvedCount") or 0)
     resolved = max(0, total - unresolved)
     return {"ok": True, "total": total, "resolved": resolved, "unresolved": unresolved}
+
+
+def _search_all(jql, fields, page_size=1000):
+    start, total, issues = 0, 1, []
+    while start < total:
+        q = urllib.parse.urlencode({"jql": jql, "maxResults": page_size, "startAt": start,
+                                    "fields": fields})
+        d = api_get(f"/rest/api/2/search?{q}")
+        batch = d.get("issues", [])
+        total = d.get("total", len(batch))
+        if not batch:
+            break
+        issues.extend(batch)
+        start += len(batch)
+    return issues
+
+
+def _version_issue_row(issue):
+    f = issue.get("fields") or {}
+    st = (f.get("status") or {}).get("name") or ""
+    asg = f.get("assignee") or {}
+    key = issue.get("key") or ""
+    return {
+        "key": key,
+        "summary": f.get("summary") or "",
+        "status": st,
+        "assignee": asg.get("displayName") or asg.get("name") or "",
+        "url": f"{JIRA_URL}/browse/{key}" if key else "",
+    }
+
+
+def _version_release_rows(version_name):
+    if not version_name:
+        return []
+    jql = f"project = {PROJECT} AND fixVersion = {_jql_quote(version_name)} ORDER BY key ASC"
+    return [_version_issue_row(i) for i in _search_all(jql, "summary,status,assignee")]
+
+
+def version_ready_count(name):
+    """Cheap count of Ready-for-Deploy tickets in a fix version — lets the UI disable
+    the 'To PV' button when nothing is eligible (no full ticket fetch)."""
+    name = (name or "").strip()
+    if not name:
+        return {"ok": False, "error": "Version name is required."}
+    jql = f'project = {PROJECT} AND fixVersion = {_jql_quote(name)} AND status = "Ready for Deploy"'
+    d = api_get("/rest/api/2/search?" + urllib.parse.urlencode({"jql": jql, "maxResults": 0}))
+    return {"ok": True, "ready": int(d.get("total", 0))}
+
+
+def version_release_preview(payload):
+    """Return tickets in a fix version split into eligible RfD tickets and review-required tickets."""
+    version_name = (payload.get("name") or payload.get("version") or "").strip()
+    if not version_name:
+        return {"ok": False, "error": "Version name is required."}
+    rows = _version_release_rows(version_name)
+    ready = [r for r in rows if r["status"].lower() == "ready for deploy"]
+    review = [r for r in rows if r["status"].lower() != "ready for deploy"]
+    return {"ok": True, "version": version_name, "ready": ready, "review": review,
+            "counts": {"total": len(rows), "ready": len(ready), "review": len(review)}}
+
+
+def do_version_rfd_to_pv(payload):
+    """Move Ready for Deploy tickets in one fix version to Pending Verification; leave all others untouched."""
+    preview = version_release_preview(payload)
+    if not preview.get("ok"):
+        return preview
+    ready = preview["ready"]
+    updated, failed = [], []
+    if ready:
+        workers = min(6, len(ready))
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            futs = {pool.submit(do_transition, {"key": r["key"], "status": "Pending Verification"}): r
+                    for r in ready}
+            for fut in as_completed(futs):
+                row = futs[fut]
+                try:
+                    res = fut.result()
+                    if res.get("ok"):
+                        updated.append({**row, "status": res.get("now") or "Pending Verification"})
+                    else:
+                        failed.append({**row, "error": res.get("error") or res.get("status") or "transition failed"})
+                except Exception as e:
+                    failed.append({**row, "error": str(e)})
+    updated.sort(key=lambda r: r["key"])
+    failed.sort(key=lambda r: r["key"])
+    return {"ok": not failed, "version": preview["version"], "updated": updated, "failed": failed,
+            "review": preview["review"],
+            "counts": {"updated": len(updated), "failed": len(failed), "review": len(preview["review"]),
+                       "total": preview["counts"]["total"]}}
 
 
 def versions_page_data():

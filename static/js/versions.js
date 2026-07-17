@@ -2,6 +2,7 @@
 function toast(msg,ok){const d=document.createElement('div');d.className='t '+(ok?'ok':'err');d.textContent=msg;document.getElementById('toast').appendChild(d);setTimeout(()=>d.remove(),4000);}
 function _g(id){return document.getElementById(id);}
 const CARDS=[...document.querySelectorAll('.vp-card')];
+let _vrfdCard=null,_vrfdPreview=null;
 
 // ── lazy per-version stats (concurrency-limited) ──────────────────────────
 async function loadStats(){
@@ -18,6 +19,18 @@ async function loadStats(){
         if(total===0)box.querySelector('.vp-bar').classList.add('empty');
         box.querySelector('.vp-count-txt').innerHTML=total?('<b>'+total+'</b> ticket'+(total===1?'':'s')+' · '+resolved+' done ('+pct+'%)'):'no tickets';
       }catch(e){box.querySelector('.vp-count-txt').textContent='—';}
+      // Released cards: disable "To PV" when no ticket is Ready for Deploy.
+      const promote=card.querySelector('.vp-promote-btn');
+      if(promote){
+        try{
+          const rr=await fetch('/api/version-ready-count?name='+encodeURIComponent(card.dataset.name));
+          const rd=await rr.json();
+          if(rd&&rd.ok){
+            if(rd.ready===0){promote.disabled=true;promote.title='No tickets are Ready for Deploy';}
+            else{promote.title=rd.ready+' ticket'+(rd.ready===1?'':'s')+' Ready for Deploy → Pending Verification';}
+          }
+        }catch(e){}
+      }
     }
   }
   await Promise.all(Array.from({length:Math.min(C,N)},worker));
@@ -99,9 +112,117 @@ async function confirmDelete(){
 }
 
 document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;
-  if(_g('vdelModal').classList.contains('on'))closeVDel();
+  if(_g('vrnModal').classList.contains('on'))closeReleaseNotes();
+  else if(_g('vrfdModal').classList.contains('on'))closeReleaseMove();
+  else if(_g('vdelModal').classList.contains('on'))closeVDel();
   else if(_g('vmodal').classList.contains('on'))closeVModal();});
 
+// ── released-version status move: Ready for Deploy -> Pending Verification ─
+function _esc(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function _statusBadge(st){const cols={'Ready for Deploy':'#00857a','Pending Verification':'#008da6','Done':'#006644','Cancelled':'#97a0af','In Progress':'#0052cc','Under Testing':'#ff8b00','Ready for Test':'#6554c0','New':'#42526e','Assigned':'#5243aa','Ready for Code Review':'#0747a6'};return '<span class="lookup-status" style="background:'+(cols[st]||'#42526e')+'">'+_esc(st||'—')+'</span>';}
+function _ticketRows(rows,empty){
+  if(!rows||!rows.length)return '<div class="lookup-empty">'+_esc(empty)+'</div>';
+  let out='<div class="lookup-table-wrap"><table class="lookup-table"><thead><tr><th>Key</th><th>Summary</th><th>Status</th><th>Assignee</th><th>Note</th></tr></thead><tbody>';
+  rows.forEach(r=>{
+    const key=r.url?'<a class="lookup-link" href="'+_esc(r.url)+'" target="_blank" rel="noopener">'+_esc(r.key)+'</a>':_esc(r.key||'');
+    out+='<tr><td>'+key+'</td><td class="lookup-input">'+_esc(r.summary)+'</td><td>'+_statusBadge(r.status)+'</td><td>'+(r.assignee?_esc(r.assignee):'<span class="muted">—</span>')+'</td><td><div class="lookup-note">'+_esc(r.error||r.note||'')+'</div></td></tr>';
+  });
+  out+='</tbody></table></div>';
+  return out;
+}
+function renderReleasePreview(data){
+  const sum=_g('vrfd-summary'),box=_g('vrfd-results'),run=_g('vrfd-run');
+  const c=data.counts||{};
+  sum.innerHTML='<span><b>'+_esc(data.version)+'</b></span><span class="lookup-stats">'+
+    '<span class="lookup-chip">Total <b>'+(c.total||0)+'</b></span>'+
+    '<span class="lookup-chip">Ready for Deploy <b>'+(c.ready||0)+'</b></span>'+
+    '<span class="lookup-chip">Review <b>'+(c.review||0)+'</b></span></span>';
+  box.innerHTML='<div class="vrfd-section"><div class="vrfd-title">Eligible to move</div>'+_ticketRows(data.ready,'No Ready for Deploy tickets found.')+'</div>'+
+    '<div class="vrfd-section"><div class="vrfd-title">Needs review</div>'+_ticketRows(data.review,'No tickets need review.')+'</div>';
+  run.disabled=!data.ready||!data.ready.length;
+}
+function renderReleaseResult(data){
+  const sum=_g('vrfd-summary'),box=_g('vrfd-results'),run=_g('vrfd-run');
+  const c=data.counts||{};
+  sum.innerHTML='<span><b>'+_esc(data.version)+'</b> completed</span><span class="lookup-stats">'+
+    '<span class="lookup-chip">Updated <b>'+(c.updated||0)+'</b></span>'+
+    '<span class="lookup-chip">Failed <b>'+(c.failed||0)+'</b></span>'+
+    '<span class="lookup-chip">Review <b>'+(c.review||0)+'</b></span></span>';
+  box.innerHTML='<div class="vrfd-section"><div class="vrfd-title">Moved to Pending Verification</div>'+_ticketRows(data.updated,'No tickets were moved.')+'</div>'+
+    '<div class="vrfd-section"><div class="vrfd-title">Failed</div>'+_ticketRows(data.failed,'No failures.')+'</div>'+
+    '<div class="vrfd-section"><div class="vrfd-title">Still needs review</div>'+_ticketRows(data.review,'No tickets need review.')+'</div>';
+  run.disabled=true;
+}
+async function openReleaseMove(btn){
+  const card=btn.closest('.vp-card');_vrfdCard=card;_vrfdPreview=null;
+  _g('vrfdModal').classList.add('on');_g('vrfd-run').disabled=true;
+  _g('vrfd-summary').textContent='Loading tickets…';
+  _g('vrfd-results').innerHTML='<div class="lookup-loading">Checking statuses…</div>';
+  lucide.createIcons();
+  try{
+    const r=await fetch('/api/version-release-preview',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:card.dataset.name})});
+    const d=await r.json();
+    if(!d.ok){_g('vrfd-results').innerHTML='<div class="lookup-empty">Preview failed: '+_esc(d.error||d.status)+'</div>';return;}
+    _vrfdPreview=d;renderReleasePreview(d);lucide.createIcons();
+  }catch(e){_g('vrfd-results').innerHTML='<div class="lookup-empty">Preview failed: '+_esc(e)+'</div>';}
+}
+function closeReleaseMove(){_g('vrfdModal').classList.remove('on');}
+async function confirmReleaseMove(){
+  if(!_vrfdCard||!_vrfdPreview||!_vrfdPreview.ready.length)return;
+  const btn=_g('vrfd-run'),orig=btn.innerHTML;btn.disabled=true;btn.innerHTML='<span class="spin" style="border-color:rgba(255,255,255,.5);border-top-color:#fff"></span>Moving…';
+  try{
+    const r=await fetch('/api/version-rfd-to-pv',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:_vrfdCard.dataset.name})});
+    const d=await r.json();
+    if(d.ok||d.updated||d.failed){renderReleaseResult(d);toast('Moved '+((d.counts||{}).updated||0)+' ticket(s)  ✓',!(d.failed&&d.failed.length));}
+    else{_g('vrfd-results').innerHTML='<div class="lookup-empty">Move failed: '+_esc(d.error||d.status)+'</div>';btn.disabled=false;}
+  }catch(e){_g('vrfd-results').innerHTML='<div class="lookup-empty">Move failed: '+_esc(e)+'</div>';btn.disabled=false;}
+  btn.innerHTML=orig;
+}
+
+// ── one-click release notes (Anthropic Claude, prompt editable at /release-notes) ──
+let _vrnVer='';
+function openReleaseNotes(btn){
+  _vrnVer=btn.closest('.vp-card').dataset.name;
+  _g('vrn-ver').textContent=_vrnVer;
+  _g('vrn-copy').style.display='none';
+  _g('vrnModal').classList.add('on');
+  if(window.lucide)lucide.createIcons();
+  genReleaseNotes();
+}
+function closeReleaseNotes(){_g('vrnModal').classList.remove('on');}
+function _mdToHtml(md){
+  const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  const lines=(md||'').split('\n');let html='',list=null;
+  const inline=t=>esc(t).replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>').replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\[([^\]]+)\]\(([^)]+)\)/g,'<a href="$2" target="_blank">$1</a>');
+  const close=()=>{if(list){html+='</'+list+'>';list=null;}};
+  for(let raw of lines){const l=raw.trimEnd();let m;
+    if(m=l.match(/^(#{1,4})\s+(.*)$/)){close();const n=m[1].length;html+='<h'+n+'>'+inline(m[2])+'</h'+n+'>';continue;}
+    if(m=l.match(/^\s*[-*]\s+(.*)$/)){if(list!=='ul'){close();list='ul';html+='<ul>';}html+='<li>'+inline(m[1])+'</li>';continue;}
+    if(m=l.match(/^\s*\d+\.\s+(.*)$/)){if(list!=='ol'){close();list='ol';html+='<ol>';}html+='<li>'+inline(m[1])+'</li>';continue;}
+    if(!l.trim()){close();continue;}
+    close();html+='<p>'+inline(l)+'</p>';
+  }
+  close();return html;
+}
+let _vrnMd='';
+async function genReleaseNotes(){
+  const out=_g('vrn-out'),regen=_g('vrn-regen');
+  regen.disabled=true;_g('vrn-copy').style.display='none';
+  out.innerHTML='<div class="rn-loading"><span class="spin"></span> Generating release notes with Claude… this can take several seconds.</div>';
+  try{
+    const r=await fetch('/api/generate-release-note',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:_vrnVer})});
+    const d=await r.json();
+    if(d.ok){_vrnMd=d.markdown;out.innerHTML='<div class="rn-meta">'+d.ticketCount+' tickets · '+(d.model||'')+'</div><div class="rn-md">'+_mdToHtml(d.markdown)+'</div>';_g('vrn-copy').style.display='';}
+    else{_vrnMd='';out.innerHTML='<div class="rn-err">'+(d.error||'Generation failed')+(String(d.error||'').indexOf('ANTHROPIC_API_KEY')>=0?' <a href="/release-notes" target="_blank">Open settings</a>':'')+'</div>';}
+    if(window.lucide)lucide.createIcons();
+  }catch(e){out.innerHTML='<div class="rn-err">Error: '+e+'</div>';}
+  regen.disabled=false;
+}
+function copyNotes(){
+  const b=_g('vrn-copy'),ta=document.createElement('textarea');ta.value=_vrnMd;document.body.appendChild(ta);ta.select();
+  try{document.execCommand('copy');b.innerHTML='✓ Copied';setTimeout(()=>{b.innerHTML='<i data-lucide=\"copy\"></i> Copy markdown';if(window.lucide)lucide.createIcons();},1800);}catch(e){toast('Copy failed',false);}
+  ta.remove();
+}
 // ── drag-to-reorder within a product group (persists to Jira's version sequence) ──
 let _drag=null;
 function setupReorder(){

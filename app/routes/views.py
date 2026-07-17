@@ -35,6 +35,15 @@ def versions_page(request: Request):
     return templates.TemplateResponse(request, "versions.html", ctx)
 
 
+@router.get("/release-notes", response_class=HTMLResponse)
+def release_notes_page(request: Request):
+    from .. import release_notes as rn
+    from ..config import ANTHROPIC_API_KEY, RELEASE_NOTE_MODEL
+    ctx = {"prompt": rn.get_release_prompt(), "default_prompt": rn.DEFAULT_PROMPT,
+           "model": RELEASE_NOTE_MODEL, "has_key": bool(ANTHROPIC_API_KEY), "project": PROJECT}
+    return templates.TemplateResponse(request, "release_notes.html", ctx)
+
+
 @router.get("/workload", response_class=HTMLResponse)
 def workload_page(request: Request):
     include_closed = request.query_params.get("all") == "1"

@@ -1,0 +1,88 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Release Notes Prompt — YoboLabs Jira</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='88'>📝</text></svg>">
+<script>try{var t=localStorage.getItem('jiraTheme');if(t&&t!=='pink')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="/static/css/app.css">
+</head><body>
+<header>
+  <h1><a href="/versions" class="backlink" title="Back to versions"><i data-lucide="arrow-left"></i></a> Release Notes Prompt</h1>
+  <div class="meta">This instruction is sent to <b>{{ model }}</b> to write release notes. The version's tickets (summary + description) are supplied automatically — iterate on the wording here. · <a href="/versions">← versions</a></div>
+</header>
+
+<div class="rn-wrap">
+  {% if not has_key %}
+  <div class="rn-warn"><i data-lucide="alert-triangle"></i> No <code>ANTHROPIC_API_KEY</code> found. Add it to your <code>.env</code> and reload — generation is disabled until then. The prompt still saves.</div>
+  {% endif %}
+
+  <div class="rn-panel">
+    <div class="rn-panel-h">
+      <span><i data-lucide="sparkles"></i> Prompt (system instruction)</span>
+      <span class="rn-model">model: {{ model }}</span>
+    </div>
+    <textarea id="rn-prompt" class="rn-textarea" spellcheck="false">{{ prompt }}</textarea>
+    <div class="rn-hint">Tip: describe the tone, the sections you want, and how to reference ticket keys. You don't need to paste tickets here — they're appended automatically at generation time.</div>
+    <div class="rn-actions">
+      <button type="button" class="btn-ghost" onclick="resetPrompt()"><i data-lucide="rotate-ccw"></i> Reset to default</button>
+      <span style="flex:1"></span>
+      <span id="rn-status" class="rn-status"></span>
+      <button type="button" id="rn-save" onclick="savePrompt()"><i data-lucide="check"></i> Save prompt</button>
+    </div>
+  </div>
+
+  <div class="rn-panel">
+    <div class="rn-panel-h"><span><i data-lucide="play"></i> Try it</span></div>
+    <div class="rn-try">
+      <input id="rn-testver" type="text" class="rn-testver" placeholder="Version name, e.g. Merchant Portal 1.24">
+      <button type="button" id="rn-testbtn" onclick="testGenerate()"{% if not has_key %} disabled title="Set ANTHROPIC_API_KEY first"{% endif %}><i data-lucide="sparkles"></i> Generate preview</button>
+    </div>
+    <div id="rn-out" class="rn-out" style="display:none"></div>
+  </div>
+</div>
+
+<div id="toast"></div>
+<script src="/static/vendor/lucide.min.js"></script>
+<script>
+const DEFAULT_PROMPT={{ default_prompt|tojson }};
+function _g(id){return document.getElementById(id);}
+function toast(m,ok){const d=document.createElement('div');d.className='t '+(ok?'ok':'err');d.textContent=m;_g('toast').appendChild(d);setTimeout(()=>d.remove(),4000);}
+async function savePrompt(){
+  const p=_g('rn-prompt').value.trim();if(!p){toast('Prompt cannot be empty.',false);return;}
+  const b=_g('rn-save');b.disabled=true;_g('rn-status').textContent='Saving…';
+  try{const r=await fetch('/api/release-note-prompt',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt:p})});
+    const d=await r.json();
+    if(d.ok){_g('rn-status').textContent='Saved ✓';toast('Prompt saved  ✓',true);}
+    else{_g('rn-status').textContent='';toast('Save failed: '+(d.error||''),false);}
+  }catch(e){toast('Error: '+e,false);}
+  b.disabled=false;setTimeout(()=>{_g('rn-status').textContent='';},2500);
+}
+function resetPrompt(){_g('rn-prompt').value=DEFAULT_PROMPT;toast('Reset to default (not yet saved).',true);}
+function mdToHtml(md){
+  const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  const lines=(md||'').split('\n');let html='',list=null;
+  const inline=t=>esc(t).replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>').replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\[([^\]]+)\]\(([^)]+)\)/g,'<a href="$2" target="_blank">$1</a>');
+  const close=()=>{if(list){html+='</'+list+'>';list=null;}};
+  for(let raw of lines){const l=raw.trimEnd();let m;
+    if(m=l.match(/^(#{1,4})\s+(.*)$/)){close();const n=m[1].length;html+='<h'+n+'>'+inline(m[2])+'</h'+n+'>';continue;}
+    if(m=l.match(/^\s*[-*]\s+(.*)$/)){if(list!=='ul'){close();list='ul';html+='<ul>';}html+='<li>'+inline(m[1])+'</li>';continue;}
+    if(m=l.match(/^\s*\d+\.\s+(.*)$/)){if(list!=='ol'){close();list='ol';html+='<ol>';}html+='<li>'+inline(m[1])+'</li>';continue;}
+    if(!l.trim()){close();continue;}
+    close();html+='<p>'+inline(l)+'</p>';
+  }
+  close();return html;
+}
+async function testGenerate(){
+  const ver=_g('rn-testver').value.trim();if(!ver){toast('Enter a version name.',false);return;}
+  const btn=_g('rn-testbtn'),out=_g('rn-out');btn.disabled=true;
+  out.style.display='';out.innerHTML='<div class="rn-loading"><span class="spin"></span> Generating with {{ model }}… this can take a few seconds.</div>';
+  try{const r=await fetch('/api/generate-release-note',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:ver})});
+    const d=await r.json();
+    if(d.ok){out.innerHTML='<div class="rn-out-h"><span><b>'+ver+'</b> · '+d.ticketCount+' tickets · '+(d.model||'')+'</span><button type="button" class="btn-ghost rn-copy" onclick="copyMd(this)"><i data-lucide=\"copy\"></i> Copy markdown</button></div><div class="rn-md">'+mdToHtml(d.markdown)+'</div><textarea class="rn-raw" style="display:none">'+d.markdown.replace(/</g,'&lt;')+'</textarea>';}
+    else{out.innerHTML='<div class="rn-err">'+(d.error||'Generation failed')+'</div>';}
+    if(window.lucide)lucide.createIcons();
+  }catch(e){out.innerHTML='<div class="rn-err">Error: '+e+'</div>';}
+  btn.disabled=false;
+}
+function copyMd(btn){const raw=btn.closest('.rn-out').querySelector('.rn-raw').value;const ta=document.createElement('textarea');ta.value=raw;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');btn.innerHTML='✓ Copied';}catch(e){}ta.remove();}
+try{if(window.lucide)lucide.createIcons();}catch(e){}
+</script>
+</body></html>

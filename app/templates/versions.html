@@ -16,7 +16,8 @@
       {% for g in groups %}<option value="{{ g.product }}">{{ g.product }}</option>{% endfor %}
     </select>
     <label class="vp-chk"><input type="checkbox" id="vshowarch" onchange="filterVersions()"> show archived</label>
-    <a class="savebtn" href="/workload" style="margin-left:auto"><i data-lucide="users"></i>Workload</a>
+    <a class="savebtn" href="/release-notes" style="margin-left:auto"><i data-lucide="sparkles"></i>Notes prompt</a>
+    <a class="savebtn" href="/workload"><i data-lucide="users"></i>Workload</a>
     <button type="button" class="newbtn" onclick="openCreate()"><i data-lucide="plus"></i>New version</button>
   </div>
   <div class="vp-reorder-hint"><i data-lucide="move"></i> Drag cards within a product to reorder its versions — the new order saves to Jira.</div>
@@ -44,6 +45,8 @@
         <div class="vp-meta">{% if v.releaseDate %}<i data-lucide="calendar"></i> {{ v.releaseDate }}{% else %}<span class="muted">no release date</span>{% endif %}</div>
         <div class="vp-actions">
           <a class="vp-view" href="/?jql={{ ('project = ' + project + ' AND fixVersion = \"' + v.name + '\" ORDER BY updated DESC')|urlencode }}&max=200"><i data-lucide="list"></i> View tickets</a>
+          <button type="button" class="vp-notes-btn" onclick="openReleaseNotes(this)"><i data-lucide="file-text"></i> Release notes</button>
+          {% if v.released %}<button type="button" class="vp-promote-btn" onclick="openReleaseMove(this)"><i data-lucide="send"></i> To PV</button>{% endif %}
           <button type="button" class="vp-edit-btn" onclick="editVersion(this)"><i data-lucide="pencil"></i> Edit</button>
         </div>
       </div>
@@ -51,6 +54,36 @@
     </div>
   </section>
 {% endfor %}
+</div>
+
+<!-- released-version Ready for Deploy -> Pending Verification modal -->
+<div id="vrfdModal" class="modal-bg" onclick="if(event.target===this)closeReleaseMove()">
+  <div class="modal modal-lg" role="dialog" aria-modal="true">
+    <div class="modal-h"><span class="modal-t"><i data-lucide="send"></i> Move released tickets to Pending Verification</span><button type="button" class="modal-x" onclick="closeReleaseMove()" aria-label="Close"><i data-lucide="x"></i></button></div>
+    <div class="modal-b">
+      <div id="vrfd-summary" class="lookup-summary">Loading tickets…</div>
+      <div id="vrfd-results" class="lookup-results">
+        <div class="lookup-loading">Checking statuses…</div>
+      </div>
+    </div>
+    <div class="modal-f"><button type="button" class="btn-ghost" onclick="closeReleaseMove()">Close</button>
+      <button type="button" id="vrfd-run" onclick="confirmReleaseMove()" disabled><i data-lucide="send"></i>Move eligible tickets</button></div>
+  </div>
+</div>
+
+<!-- release-notes generation modal -->
+<div id="vrnModal" class="modal-bg" onclick="if(event.target===this)closeReleaseNotes()">
+  <div class="modal modal-lg" role="dialog" aria-modal="true">
+    <div class="modal-h"><span class="modal-t"><i data-lucide="file-text"></i> Release notes — <span id="vrn-ver"></span></span>
+      <button type="button" class="modal-x" onclick="closeReleaseNotes()" aria-label="Close"><i data-lucide="x"></i></button></div>
+    <div class="modal-b"><div id="vrn-out" class="rn-out"></div></div>
+    <div class="modal-f">
+      <a class="btn-ghost rn-editprompt" href="/release-notes" target="_blank"><i data-lucide="sliders-horizontal"></i> Edit prompt</a>
+      <span style="flex:1"></span>
+      <button type="button" class="btn-ghost" id="vrn-copy" onclick="copyNotes()" style="display:none"><i data-lucide="copy"></i> Copy markdown</button>
+      <button type="button" id="vrn-regen" onclick="genReleaseNotes()"><i data-lucide="refresh-cw"></i> Regenerate</button>
+    </div>
+  </div>
 </div>
 
 <!-- create / edit version modal -->

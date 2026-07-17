@@ -330,7 +330,95 @@ function setupDropzone(){
 }
 function openNew(){document.getElementById('newModal').classList.add('on');initModalTS();setupDropzone();const nf=document.getElementById('nt-file');if(nf)nf.value='';const nl=document.getElementById('nt-filelist');if(nl)nl.innerHTML='';setTimeout(()=>{const s=document.getElementById('nt-sum');if(s)s.focus();},60);}
 function closeNew(){document.getElementById('newModal').classList.remove('on');}
-document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(document.getElementById('confirmModal').classList.contains('on'))confirmResolve(false);else if(document.getElementById('descModal').classList.contains('on'))closeDesc();else if(document.getElementById('createdModal').classList.contains('on'))closeCreated();else if(document.getElementById('versionsModal').classList.contains('on'))closeVersions();else if(document.getElementById('newModal').classList.contains('on'))closeNew();});
+function openSummaryLookup(){
+  const m=document.getElementById('summaryLookupModal');if(!m)return;
+  m.classList.add('on');
+  const ta=document.getElementById('sl-input');if(ta&&!ta.value)ta.focus();
+  if(window.lucide)lucide.createIcons();
+}
+function closeSummaryLookup(){const m=document.getElementById('summaryLookupModal');if(m)m.classList.remove('on');}
+function clearSummaryLookup(){
+  const ta=document.getElementById('sl-input');if(ta)ta.value='';
+  const sum=document.getElementById('sl-summary');if(sum)sum.textContent='Paste one summary per line, then click Lookup.';
+  const box=document.getElementById('sl-results');
+  if(box)box.innerHTML='<div class="lookup-empty">Results will appear here after lookup.</div>';
+  if(ta)ta.focus();
+}
+function _lookupEsc(s){return _esc(String(s||''));}
+function _lookupMatchClass(mt,resolved){
+  if(resolved)return 'ok';
+  if(mt==='partial')return 'warn';
+  if(mt==='ambiguous')return 'neutral';
+  if(mt==='missing')return 'bad';
+  if(mt==='error')return 'bad';
+  return 'neutral';
+}
+function _lookupMatchLabel(row){
+  if(row.matchType==='key')return 'Key';
+  if(row.matchType==='exact')return 'Exact';
+  if(row.matchType==='partial')return 'Partial';
+  if(row.matchType==='ambiguous')return 'Ambiguous';
+  if(row.matchType==='missing')return 'Missing';
+  if(row.matchType==='error')return 'Error';
+  if(row.matchType==='empty')return 'Empty';
+  return row.matchType||'Result';
+}
+function _lookupNote(row){
+  const bits=[];
+  if(row.note)bits.push(_lookupEsc(row.note));
+  if(Array.isArray(row.candidates)&&row.candidates.length){
+    const cand=row.candidates.map(c=>c.key+(c.status?' · '+c.status:'')).join(', ');
+    bits.push('Matches: '+_lookupEsc(cand));
+  }
+  return bits.join('<br>');
+}
+function renderSummaryLookupResults(data){
+  const box=document.getElementById('sl-results'),sum=document.getElementById('sl-summary');
+  if(!box||!sum)return;
+  const rows=data&&data.rows?data.rows:[];
+  const stats=data&&data.stats?data.stats:{resolved:0,missing:0,ambiguous:0,errors:0};
+  sum.innerHTML='<span>Lookup complete</span><span class="lookup-stats">'+
+    '<span class="lookup-chip">Resolved <b>'+(stats.resolved||0)+'</b></span>'+
+    '<span class="lookup-chip">Ambiguous <b>'+(stats.ambiguous||0)+'</b></span>'+
+    '<span class="lookup-chip">Missing <b>'+(stats.missing||0)+'</b></span>'+
+    '<span class="lookup-chip">Errors <b>'+(stats.errors||0)+'</b></span></span>';
+  if(!rows.length){box.innerHTML='<div class="lookup-empty">No non-empty lines were found in the pasted text.</div>';return;}
+  const cols=APP.statusColors||{};
+  let html='<div class="lookup-table-wrap"><table class="lookup-table"><thead><tr>'+
+    '<th>#</th><th>Input</th><th>Match</th><th>Key</th><th>Summary</th><th>Status</th><th>Fix Version</th><th>Assignee</th><th>Note</th>'+
+    '</tr></thead><tbody>';
+  rows.forEach(r=>{
+    const mt=r.matchType||'';
+    const badgeClass=_lookupMatchClass(mt,r.resolved);
+    const key=r.key?'<a class="lookup-link" href="'+_lookupEsc(r.url||JIRA_BASE+'/browse/'+r.key)+'" target="_blank" rel="noopener">'+_lookupEsc(r.key)+'</a>':'<span class="muted">—</span>';
+    const summary=r.summary?'<span class="lookup-input">'+_lookupEsc(r.summary)+'</span>':'<span class="muted">—</span>';
+    const status=r.status?'<span class="lookup-status" style="background:'+(cols[r.status]||'#42526e')+'">'+_lookupEsc(r.status)+'</span>':'<span class="muted">—</span>';
+    const fixv=r.fixVersion?'<span class="lookup-fixv">'+_lookupEsc(r.fixVersion)+'</span>':'<span class="muted">—</span>';
+    const assignee=r.assignee?'<span class="lookup-input">'+_lookupEsc(r.assignee)+'</span>':'<span class="muted">—</span>';
+    const note=_lookupNote(r)||'<span class="muted">—</span>';
+    html+='<tr><td class="lookup-line">'+(r.lineNo||'')+'</td><td class="lookup-input">'+_lookupEsc(r.input||r.query||'')+'</td><td><span class="lookup-match '+badgeClass+'">'+_lookupEsc(_lookupMatchLabel(r))+'</span></td><td>'+key+'</td><td>'+summary+'</td><td>'+status+'</td><td>'+fixv+'</td><td>'+assignee+'</td><td><div class="lookup-note">'+note+'</div></td></tr>';
+  });
+  html+='</tbody></table></div>';
+  box.innerHTML=html;
+}
+async function runSummaryLookup(){
+  const ta=document.getElementById('sl-input'),btn=document.getElementById('sl-run'),box=document.getElementById('sl-results');
+  if(!ta||!btn||!box)return;
+  const raw=(ta.value||'').trim();
+  if(!raw){notify('Paste one or more summaries first.','warning');ta.focus();return;}
+  btn.disabled=true;const orig=btn.innerHTML;btn.innerHTML='<span class="spin" style="border-color:rgba(255,255,255,.5);border-top-color:#fff"></span> Looking up…';
+  box.innerHTML='<div class="lookup-loading">Looking up Jira statuses…</div>';
+  try{
+    const r=await fetch('/api/summary-lookup',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:raw})});
+    const d=await r.json();
+    if(d.ok){renderSummaryLookupResults(d);}
+    else{box.innerHTML='<div class="lookup-empty">Lookup failed: '+_lookupEsc(d.error||d.status||'unknown error')+'</div>';}
+  }catch(e){
+    box.innerHTML='<div class="lookup-empty">Lookup failed: '+_lookupEsc(e)+'</div>';
+  }
+  btn.disabled=false;btn.innerHTML=orig;
+}
+document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(document.getElementById('confirmModal').classList.contains('on'))confirmResolve(false);else if(document.getElementById('summaryLookupModal').classList.contains('on'))closeSummaryLookup();else if(document.getElementById('descModal').classList.contains('on'))closeDesc();else if(document.getElementById('createdModal').classList.contains('on'))closeCreated();else if(document.getElementById('versionsModal').classList.contains('on'))closeVersions();else if(document.getElementById('newModal').classList.contains('on'))closeNew();});
 async function submitNew(){
   const g=id=>document.getElementById(id);
   const sum=g('nt-sum').value.trim();

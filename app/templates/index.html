@@ -11,6 +11,11 @@
 <div class="qvrow"><span class="lbl">Quick views:</span>{{ qvbtns|safe }}
   <span id="savedviews"></span>
   <button type="button" class="savebtn" onclick="saveView()"><i data-lucide="plus"></i>Save current view</button>
+  <button type="button" class="newbtn" onclick="openNew()" style="margin-left:auto"><i data-lucide="ticket-plus"></i>New ticket</button></div>
+<div class="toolsrow">
+  <a class="savebtn" href="/workload"><i data-lucide="users"></i>Workload</a>
+  <a class="savebtn" href="/versions"><i data-lucide="tag"></i>Versions</a>
+  <button type="button" class="savebtn" onclick="openSummaryLookup()"><i data-lucide="clipboard-list"></i>Paste list</button>
   <label class="autoref" style="margin-left:auto" title="Auto-reload the list on an interval (skips while a dialog is open or you're editing)"><i data-lucide="refresh-cw"></i><select id="autoref" onchange="setAutoRefresh(this.value)"><option value="0">Auto-refresh: Off</option><option value="30">every 30s</option><option value="60">every 1m</option><option value="300">every 5m</option></select></label>
   <span class="themepick" title="Theme">
     <button type="button" class="swatch" data-theme="pink" onclick="setTheme('pink')" style="--sw:#f89cc4" aria-label="Pink theme"></button>
@@ -18,10 +23,7 @@
     <button type="button" class="swatch" data-theme="yellow" onclick="setTheme('yellow')" style="--sw:#e0a500" aria-label="Yellow theme"></button>
     <button type="button" class="swatch" data-theme="blue" onclick="setTheme('blue')" style="--sw:#4b8ef0" aria-label="Blue theme"></button>
     <button type="button" class="swatch" data-theme="brown" onclick="setTheme('brown')" style="--sw:#a9744f" aria-label="Brown theme"></button>
-  </span>
-  <a class="savebtn" href="/workload"><i data-lucide="users"></i>Workload</a>
-  <a class="savebtn" href="/versions"><i data-lucide="tag"></i>Versions</a>
-  <button type="button" class="newbtn" onclick="openNew()"><i data-lucide="ticket-plus"></i>New ticket</button></div>
+  </span></div>
 <div class="gsrow">
   <div class="gsbox"><i data-lucide="search"></i>
     <input id="gsearch" type="search" value="{{ gsearch_val }}" placeholder="Search all tickets by summary or ticket id (e.g. 2983)…" onkeydown="if(event.key==='Enter')globalSearch()">
@@ -117,6 +119,29 @@
     </div>
     <div class="modal-f"><button type="button" class="btn-ghost" id="cr-copy" onclick="crCopy()"><i data-lucide="copy"></i> Copy summary + link</button>
       <button type="button" onclick="location.reload()"><i data-lucide="refresh-cw"></i> Reload list</button></div>
+  </div>
+</div>
+<div id="summaryLookupModal" class="modal-bg" onclick="if(event.target===this)closeSummaryLookup()">
+  <div class="modal modal-lg" role="dialog" aria-modal="true" aria-label="Lookup ticket statuses">
+    <div class="modal-h"><span class="modal-t"><i data-lucide="clipboard-list"></i> Paste ticket summaries</span><button type="button" class="modal-x" onclick="closeSummaryLookup()" aria-label="Close"><i data-lucide="x"></i></button></div>
+    <div class="modal-b">
+      <div class="lookup-summary" id="sl-summary">Paste one summary per line, then click Lookup.</div>
+      <label class="fld">
+        <span>Ticket summaries <em>*</em></span>
+        <textarea id="sl-input" class="sl-input" rows="8" placeholder="One ticket summary per line
+Example:
+Login page crashes on submit
+Export CSV shows broken encoding"></textarea>
+      </label>
+      <div class="lookup-actions">
+        <button type="button" class="btn-ghost" onclick="clearSummaryLookup()"><i data-lucide="eraser"></i>Clear</button>
+        <button type="button" id="sl-run" onclick="runSummaryLookup()"><i data-lucide="search"></i>Lookup statuses</button>
+      </div>
+      <div id="sl-results" class="lookup-results">
+        <div class="lookup-empty">Results will appear here after lookup.</div>
+      </div>
+    </div>
+    <div class="modal-f"><button type="button" class="btn-ghost" onclick="closeSummaryLookup()">Close</button></div>
   </div>
 </div>
 <div id="versionsModal" class="modal-bg" onclick="if(event.target===this)closeVersions()">

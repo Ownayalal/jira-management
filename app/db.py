@@ -19,7 +19,11 @@ from .config import DB_PATH
 # The first migration just creates the bookkeeping table's companion; real feature
 # tables get appended here when their feature lands.
 MIGRATIONS = [
-    # ("0001_share_items", "CREATE TABLE share_items (...);"),
+    ("0001_settings",
+     "CREATE TABLE settings ("
+     " key TEXT PRIMARY KEY,"
+     " value TEXT NOT NULL,"
+     " updated_at TEXT NOT NULL DEFAULT (datetime('now')));"),
 ]
 
 
@@ -49,3 +53,26 @@ def init_db():
     finally:
         conn.close()
     return DB_PATH
+
+
+def get_setting(key, default=None):
+    """Read a value from the settings key-value store (None/default if absent)."""
+    conn = get_conn()
+    try:
+        row = conn.execute("SELECT value FROM settings WHERE key = ?", (key,)).fetchone()
+        return row["value"] if row else default
+    finally:
+        conn.close()
+
+
+def set_setting(key, value):
+    """Upsert a value into the settings store."""
+    conn = get_conn()
+    try:
+        conn.execute(
+            "INSERT INTO settings (key, value, updated_at) VALUES (?, ?, datetime('now'))"
+            " ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = datetime('now')",
+            (key, value))
+        conn.commit()
+    finally:
+        conn.close()

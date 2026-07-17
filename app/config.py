@@ -25,11 +25,11 @@ EDIT_LOG = os.path.join(LOGS_DIR, "page_edits_log.tsv")
 DB_PATH = os.environ.get("DB_PATH", os.path.join(DATA_DIR, "app.db"))
 
 
-def load_env():
-    """Return (JIRA_URL, JIRA_TOKEN). Real env vars win; otherwise parse .env."""
-    if os.environ.get("JIRA_URL") and os.environ.get("JIRA_TOKEN"):
-        return os.environ["JIRA_URL"].rstrip("/"), os.environ["JIRA_TOKEN"]
+def _parse_env_file():
+    """Parse the .env file into a dict (empty if it's missing)."""
     env = {}
+    if not os.path.exists(CFG):
+        return env
     with open(CFG) as f:
         for line in f:
             line = line.strip()
@@ -38,10 +38,30 @@ def load_env():
             if "=" in line and not line.startswith("#"):
                 k, v = line.split("=", 1)
                 env[k.strip()] = v.strip().strip('"').strip("'")
-    return env["JIRA_URL"].rstrip("/"), env["JIRA_TOKEN"]
+    return env
+
+
+_ENV_FILE = _parse_env_file()
+
+
+def env_val(name, default=""):
+    """A single config value: real env var wins, then .env file, then default."""
+    return os.environ.get(name) or _ENV_FILE.get(name) or default
+
+
+def load_env():
+    """Return (JIRA_URL, JIRA_TOKEN). Real env vars win; otherwise parse .env."""
+    if os.environ.get("JIRA_URL") and os.environ.get("JIRA_TOKEN"):
+        return os.environ["JIRA_URL"].rstrip("/"), os.environ["JIRA_TOKEN"]
+    return _ENV_FILE["JIRA_URL"].rstrip("/"), _ENV_FILE["JIRA_TOKEN"]
 
 
 JIRA_URL, TOKEN = load_env()
+
+# ── Release-note generation (Anthropic Claude) ──────────────────────────────
+# Add ANTHROPIC_API_KEY to your .env to enable the one-click release-note generator.
+ANTHROPIC_API_KEY = env_val("ANTHROPIC_API_KEY")
+RELEASE_NOTE_MODEL = env_val("RELEASE_NOTE_MODEL", "claude-opus-4-8")
 
 # The default query the homepage opens with when no ?jql= is supplied.
 DEFAULT_JQL = 'fixVersion = "Merchant Portal 1.24" AND status != Cancelled ORDER BY status, key'
