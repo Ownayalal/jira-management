@@ -45,7 +45,7 @@
         <div class="vp-meta">{% if v.releaseDate %}<i data-lucide="calendar"></i> {{ v.releaseDate }}{% else %}<span class="muted">no release date</span>{% endif %}</div>
         <div class="vp-actions">
           <a class="vp-view" href="/?jql={{ ('project = ' + project + ' AND fixVersion = \"' + v.name + '\" ORDER BY updated DESC')|urlencode }}&max=200"><i data-lucide="list"></i> View tickets</a>
-          <button type="button" class="vp-notes-btn" onclick="openReleaseNotes(this)"><i data-lucide="file-text"></i> Release notes</button>
+          <button type="button" class="vp-notes-btn{% if v.name in noted %} has-notes{% endif %}" onclick="openReleaseNotes(this)"><i data-lucide="file-text"></i> Release notes{% if v.name in noted %} <span class="vp-notes-dot" title="Saved release note">✓</span>{% endif %}</button>
           {% if v.released %}<button type="button" class="vp-promote-btn" onclick="openReleaseMove(this)"><i data-lucide="send"></i> To PV</button>{% endif %}
           <button type="button" class="vp-edit-btn" onclick="editVersion(this)"><i data-lucide="pencil"></i> Edit</button>
         </div>
@@ -76,11 +76,14 @@
   <div class="modal modal-lg" role="dialog" aria-modal="true">
     <div class="modal-h"><span class="modal-t"><i data-lucide="file-text"></i> Release notes — <span id="vrn-ver"></span></span>
       <button type="button" class="modal-x" onclick="closeReleaseNotes()" aria-label="Close"><i data-lucide="x"></i></button></div>
-    <div class="modal-b"><div id="vrn-out" class="rn-out"></div></div>
+    <div class="modal-b"><div id="vrn-out" class="rn-out"></div>
+      <textarea id="vrn-ta" class="rn-edit-ta" style="display:none" spellcheck="false"></textarea></div>
     <div class="modal-f">
       <a class="btn-ghost rn-editprompt" href="/release-notes" target="_blank"><i data-lucide="sliders-horizontal"></i> Edit prompt</a>
       <span style="flex:1"></span>
-      <button type="button" class="btn-ghost" id="vrn-copy" onclick="copyNotes()" style="display:none"><i data-lucide="copy"></i> Copy markdown</button>
+      <button type="button" class="btn-ghost" id="vrn-copy" onclick="copyNotes()" style="display:none"><i data-lucide="copy"></i> Copy</button>
+      <button type="button" class="btn-ghost" id="vrn-edit" onclick="editNotes()" style="display:none"><i data-lucide="pencil"></i> Edit</button>
+      <button type="button" class="btn-ghost" id="vrn-savebtn" onclick="saveNotes()" style="display:none"><i data-lucide="check"></i> Save</button>
       <button type="button" id="vrn-regen" onclick="genReleaseNotes()"><i data-lucide="refresh-cw"></i> Regenerate</button>
     </div>
   </div>

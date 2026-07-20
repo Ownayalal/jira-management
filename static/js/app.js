@@ -84,7 +84,7 @@ async function bulkStatus(){
       try{
         const r=await fetch('/api/transition',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key:key,status:st})});
         const d=await r.json();tr.classList.remove('saving');
-        if(d.ok){ok++;const bd=tr.querySelector('.badge');if(bd)bd.textContent=d.now;tr.dataset.status=d.now;tr.classList.add('saved');cb.checked=false;}
+        if(d.ok){ok++;const bd=tr.querySelector('.badge');if(bd){bd.textContent=d.now;bd.style.background=(APP.statusColors||{})[d.now]||'#42526e';}tr.dataset.status=d.now;tr.classList.add('saved');cb.checked=false;}
         else{fail++;toast(key+': '+(d.error||d.status),false);}
       }catch(e){fail++;tr.classList.remove('saving');toast(key+' error: '+e,false);}
       done++;ptxt.textContent='Updating '+done+' / '+total+'…  ('+ok+' ok'+(fail?', '+fail+' failed':'')+')';
@@ -164,7 +164,7 @@ async function loadIssueDetail(key){
     _descCur.att=attMap;_descCur.attachments=d.attachments||[];_descCur.comments=d.comments||[];
     if(typeof d.description==='string')_descCur.text=d.description;   // authoritative copy
     if(typeof d.summary==='string'){_descCur.summary=d.summary;if(_dg('desc-sum-input').style.display==='none')_dg('desc-sum-view').textContent=d.summary;}
-    if(_dg('desc-ta').style.display==='none')_dg('desc-body').innerHTML=renderJiraMarkup(_descCur.text,attMap);
+    if(!_descEditing())_dg('desc-body').innerHTML=renderJiraMarkup(_descCur.text,attMap);
     renderComments(_descCur.comments);
     if(window.lucide)lucide.createIcons();
   }catch(e){}
@@ -194,40 +194,170 @@ async function submitComment(){
     else{toast('Comment failed: '+(d.error||d.status),false);btn.disabled=false;btn.textContent='Comment';}
   }catch(e){toast('Error: '+e,false);btn.disabled=false;btn.textContent='Comment';}
 }
-function closeDesc(){document.getElementById('descModal').classList.remove('on');}
+function closeDesc(force){
+  // Guard against losing unsaved edits: confirm before closing while editing with changes.
+  const editing=_descEditing();
+  const dirty=editing&&_descCur&&(_currentDescWiki()!==(_descCur.text||'')||_dg('desc-sum-input').value.trim()!==(_descCur.summary||''));
+  if(dirty&&force!==true){
+    confirmDialog({title:'Discard unsaved changes?',html:'You have unsaved edits to this ticket. Close without saving?',confirm:'Discard'}).then(ok=>{if(ok)closeDesc(true);});
+    return;
+  }
+  document.getElementById('descModal').classList.remove('on');
+}
 function descViewMode(){
   _dg('desc-sum-view').style.display='';_dg('desc-sum-view').textContent=_descCur?_descCur.summary:'';
   _dg('desc-sum-input').style.display='none';
   _dg('desc-body').style.display='';_dg('desc-body').innerHTML=renderJiraMarkup(_descCur?_descCur.text:'',_descCur?_descCur.att:{});
   _dg('desc-comments').style.display='';
-  _dg('desc-toolbar').style.display='none';_dg('desc-ta').style.display='none';_dg('desc-attachwrap').style.display='none';
+  _dg('desc-toolbar').style.display='none';_dg('desc-ta').style.display='none';_dg('desc-rte').style.display='none';_dg('desc-attachwrap').style.display='none';
+  _activeEditor=null;_descMarkupMode=false;
   _dg('desc-editbtn').style.display='';_dg('desc-close').style.display='';_dg('desc-cancel').style.display='none';_dg('desc-save').style.display='none';
   if(window.lucide)lucide.createIcons();
 }
 function descEdit(){
   const si=_dg('desc-sum-input');si.value=_descCur?_descCur.summary:'';si.style.display='';_dg('desc-sum-view').style.display='none';
-  const ta=_dg('desc-ta');ta.value=_descCur?_descCur.text:'';_fmtTA=ta;
+  const rte=_dg('desc-rte'),ta=_dg('desc-ta');
+  try{document.execCommand('styleWithCSS',false,false);}catch(_){}   // bold/italic as <b>/<i>, not styles
+  _descMarkupMode=false;ta.value=_descCur?_descCur.text:'';
+  rte.innerHTML=wikiToRte(_descCur?_descCur.text:'',_descCur?_descCur.att:{});
+  rte.style.display='';ta.style.display='none';_activeEditor=rte;wireRte();
+  const note=document.querySelector('#desc-toolbar .fmt-note');if(note)note.textContent='Rich text';
+  const mb=_dg('desc-markup-btn');if(mb)mb.classList.remove('on');
   _dg('desc-body').style.display='none';_dg('desc-comments').style.display='none';
-  _dg('desc-toolbar').style.display='';ta.style.display='';
-  // reset + reveal the attach zone (paste / drop / browse → embed as !filename! markers, uploaded on Save)
+  _dg('desc-toolbar').style.display='';
+  // reveal the attach zone (dropzone queues files; pasting into the editor embeds images inline)
   const fi=_dg('desc-file');if(fi)fi.value='';const fl=_dg('desc-filelist');if(fl)fl.innerHTML='';
   _dg('desc-attachwrap').style.display='';
-  wireAttachZone(_dg('desc-drop'),fi,fl,ta);
+  wireAttachZone(_dg('desc-drop'),fi,fl,null);
   if(window.lucide)lucide.createIcons();
-  ta.focus();
+  rte.focus();
   _dg('desc-editbtn').style.display='none';_dg('desc-close').style.display='none';_dg('desc-cancel').style.display='';_dg('desc-save').style.display='';
 }
 function descCancel(){descViewMode();}
-// ── description formatting toolbar (inserts Jira wiki markup into the active textarea) ──
-let _fmtTA=null;
+// ── description formatting toolbar (textarea markup for the create modal; WYSIWYG for the edit modal) ──
+let _fmtTA=null;            // active textarea (create modal + edit-modal markup mode)
+let _activeEditor=null;    // element currently edited: a textarea, or the contenteditable RTE
 function _fta(){return _fmtTA||_dg('desc-ta');}
+function _isRte(){return !!(_activeEditor&&_activeEditor.isContentEditable);}
+function _descEditing(){return _dg('desc-toolbar')&&_dg('desc-toolbar').style.display!=='none';}
+function _currentDescWiki(){return _descMarkupMode?_dg('desc-ta').value:rteToWiki(_dg('desc-rte'));}
+// Jira wiki markup → editable HTML (real nested lists + inline images).
+function wikiToRte(wiki,attMap){
+  attMap=attMap||{};
+  const lines=String(wiki||'').replace(/\r\n/g,'\n').split('\n');
+  const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  const inl=s=>{s=esc(s);
+    s=s.replace(/!([^!|\n]+)(\|[^!\n]*)?!/g,(m,fn)=>{const id=attMap[fn.trim()];return id?('<img class="rte-img" src="/api/attachment/'+id+'" data-file="'+esc(fn.trim())+'" alt="'+esc(fn.trim())+'">'):m;});
+    s=s.replace(/\{\{([^}]+)\}\}/g,'<code>$1</code>');
+    s=s.replace(/\*([^*\n]+)\*/g,'<b>$1</b>');
+    s=s.replace(/_([^_\n]+)_/g,'<i>$1</i>');
+    s=s.replace(/\[([^\]|]+)\|([^\]]+)\]/g,(m,t,u)=>'<a href="'+u.trim()+'">'+t+'</a>');
+    return s;};
+  let out='',i=0;
+  function renderList(start){
+    const items=[];let j=start,mm;
+    while(j<lines.length&&(mm=lines[j].match(/^\s*([*#-]+)\s+(.*)$/))){items.push({depth:mm[1].length,tag:mm[1].slice(-1)==='#'?'ol':'ul',text:mm[2]});j++;}
+    let h='',stk=[];
+    items.forEach(it=>{
+      while(stk.length>it.depth){h+='</li></'+stk.pop()+'>';}
+      if(stk.length===it.depth&&stk.length>0)h+='</li>';
+      while(stk.length<it.depth){h+='<'+it.tag+'>';stk.push(it.tag);}
+      h+='<li>'+inl(it.text);
+    });
+    while(stk.length)h+='</li></'+stk.pop()+'>';
+    return {html:h,next:j};
+  }
+  while(i<lines.length){
+    const line=lines[i];let m;
+    if(/^\s*\{code(:[^}]*)?\}\s*$/.test(line)){const buf=[];i++;while(i<lines.length&&!/^\s*\{code\}\s*$/.test(lines[i])){buf.push(lines[i]);i++;}i++;out+='<pre>'+esc(buf.join('\n'))+'</pre>';continue;}
+    if(m=line.match(/^h([1-6])\.\s+(.*)$/)){const lv=Math.min(3,parseInt(m[1]));out+='<h'+lv+'>'+inl(m[2])+'</h'+lv+'>';i++;continue;}
+    if(/^\s*[*#-]+\s+/.test(line)){const r=renderList(i);out+=r.html;i=r.next;continue;}
+    if(line.trim()===''){out+='<div><br></div>';i++;continue;}   // keep blank lines as paragraph breaks
+    out+='<div>'+inl(line)+'</div>';i++;
+  }
+  return out||'<div><br></div>';
+}
+// Editable HTML → Jira wiki markup.
+function rteToWiki(root){
+  if(!root)return '';
+  const lines=[];
+  function inl(node){let s='';node.childNodes.forEach(n=>{
+    if(n.nodeType===3){s+=n.nodeValue;return;}
+    if(n.nodeType!==1)return;
+    const t=n.tagName.toLowerCase();
+    if(t==='b'||t==='strong'){const x=inl(n);s+=(x.trim()?'*'+x+'*':x);}
+    else if(t==='i'||t==='em'){const x=inl(n);s+=(x.trim()?'_'+x+'_':x);}
+    else if(t==='code')s+='{{'+n.textContent+'}}';
+    else if(t==='a')s+='['+inl(n)+'|'+(n.getAttribute('href')||'')+']';
+    else if(t==='img')s+='!'+(n.getAttribute('data-file')||n.getAttribute('alt')||'')+'!';
+    else if(t==='br')s+='\n';
+    else s+=inl(n);
+  });return s;}
+  function walkList(listEl,depth){
+    const marker=listEl.tagName.toLowerCase()==='ol'?'#':'*';
+    [...listEl.children].forEach(li=>{
+      if(li.tagName.toLowerCase()!=='li')return;
+      let direct='';const nested=[];
+      li.childNodes.forEach(c=>{
+        if(c.nodeType===1&&/^(ul|ol)$/.test(c.tagName.toLowerCase()))nested.push(c);
+        else if(c.nodeType===3)direct+=c.nodeValue;else direct+=inl(c);
+      });
+      lines.push(marker.repeat(depth)+' '+direct.trim());
+      nested.forEach(nl=>walkList(nl,depth+1));
+    });
+  }
+  [...root.childNodes].forEach(node=>{
+    if(node.nodeType===3){if(node.nodeValue.trim())lines.push(node.nodeValue.trim());return;}
+    if(node.nodeType!==1)return;
+    const t=node.tagName.toLowerCase();
+    if(/^(ul|ol)$/.test(t))walkList(node,1);
+    else if(/^h[1-6]$/.test(t))lines.push('h'+t[1]+'. '+inl(node).trim());
+    else if(t==='pre'){lines.push('{code}');lines.push(node.textContent.replace(/\n$/,''));lines.push('{code}');}
+    else if(t==='div'||t==='p')lines.push(inl(node).replace(/\n+$/,''));
+    else if(t==='br')lines.push('');
+    else lines.push(inl(node));
+  });
+  return lines.join('\n').replace(/\n{3,}/g,'\n\n').replace(/[ \t]+$/gm,'').trim();
+}
+// textarea-markup helpers (create modal)
 function fmtWrap(pre,post){const ta=_fta();const s=ta.selectionStart,e=ta.selectionEnd,sel=ta.value.slice(s,e)||'text';ta.value=ta.value.slice(0,s)+pre+sel+post+ta.value.slice(e);ta.focus();ta.selectionStart=s+pre.length;ta.selectionEnd=s+pre.length+sel.length;}
 function fmtLine(prefix){const ta=_fta(),v=ta.value,s=ta.selectionStart,e=ta.selectionEnd;const ls=v.lastIndexOf('\n',s-1)+1,le=v.indexOf('\n',e),end=le<0?v.length:le;const out=v.slice(ls,end).split('\n').map(l=>prefix+l).join('\n');ta.value=v.slice(0,ls)+out+v.slice(end);ta.focus();ta.selectionStart=ls;ta.selectionEnd=ls+out.length;}
 function fmtBlock(pre,post){const ta=_fta(),s=ta.selectionStart,e=ta.selectionEnd,sel=ta.value.slice(s,e)||'code',ins=pre+'\n'+sel+'\n'+post;ta.value=ta.value.slice(0,s)+ins+ta.value.slice(e);ta.focus();ta.selectionStart=s+pre.length+1;ta.selectionEnd=s+pre.length+1+sel.length;}
-function fmtLink(){const ta=_fta(),s=ta.selectionStart,e=ta.selectionEnd,sel=ta.value.slice(s,e);const url=prompt('Link URL:','https://');if(!url)return;const ins='['+(sel||url)+'|'+url+']';ta.value=ta.value.slice(0,s)+ins+ta.value.slice(e);ta.focus();ta.selectionStart=ta.selectionEnd=s+ins.length;}
+// editor-aware semantic actions (RTE → execCommand; textarea → markup)
+function _ec(cmd,val){_activeEditor.focus();document.execCommand(cmd,false,val);}
+function fmtBold(){_isRte()?_ec('bold'):fmtWrap('*','*');}
+function fmtItalic(){_isRte()?_ec('italic'):fmtWrap('_','_');}
+function fmtMono(){if(_isRte()){_activeEditor.focus();const sel=window.getSelection();const t=sel&&!sel.isCollapsed?sel.toString():'code';document.execCommand('insertHTML',false,'<code>'+t.replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</code>');}else fmtWrap('{{','}}');}
+function fmtBullet(){_isRte()?_ec('insertUnorderedList'):fmtLine('* ');}
+function fmtNumbered(){_isRte()?_ec('insertOrderedList'):fmtLine('# ');}
+function fmtHeading(){_isRte()?_ec('formatBlock','h3'):fmtLine('h3. ');}
+function fmtCode(){_isRte()?_ec('formatBlock','pre'):fmtBlock('{code}','{code}');}
+function fmtLink(){const url=prompt('Link URL:','https://');if(!url)return;if(_isRte()){_activeEditor.focus();document.execCommand('createLink',false,url);}else{const ta=_fta(),s=ta.selectionStart,e=ta.selectionEnd,sel=ta.value.slice(s,e),ins='['+(sel||url)+'|'+url+']';ta.value=ta.value.slice(0,s)+ins+ta.value.slice(e);ta.focus();ta.selectionStart=ta.selectionEnd=s+ins.length;}}
+// Tab-to-indent + image paste for the contenteditable editor.
+function wireRte(){
+  const rte=_dg('desc-rte');if(!rte||rte._wired)return;rte._wired=true;
+  rte.addEventListener('keydown',e=>{if(e.key==='Tab'){e.preventDefault();document.execCommand(e.shiftKey?'outdent':'indent');}});
+  rte.addEventListener('focus',()=>{if(!_descMarkupMode)_activeEditor=rte;});
+  rte.addEventListener('paste',e=>{
+    const items=(e.clipboardData&&e.clipboardData.items)||[];const imgs=[];let n=0;
+    for(const it of items){if(it.kind==='file'&&it.type.indexOf('image')===0){const f=it.getAsFile();if(!f)continue;const ext=((f.type.split('/')[1]||'png').split('+')[0]).replace(/[^a-z0-9]/gi,'')||'png';imgs.push(new File([f],'pasted-'+Date.now()+(n?('-'+n):'')+'.'+ext,{type:f.type}));n++;}}
+    if(!imgs.length)return;                        // no image → let normal paste run
+    e.preventDefault();
+    addFilesTo(_dg('desc-file'),_dg('desc-filelist'),imgs);
+    imgs.forEach(f=>{const u=URL.createObjectURL(f);document.execCommand('insertHTML',false,'<img class="rte-img" src="'+u+'" data-file="'+f.name+'" alt="'+f.name+'">');});
+  });
+}
+// Toggle between WYSIWYG and raw Jira markup (safety valve for content the editor can't fully model).
+let _descMarkupMode=false;
+function toggleMarkup(){
+  const rte=_dg('desc-rte'),ta=_dg('desc-ta'),note=document.querySelector('#desc-toolbar .fmt-note'),btn=_dg('desc-markup-btn');
+  if(!_descMarkupMode){ta.value=rteToWiki(rte);rte.style.display='none';ta.style.display='';_activeEditor=ta;_fmtTA=ta;_descMarkupMode=true;if(note)note.textContent='Raw markup';ta.focus();}
+  else{rte.innerHTML=wikiToRte(ta.value,_descCur?_descCur.att:{});ta.style.display='none';rte.style.display='';_activeEditor=rte;_descMarkupMode=false;if(note)note.textContent='Rich text';rte.focus();}
+  if(btn)btn.classList.toggle('on',_descMarkupMode);
+}
 async function descSave(){
   if(!_descCur||!_descCur.key){notify('No ticket selected.','warning');return;}
-  const key=_descCur.key,val=_dg('desc-ta').value,newSum=_dg('desc-sum-input').value.trim(),save=_dg('desc-save');
+  const key=_descCur.key,val=_currentDescWiki(),newSum=_dg('desc-sum-input').value.trim(),save=_dg('desc-save');
   if(!newSum){notify('Summary cannot be empty.','warning');_dg('desc-sum-input').focus();return;}
   save.disabled=true;
   // Upload any pasted/dropped attachments to the existing ticket first, so the !filename! markers resolve.
@@ -418,7 +548,7 @@ async function runSummaryLookup(){
   }
   btn.disabled=false;btn.innerHTML=orig;
 }
-document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(document.getElementById('confirmModal').classList.contains('on'))confirmResolve(false);else if(document.getElementById('summaryLookupModal').classList.contains('on'))closeSummaryLookup();else if(document.getElementById('descModal').classList.contains('on'))closeDesc();else if(document.getElementById('createdModal').classList.contains('on'))closeCreated();else if(document.getElementById('versionsModal').classList.contains('on'))closeVersions();else if(document.getElementById('newModal').classList.contains('on'))closeNew();});
+document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(document.getElementById('confirmModal').classList.contains('on'))confirmResolve(false);else if(document.getElementById('summaryLookupModal').classList.contains('on'))closeSummaryLookup();else if(document.getElementById('descModal').classList.contains('on')){if(!_descEditing())closeDesc();}else if(document.getElementById('createdModal').classList.contains('on'))closeCreated();else if(document.getElementById('versionsModal').classList.contains('on'))closeVersions();else if(document.getElementById('newModal').classList.contains('on'))closeNew();});
 async function submitNew(){
   const g=id=>document.getElementById(id);
   const sum=g('nt-sum').value.trim();
@@ -445,16 +575,28 @@ function showCreated(key,msg,summary){
   document.getElementById('cr-key').textContent=key;
   document.getElementById('cr-msg').textContent=msg||'Created successfully in Jira.';
   document.getElementById('cr-open').href=JIRA_BASE+'/browse/'+key;
-  const cc=document.getElementById('cr-copy');if(cc)cc.innerHTML='<i data-lucide="copy"></i> Copy summary + link';
+  const cc=document.getElementById('cr-copy');if(cc)cc.innerHTML='<i data-lucide="copy"></i> Copy link';
   document.getElementById('createdModal').classList.add('on');
   if(window.lucide)lucide.createIcons();
 }
 function closeCreated(){document.getElementById('createdModal').classList.remove('on');}
+// Jump straight from the "Ticket created" modal into editing the new ticket's details.
+function editCreated(){const key=_crKey,summary=_crSummary;if(!key)return;closeCreated();openDetailsForKey(key,summary,true);}
+// Open the details (summary + description + comments) editor for a key that isn't in the loaded table.
+function openDetailsForKey(key,summary,startEditing){
+  _descCur={key:key,text:'',td:null,sumTd:null,att:{},comments:null,summary:summary||''};
+  _dg('desc-title').textContent=key+' — Details';
+  _dg('desc-comments').innerHTML='<div class="cmt-loading">Loading comments…</div>';
+  descViewMode();
+  _dg('descModal').classList.add('on');
+  if(window.lucide)lucide.createIcons();
+  loadIssueDetail(key).then(()=>{if(startEditing&&_descCur&&_descCur.key===key)descEdit();});
+}
 function crCopy(){
   const link=JIRA_BASE+'/browse/'+_crKey;
   const text=(_crSummary?_crSummary+' ':'')+link;   // "{summary} {jira link}"
   const b=document.getElementById('cr-copy');
-  const done=()=>{if(b)b.innerHTML='✓ Copied summary + link';};
+  const done=()=>{if(b)b.innerHTML='✓ Copied';};
   if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(text).then(done).catch(()=>{_copyFallback(text,()=>{});done();});}
   else{_copyFallback(text,()=>{});done();}
 }
@@ -554,7 +696,7 @@ async function createVersion(){
   }catch(e){toast('Error: '+e,false);}
   btn.disabled=false;
 }
-applyColOrder();loadViews();filt();updSel();addSummaryButtons();addKeyCopyButtons();addDescViewers();addStatusEditors();addAssigneeEditors();setupColDrag();
+applyColOrder();loadViews();filt();updSel();addSummaryButtons();addKeyCopyButtons();addDescViewers();addStatusEditors();addAssigneeEditors();addTypeEditors();setupColDrag();
 try{if(window.lucide)lucide.createIcons();}catch(e){}
 function mkTS(el,opts){if(!window.TomSelect||el.tomselect)return null;const ph=(el.options[0]&&el.options[0].value==='')?el.options[0].text:'';return new TomSelect(el,Object.assign({allowEmptyOption:true,maxOptions:null,placeholder:ph},opts||{}));}
 function showLoading(){const o=document.getElementById('loadingOverlay');if(o)o.classList.add('on');}
@@ -646,7 +788,21 @@ function addKeyCopyButtons(){
     if(!key)return;
     const b=document.createElement('button');b.type='button';b.className='key-copy';b.title='Copy Jira link';b.setAttribute('onclick',"copyLink('"+key+"')");
     const i=document.createElement('i');i.setAttribute('data-lucide','copy');b.appendChild(i);td.appendChild(b);
+    const dp=document.createElement('button');dp.type='button';dp.className='key-copy dup-btn';dp.title='Duplicate ticket';dp.setAttribute('onclick',"duplicateTicket('"+key+"')");
+    const di=document.createElement('i');di.setAttribute('data-lucide','copy-plus');dp.appendChild(di);td.appendChild(dp);
   });
+}
+// Duplicate a ticket: copies summary (prefixed), description, fix version(s), components + type.
+async function duplicateTicket(key){
+  const ok=await confirmDialog({title:'Duplicate '+key+'?',html:'Creates a new ticket copying the <b>summary</b> (prefixed “Copy of ”), <b>description</b>, <b>fix version(s)</b>, <b>components</b>, and <b>type</b>.<div style="color:#93818c;margin-top:8px;font-size:13px">Status, assignee and priority are not copied.</div>',confirm:'Duplicate'});
+  if(!ok)return;
+  toast('Duplicating '+key+'…',true);
+  try{
+    const r=await fetch('/api/duplicate-issue',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key:key})});
+    const d=await r.json();
+    if(d.ok)showCreated(d.key,'Duplicated from '+key+'.',d.summary);
+    else toast('Duplicate failed: '+(d.error||d.status),false);
+  }catch(e){toast('Error: '+e,false);}
 }
 // ── inline status edit: click the status badge → pick a status → workflow transition ──
 function addStatusEditors(){
@@ -686,6 +842,48 @@ async function openStatusEdit(tr){
   else{sel.addEventListener('change',()=>commit(sel.value));sel.addEventListener('blur',()=>setTimeout(revert,150));sel.addEventListener('keydown',e=>{if(e.key==='Escape')revert();});sel.focus();}
 }
 // ── inline assignee edit: click the assignee cell → pick a user (Tom Select) → write ──
+// ── inline issue-type edit: click the type cell → pick a type (Tom Select) → write ──
+function _typeIconEl(name){
+  const m=(APP.typeIcons||{})[name]||['circle-dot','#7a869a'];
+  const i=document.createElement('i');i.className='type-ic';i.setAttribute('data-lucide',m[0]);i.style.color=m[1];i.title=name;return i;
+}
+function addTypeEditors(){
+  document.querySelectorAll('#t tbody td.type').forEach(td=>{
+    if(td._tyw)return;td._tyw=true;td.classList.add('type-edit');
+    td.addEventListener('click',()=>openTypeEdit(td));
+  });
+}
+function openTypeEdit(td){
+  if(td._editing)return;td._editing=true;
+  const key=td.dataset.key,cur=td.dataset.type||'',orig=td.innerHTML;
+  const tmpl=document.getElementById('typeOptions');if(!tmpl){td._editing=false;return;}
+  const sel=tmpl.cloneNode(true);sel.removeAttribute('id');sel.style.display='';sel.className='type-select';
+  [...sel.options].forEach(o=>{o.selected=(o.value===cur);});
+  td.innerHTML='';td.appendChild(sel);
+  let ts=null,handled=false;
+  const restore=()=>{td._editing=false;if(ts)ts.destroy();td.innerHTML=orig;};
+  const revert=()=>{if(handled)return;handled=true;restore();};
+  const commit=async(v)=>{
+    if(!v||v===cur){revert();return;}
+    handled=true;if(ts)ts.disable();
+    const ok=await confirmDialog({title:'Change type of '+key+'?',html:'<b>'+cur+'</b> &rarr; <b style="color:#cd6c98">'+v+'</b><div style="color:#93818c;margin-top:8px;font-size:13px">Writes straight to Jira.</div>',confirm:'Change'});
+    if(!ok){td._editing=false;if(ts)ts.destroy();td.innerHTML=orig;return;}
+    try{
+      const r=await fetch('/api/issuetype',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key:key,type:v})});
+      const d=await r.json();td._editing=false;if(ts)ts.destroy();
+      if(d.ok){
+        td.dataset.type=d.now;td.textContent=d.now;
+        const tr=td.closest('tr');if(tr){tr.dataset.type=d.now;const kc=tr.querySelector('td.key');
+          if(kc){const oldIc=kc.querySelector('.type-ic'),nu=_typeIconEl(d.now);if(oldIc)oldIc.replaceWith(nu);else kc.insertBefore(nu,kc.firstChild);}}
+        if(window.lucide)lucide.createIcons();
+        toast(key+'  →  '+d.now+'  ✓',true);
+      }else{td.innerHTML=orig;toast(key+' type failed: '+(d.error||d.status),false);}
+    }catch(e){td._editing=false;if(ts)ts.destroy();td.innerHTML=orig;toast(key+' error: '+e,false);}
+  };
+  ts=mkTS(sel,{dropdownParent:'body'});
+  if(ts){ts.wrapper.classList.add('fixsel-ts');ts.on('change',v=>commit(v));ts.on('blur',()=>setTimeout(revert,150));ts.focus();ts.open();}
+  else{sel.addEventListener('change',()=>commit(sel.value));sel.addEventListener('blur',()=>setTimeout(revert,150));sel.focus();}
+}
 function addAssigneeEditors(){
   document.querySelectorAll('#t tbody td.assignee').forEach(td=>{
     if(td._asgw)return;td._asgw=true;td.classList.add('asg-edit');

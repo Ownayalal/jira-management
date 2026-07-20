@@ -24,6 +24,12 @@ MIGRATIONS = [
      " key TEXT PRIMARY KEY,"
      " value TEXT NOT NULL,"
      " updated_at TEXT NOT NULL DEFAULT (datetime('now')));"),
+    ("0002_release_notes",
+     "CREATE TABLE release_notes ("
+     " version TEXT PRIMARY KEY,"
+     " markdown TEXT NOT NULL,"
+     " ticket_count INTEGER,"
+     " updated_at TEXT NOT NULL DEFAULT (datetime('now')));"),
 ]
 
 
@@ -74,5 +80,43 @@ def set_setting(key, value):
             " ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = datetime('now')",
             (key, value))
         conn.commit()
+    finally:
+        conn.close()
+
+
+def get_release_note(version):
+    """A saved release note for a version, or None."""
+    conn = get_conn()
+    try:
+        r = conn.execute("SELECT markdown, ticket_count, updated_at FROM release_notes WHERE version = ?",
+                         (version,)).fetchone()
+        return {"markdown": r["markdown"], "ticketCount": r["ticket_count"], "updatedAt": r["updated_at"]} if r else None
+    finally:
+        conn.close()
+
+
+def save_release_note(version, markdown, ticket_count=None):
+    """Upsert a release note; returns its updated_at timestamp."""
+    conn = get_conn()
+    try:
+        conn.execute(
+            "INSERT INTO release_notes (version, markdown, ticket_count, updated_at)"
+            " VALUES (?, ?, ?, datetime('now'))"
+            " ON CONFLICT(version) DO UPDATE SET markdown = excluded.markdown,"
+            "   ticket_count = COALESCE(excluded.ticket_count, release_notes.ticket_count),"
+            "   updated_at = datetime('now')",
+            (version, markdown, ticket_count))
+        conn.commit()
+        r = conn.execute("SELECT updated_at FROM release_notes WHERE version = ?", (version,)).fetchone()
+        return r["updated_at"] if r else None
+    finally:
+        conn.close()
+
+
+def versions_with_notes():
+    """Set of version names that have a saved release note."""
+    conn = get_conn()
+    try:
+        return {r["version"] for r in conn.execute("SELECT version FROM release_notes")}
     finally:
         conn.close()

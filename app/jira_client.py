@@ -288,6 +288,36 @@ def do_create_issue(payload):
     return {"ok": True, "key": key}
 
 
+def do_duplicate_issue(payload):
+    """Create a copy of an issue: summary (prefixed), description, all fix versions,
+    all components, and the issue type. Status/assignee/priority are intentionally not copied."""
+    key = payload.get("key")
+    if not key:
+        return {"ok": False, "error": "missing issue key"}
+    prefix = payload.get("prefix", "Copy of ")
+    data = api_get(f"/rest/api/2/issue/{key}?fields=summary,description,issuetype,fixVersions,components")
+    f = data.get("fields", {})
+    summary = (prefix + (f.get("summary") or ""))[:255]
+    fields = {"project": {"key": PROJECT}, "summary": summary,
+              "issuetype": {"name": (f.get("issuetype") or {}).get("name") or "Task"}}
+    if f.get("description"):
+        fields["description"] = f["description"]
+    fvs = [{"name": v["name"]} for v in (f.get("fixVersions") or []) if v.get("name")]
+    if fvs:
+        fields["fixVersions"] = fvs
+    comps = [{"name": c["name"]} for c in (f.get("components") or []) if c.get("name")]
+    if comps:
+        fields["components"] = comps
+    r = SESSION.post(f"{JIRA_URL}/rest/api/2/issue", json={"fields": fields}, timeout=60)
+    if r.status_code >= 300:
+        return {"ok": False, "status": r.status_code, "error": r.text[:400]}
+    newkey = r.json().get("key")
+    with open(EDIT_LOG, "a") as fh:
+        ts = datetime.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ")
+        fh.write(f"{ts}\t{newkey}\tDUPLICATE\tfrom {key}\t{summary}\n")
+    return {"ok": True, "key": newkey, "summary": summary, "source": key}
+
+
 def do_attach(key, filename, data):
     # Own request (not SESSION): must NOT send the session's application/json header;
     # requests sets the multipart Content-Type itself when files= is used.
@@ -365,6 +395,18 @@ def do_set_assignee(payload):
         ts = datetime.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ")
         f.write(f"{ts}\t{key}\tassignee\t->\t[{name or 'unassigned'}]\n")
     return {"ok": True, "now": now, "name": ("" if unassign else name)}
+
+
+def do_set_type(payload):
+    """Change an issue's type (e.g. Story → Task). Non-subtask types only."""
+    key = payload.get("key"); target = (payload.get("type") or "").strip()
+    if not key or not target:
+        return {"ok": False, "error": "missing key or type"}
+    api_put(f"/rest/api/2/issue/{key}", {"fields": {"issuetype": {"name": target}}})
+    with open(EDIT_LOG, "a") as f:
+        ts = datetime.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ")
+        f.write(f"{ts}\t{key}\ttype\t->\t[{target}]\n")
+    return {"ok": True, "now": target}
 
 
 def issue_exists(key):

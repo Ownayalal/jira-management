@@ -11,7 +11,6 @@ import requests
 
 from .. import jira_client as jc
 from .. import release_notes as rn
-from ..config import ANTHROPIC_API_KEY, RELEASE_NOTE_MODEL
 
 router = APIRouter()
 
@@ -49,6 +48,18 @@ async def create_issue(request: Request):
     try:
         payload = json.loads(await request.body() or b"{}")
         result = jc.do_create_issue(payload)
+    except requests.exceptions.HTTPError as e:
+        result = {"ok": False, "status": e.response.status_code, "error": e.response.text[:300]}
+    except Exception as e:
+        result = {"ok": False, "error": str(e)}
+    return _respond(result)
+
+
+@router.post("/api/duplicate-issue")
+async def duplicate_issue(request: Request):
+    try:
+        payload = json.loads(await request.body() or b"{}")
+        result = jc.do_duplicate_issue(payload)
     except requests.exceptions.HTTPError as e:
         result = {"ok": False, "status": e.response.status_code, "error": e.response.text[:300]}
     except Exception as e:
@@ -97,6 +108,18 @@ async def transition(request: Request):
     try:
         payload = json.loads(await request.body() or b"{}")
         result = jc.do_transition(payload)
+    except requests.exceptions.HTTPError as e:
+        result = {"ok": False, "status": e.response.status_code, "error": e.response.text[:300]}
+    except Exception as e:
+        result = {"ok": False, "error": str(e)}
+    return _respond(result)
+
+
+@router.post("/api/issuetype")
+async def set_issuetype(request: Request):
+    try:
+        payload = json.loads(await request.body() or b"{}")
+        result = jc.do_set_type(payload)
     except requests.exceptions.HTTPError as e:
         result = {"ok": False, "status": e.response.status_code, "error": e.response.text[:300]}
     except Exception as e:
@@ -238,8 +261,8 @@ async def version_rfd_to_pv(request: Request):
 async def get_release_prompt():
     try:
         return JSONResponse(content={"ok": True, "prompt": rn.get_release_prompt(),
-                                     "default": rn.DEFAULT_PROMPT, "model": RELEASE_NOTE_MODEL,
-                                     "hasKey": bool(ANTHROPIC_API_KEY)}, status_code=200)
+                                     "default": rn.DEFAULT_PROMPT, "model": "Claude Code (your login)",
+                                     "hasKey": rn.claude_ready()}, status_code=200)
     except Exception as e:
         return JSONResponse(content={"ok": False, "error": str(e)}, status_code=200)
 
@@ -261,6 +284,27 @@ async def generate_release_note(request: Request):
         result = rn.generate_release_note(payload)
     except requests.exceptions.HTTPError as e:
         result = {"ok": False, "status": e.response.status_code, "error": e.response.text[:300]}
+    except Exception as e:
+        result = {"ok": False, "error": str(e)}
+    return _respond(result)
+
+
+@router.get("/api/release-note")
+async def get_release_note(name: str = ""):
+    try:
+        note = rn.get_saved_note(name)
+        if not note:
+            return JSONResponse(content={"ok": True, "exists": False}, status_code=200)
+        return JSONResponse(content={"ok": True, "exists": True, **note}, status_code=200)
+    except Exception as e:
+        return JSONResponse(content={"ok": False, "error": str(e)}, status_code=200)
+
+
+@router.post("/api/release-note")
+async def save_release_note(request: Request):
+    try:
+        payload = json.loads(await request.body() or b"{}")
+        result = rn.save_note((payload.get("name") or "").strip(), payload.get("markdown"))
     except Exception as e:
         result = {"ok": False, "error": str(e)}
     return _respond(result)

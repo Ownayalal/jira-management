@@ -31,16 +31,20 @@ def versions_page(request: Request):
     except Exception:
         groups = []
     nver = sum(len(g["versions"]) for g in groups)
-    ctx = {"groups": groups, "jira_url": JIRA_URL, "project": PROJECT, "nver": nver}
+    try:
+        from .. import db
+        noted = db.versions_with_notes()
+    except Exception:
+        noted = set()
+    ctx = {"groups": groups, "jira_url": JIRA_URL, "project": PROJECT, "nver": nver, "noted": noted}
     return templates.TemplateResponse(request, "versions.html", ctx)
 
 
 @router.get("/release-notes", response_class=HTMLResponse)
 def release_notes_page(request: Request):
     from .. import release_notes as rn
-    from ..config import ANTHROPIC_API_KEY, RELEASE_NOTE_MODEL
     ctx = {"prompt": rn.get_release_prompt(), "default_prompt": rn.DEFAULT_PROMPT,
-           "model": RELEASE_NOTE_MODEL, "has_key": bool(ANTHROPIC_API_KEY), "project": PROJECT}
+           "model": "Claude Code (your login)", "has_key": rn.claude_ready(), "project": PROJECT}
     return templates.TemplateResponse(request, "release_notes.html", ctx)
 
 

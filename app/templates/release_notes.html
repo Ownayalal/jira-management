@@ -6,18 +6,18 @@
 </head><body>
 <header>
   <h1><a href="/versions" class="backlink" title="Back to versions"><i data-lucide="arrow-left"></i></a> Release Notes Prompt</h1>
-  <div class="meta">This instruction is sent to <b>{{ model }}</b> to write release notes. The version's tickets (summary + description) are supplied automatically — iterate on the wording here. · <a href="/versions">← versions</a></div>
+  <div class="meta">Generated via your local <b>Claude Code</b> login (your subscription — no API cost). The version's tickets (summary + description) are supplied automatically — iterate on the wording here. · <a href="/versions">← versions</a></div>
 </header>
 
 <div class="rn-wrap">
   {% if not has_key %}
-  <div class="rn-warn"><i data-lucide="alert-triangle"></i> No <code>ANTHROPIC_API_KEY</code> found. Add it to your <code>.env</code> and reload — generation is disabled until then. The prompt still saves.</div>
+  <div class="rn-warn"><i data-lucide="alert-triangle"></i> <code>claude</code> CLI not found on the server. Install Claude Code (or set <code>CLAUDE_BIN</code> in <code>.env</code>) and reload — generation is disabled until then. The prompt still saves.</div>
   {% endif %}
 
   <div class="rn-panel">
     <div class="rn-panel-h">
       <span><i data-lucide="sparkles"></i> Prompt (system instruction)</span>
-      <span class="rn-model">model: {{ model }}</span>
+      <span class="rn-model">{{ model }}</span>
     </div>
     <textarea id="rn-prompt" class="rn-textarea" spellcheck="false">{{ prompt }}</textarea>
     <div class="rn-hint">Tip: describe the tone, the sections you want, and how to reference ticket keys. You don't need to paste tickets here — they're appended automatically at generation time.</div>
@@ -33,7 +33,7 @@
     <div class="rn-panel-h"><span><i data-lucide="play"></i> Try it</span></div>
     <div class="rn-try">
       <input id="rn-testver" type="text" class="rn-testver" placeholder="Version name, e.g. Merchant Portal 1.24">
-      <button type="button" id="rn-testbtn" onclick="testGenerate()"{% if not has_key %} disabled title="Set ANTHROPIC_API_KEY first"{% endif %}><i data-lucide="sparkles"></i> Generate preview</button>
+      <button type="button" id="rn-testbtn" onclick="testGenerate()"{% if not has_key %} disabled title="Install Claude Code CLI first"{% endif %}><i data-lucide="sparkles"></i> Generate preview</button>
     </div>
     <div id="rn-out" class="rn-out" style="display:none"></div>
   </div>
@@ -73,7 +73,7 @@ function mdToHtml(md){
 async function testGenerate(){
   const ver=_g('rn-testver').value.trim();if(!ver){toast('Enter a version name.',false);return;}
   const btn=_g('rn-testbtn'),out=_g('rn-out');btn.disabled=true;
-  out.style.display='';out.innerHTML='<div class="rn-loading"><span class="spin"></span> Generating with {{ model }}… this can take a few seconds.</div>';
+  out.style.display='';out.innerHTML='<div class="rn-loading"><span class="spin"></span> Generating with Claude Code… this can take several seconds.</div>';
   try{const r=await fetch('/api/generate-release-note',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:ver})});
     const d=await r.json();
     if(d.ok){out.innerHTML='<div class="rn-out-h"><span><b>'+ver+'</b> · '+d.ticketCount+' tickets · '+(d.model||'')+'</span><button type="button" class="btn-ghost rn-copy" onclick="copyMd(this)"><i data-lucide=\"copy\"></i> Copy markdown</button></div><div class="rn-md">'+mdToHtml(d.markdown)+'</div><textarea class="rn-raw" style="display:none">'+d.markdown.replace(/</g,'&lt;')+'</textarea>';}

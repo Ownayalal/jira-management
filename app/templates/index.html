@@ -64,6 +64,7 @@
   <span id="bulkprog" class="prog"><span class="spin"></span><span id="progtxt"></span></span></div>
 </header>
 <select id="asgOptions" style="display:none">{{ user_opts_asg|safe }}</select>
+<select id="typeOptions" style="display:none">{{ type_edit_opts|safe }}</select>
 <div class="wrap"><table id="t"><thead><tr>
 <th class="selh"><input type="checkbox" id="selall" title="select all visible"></th><th>Key</th><th>Type</th><th>Summary</th><th>Status</th><th>AI Status</th><th>Priority</th><th>Assignee</th><th>Reporter</th>
 <th>Components</th><th>Labels</th><th>Fix Version/s (editable)</th><th>Resolution</th><th>Created</th><th>Updated</th><th>Due</th><th>Description</th>
@@ -117,8 +118,9 @@
       <div class="created-msg" id="cr-msg"></div>
       <a class="created-open" id="cr-open" href="#" target="_blank"><i data-lucide="external-link"></i> Open in Jira</a>
     </div>
-    <div class="modal-f"><button type="button" class="btn-ghost" id="cr-copy" onclick="crCopy()"><i data-lucide="copy"></i> Copy summary + link</button>
-      <button type="button" onclick="location.reload()"><i data-lucide="refresh-cw"></i> Reload list</button></div>
+    <div class="modal-f created-f"><button type="button" class="btn-ghost" id="cr-copy" onclick="crCopy()"><i data-lucide="copy"></i> Copy link</button>
+      <button type="button" class="btn-ghost" onclick="location.reload()"><i data-lucide="refresh-cw"></i> Reload</button>
+      <button type="button" id="cr-edit" onclick="editCreated()"><i data-lucide="pencil"></i> Edit ticket</button></div>
   </div>
 </div>
 <div id="summaryLookupModal" class="modal-bg" onclick="if(event.target===this)closeSummaryLookup()">
@@ -159,7 +161,7 @@ Export CSV shows broken encoding"></textarea>
     <div class="modal-f"><button type="button" class="btn-ghost" onclick="closeVersions()">Close</button></div>
   </div>
 </div>
-<div id="descModal" class="modal-bg" onclick="if(event.target===this)closeDesc()">
+<div id="descModal" class="modal-bg">
   <div class="modal" role="dialog" aria-modal="true" aria-label="Description">
     <div class="modal-h"><span class="modal-t" id="desc-title">Description</span><button type="button" class="modal-x" onclick="closeDesc()" aria-label="Close"><i data-lucide="x"></i></button></div>
     <div class="modal-b">
@@ -167,19 +169,22 @@ Export CSV shows broken encoding"></textarea>
       <input id="desc-sum-input" class="desc-sum-input" type="text" maxlength="255" placeholder="Summary…" style="display:none">
       <div id="desc-body" class="desc-rich"></div>
       <div id="desc-toolbar" class="fmt-bar" style="display:none">
-        <button type="button" class="fmt-b" title="Bold" onclick="fmtWrap('*','*')"><b>B</b></button>
-        <button type="button" class="fmt-b" title="Italic" onclick="fmtWrap('_','_')"><i>I</i></button>
-        <button type="button" class="fmt-b" title="Monospace" onclick="fmtWrap('{{','}}')"><span style="font-family:ui-monospace,monospace">M</span></button>
+        <button type="button" class="fmt-b" title="Bold (⌘B)" onclick="fmtBold()"><b>B</b></button>
+        <button type="button" class="fmt-b" title="Italic (⌘I)" onclick="fmtItalic()"><i>I</i></button>
+        <button type="button" class="fmt-b" title="Monospace" onclick="fmtMono()"><span style="font-family:ui-monospace,monospace">M</span></button>
         <span class="fmt-sep"></span>
-        <button type="button" class="fmt-b" title="Bullet list" onclick="fmtLine('* ')"><i data-lucide="list"></i></button>
-        <button type="button" class="fmt-b" title="Numbered list" onclick="fmtLine('# ')"><i data-lucide="list-ordered"></i></button>
-        <button type="button" class="fmt-b" title="Heading" onclick="fmtLine('h3. ')"><i data-lucide="heading"></i></button>
+        <button type="button" class="fmt-b" title="Bullet list (Tab to indent)" onclick="fmtBullet()"><i data-lucide="list"></i></button>
+        <button type="button" class="fmt-b" title="Numbered list" onclick="fmtNumbered()"><i data-lucide="list-ordered"></i></button>
+        <button type="button" class="fmt-b" title="Heading" onclick="fmtHeading()"><i data-lucide="heading"></i></button>
         <span class="fmt-sep"></span>
-        <button type="button" class="fmt-b" title="Code block" onclick="fmtBlock('{code}','{code}')"><i data-lucide="code"></i></button>
+        <button type="button" class="fmt-b" title="Code block" onclick="fmtCode()"><i data-lucide="code"></i></button>
         <button type="button" class="fmt-b" title="Link" onclick="fmtLink()"><i data-lucide="link"></i></button>
-        <span class="fmt-note">Jira formatting</span>
+        <span class="fmt-sep"></span>
+        <button type="button" class="fmt-b fmt-markup" id="desc-markup-btn" title="Toggle raw Jira markup" onclick="toggleMarkup()"><i data-lucide="code-xml"></i></button>
+        <span class="fmt-note">Rich text</span>
       </div>
-      <textarea id="desc-ta" class="desc-ta" style="display:none" placeholder="Write a description…  (paste a screenshot to attach &amp; embed it)"></textarea>
+      <div id="desc-rte" class="desc-rte" contenteditable="true" spellcheck="true" style="display:none"></div>
+      <textarea id="desc-ta" class="desc-ta" style="display:none" placeholder="Write in Jira markup…"></textarea>
       <div id="desc-attachwrap" style="display:none">
         <div class="dropzone dropzone-sm" id="desc-drop" onclick="if(event.target===this||event.target.classList.contains('dz-text')||event.target.tagName==='I'||event.target.tagName==='B')document.getElementById('desc-file').click()">
           <i data-lucide="image-plus"></i>
@@ -209,5 +214,5 @@ Export CSV shows broken encoding"></textarea>
 <script src="/static/vendor/tom-select.complete.min.js"></script>
 <script src="/static/vendor/sweetalert2.all.min.js"></script>
 <script src="/static/vendor/lucide.min.js"></script>
-<script>window.APP={maxr: {{ maxr }}, jira: {{ jira_url|tojson }}, statusColors: {{ status_colors|tojson }}};</script>
+<script>window.APP={maxr: {{ maxr }}, jira: {{ jira_url|tojson }}, statusColors: {{ status_colors|tojson }}, typeIcons: {{ type_icons|tojson }}};</script>
 <script src="/static/js/app.js"></script></body></html>

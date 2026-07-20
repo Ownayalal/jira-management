@@ -116,7 +116,7 @@ def build_context(jql, maxr):
         asgcell = (f'<td class="assignee" data-key="{esc(k)}" data-asg="{esc(asg.get("name",""))}" title="Click to reassign">'
                    f'{esc(asg.get("displayName","")) or "<span class=muted>—</span>"}</td>')
         rows.append(f"""<tr data-status="{esc(st)}" data-aistatus="{esc(ai)}" data-type="{esc(tname)}"><td class="sel"><input type="checkbox" class="rowsel" data-key="{esc(k)}"></td><td class="key">{type_icon(tname)}<a href="{JIRA_URL}/browse/{k}" target="_blank">{k}</a></td>
-        <td>{esc(tname)}</td><td class="summary">{esc(f.get('summary',''))}</td>
+        <td class="type" data-key="{esc(k)}" data-type="{esc(tname)}" title="Click to change type">{esc(tname)}</td><td class="summary">{esc(f.get('summary',''))}</td>
         <td><span class="badge" style="background:{STATUS_COLORS.get(st,'#42526e')}">{esc(st)}</span></td>
         <td class="aistatus">{aicell}</td>
         <td><span class="pri" style="color:{PRI_COLORS.get(pri,'#7a869a')}">{esc(pri)}</span></td>
@@ -168,4 +168,6 @@ def build_context(jql, maxr):
         "type_filter_opts": type_filter_opts, "bulk_status_opts": bulk_status_opts,
         "status_colors": STATUS_COLORS, "ai_filter_opts": ai_filter_opts, "ai_total": ai_total,
         "user_opts_asg": jc.assignee_filter_options(""),
+        "type_icons": {k: list(v) for k, v in TYPE_ICONS.items()},
+        "type_edit_opts": jc.type_filter_options(),
     }

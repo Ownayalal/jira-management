@@ -180,16 +180,53 @@ async function confirmReleaseMove(){
 }
 
 // ── one-click release notes (Anthropic Claude, prompt editable at /release-notes) ──
-let _vrnVer='';
+let _vrnVer='',_vrnMd='';
 function openReleaseNotes(btn){
   _vrnVer=btn.closest('.vp-card').dataset.name;
   _g('vrn-ver').textContent=_vrnVer;
-  _g('vrn-copy').style.display='none';
+  _vrnHideActions();_vrnEndEdit();
   _g('vrnModal').classList.add('on');
   if(window.lucide)lucide.createIcons();
-  genReleaseNotes();
+  loadOrGenerate();
 }
 function closeReleaseNotes(){_g('vrnModal').classList.remove('on');}
+function _vrnHideActions(){['vrn-copy','vrn-edit','vrn-savebtn'].forEach(id=>{const el=_g(id);if(el)el.style.display='none';});}
+function _vrnEndEdit(){_g('vrn-ta').style.display='none';_g('vrn-out').style.display='';}
+function _fmtWhen(s){return s?String(s).slice(0,16).replace('T',' '):'';}
+// Load the saved note first; only generate when there isn't one yet.
+async function loadOrGenerate(){
+  const out=_g('vrn-out');_vrnEndEdit();
+  out.innerHTML='<div class="rn-loading"><span class="spin"></span> Loading…</div>';
+  try{
+    const r=await fetch('/api/release-note?name='+encodeURIComponent(_vrnVer));const d=await r.json();
+    if(d&&d.ok&&d.exists){showNote(d.markdown,'Saved '+_fmtWhen(d.updatedAt)+(d.ticketCount?(' · '+d.ticketCount+' tickets'):''));return;}
+  }catch(e){}
+  genReleaseNotes();
+}
+function showNote(md,meta){
+  _vrnMd=md||'';_vrnEndEdit();
+  _g('vrn-out').innerHTML=(meta?'<div class="rn-meta">'+_esc(meta)+'</div>':'')+'<div class="rn-md">'+_mdToHtml(_vrnMd)+'</div>';
+  _g('vrn-copy').style.display='';_g('vrn-edit').style.display='';_g('vrn-savebtn').style.display='none';
+  if(window.lucide)lucide.createIcons();
+}
+function markCardNoted(){
+  const card=[...document.querySelectorAll('.vp-card')].find(c=>c.dataset.name===_vrnVer);
+  if(card){const b=card.querySelector('.vp-notes-btn');if(b&&!b.classList.contains('has-notes')){b.classList.add('has-notes');b.insertAdjacentHTML('beforeend',' <span class="vp-notes-dot" title="Saved release note">✓</span>');}}
+}
+function editNotes(){
+  const ta=_g('vrn-ta');ta.value=_vrnMd;ta.style.display='';_g('vrn-out').style.display='none';
+  _g('vrn-edit').style.display='none';_g('vrn-copy').style.display='none';_g('vrn-savebtn').style.display='';ta.focus();
+}
+async function saveNotes(){
+  const md=_g('vrn-ta').value,btn=_g('vrn-savebtn');btn.disabled=true;
+  try{
+    const r=await fetch('/api/release-note',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:_vrnVer,markdown:md})});
+    const d=await r.json();
+    if(d.ok){markCardNoted();showNote(md,'Saved '+_fmtWhen(d.updatedAt));toast('Release note saved  ✓',true);}
+    else toast('Save failed: '+(d.error||''),false);
+  }catch(e){toast('Error: '+e,false);}
+  btn.disabled=false;
+}
 function _mdToHtml(md){
   const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
   const lines=(md||'').split('\n');let html='',list=null;
@@ -204,23 +241,21 @@ function _mdToHtml(md){
   }
   close();return html;
 }
-let _vrnMd='';
 async function genReleaseNotes(){
   const out=_g('vrn-out'),regen=_g('vrn-regen');
-  regen.disabled=true;_g('vrn-copy').style.display='none';
+  _vrnEndEdit();regen.disabled=true;_vrnHideActions();
   out.innerHTML='<div class="rn-loading"><span class="spin"></span> Generating release notes with Claude… this can take several seconds.</div>';
   try{
     const r=await fetch('/api/generate-release-note',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:_vrnVer})});
     const d=await r.json();
-    if(d.ok){_vrnMd=d.markdown;out.innerHTML='<div class="rn-meta">'+d.ticketCount+' tickets · '+(d.model||'')+'</div><div class="rn-md">'+_mdToHtml(d.markdown)+'</div>';_g('vrn-copy').style.display='';}
-    else{_vrnMd='';out.innerHTML='<div class="rn-err">'+(d.error||'Generation failed')+(String(d.error||'').indexOf('ANTHROPIC_API_KEY')>=0?' <a href="/release-notes" target="_blank">Open settings</a>':'')+'</div>';}
-    if(window.lucide)lucide.createIcons();
+    if(d.ok){markCardNoted();showNote(d.markdown,d.ticketCount+' tickets · '+(d.model||'')+' · saved '+_fmtWhen(d.updatedAt));}
+    else{_vrnMd='';out.innerHTML='<div class="rn-err">'+(d.error||'Generation failed')+(/claude code|CLAUDE_BIN|logged in/i.test(String(d.error||''))?' <a href="/release-notes" target="_blank">Open settings</a>':'')+'</div>';if(window.lucide)lucide.createIcons();}
   }catch(e){out.innerHTML='<div class="rn-err">Error: '+e+'</div>';}
   regen.disabled=false;
 }
 function copyNotes(){
   const b=_g('vrn-copy'),ta=document.createElement('textarea');ta.value=_vrnMd;document.body.appendChild(ta);ta.select();
-  try{document.execCommand('copy');b.innerHTML='✓ Copied';setTimeout(()=>{b.innerHTML='<i data-lucide=\"copy\"></i> Copy markdown';if(window.lucide)lucide.createIcons();},1800);}catch(e){toast('Copy failed',false);}
+  try{document.execCommand('copy');b.innerHTML='✓ Copied';setTimeout(()=>{b.innerHTML='<i data-lucide=\"copy\"></i> Copy';if(window.lucide)lucide.createIcons();},1800);}catch(e){toast('Copy failed',false);}
   ta.remove();
 }
 // ── drag-to-reorder within a product group (persists to Jira's version sequence) ──

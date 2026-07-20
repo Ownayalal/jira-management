@@ -58,10 +58,13 @@ def load_env():
 
 JIRA_URL, TOKEN = load_env()
 
-# ── Release-note generation (Anthropic Claude) ──────────────────────────────
-# Add ANTHROPIC_API_KEY to your .env to enable the one-click release-note generator.
+# ── Release-note generation ─────────────────────────────────────────────────
+# By default this drives your LOCAL Claude Code CLI (your subscription login) — no
+# API key, no extra per-token cost. Set CLAUDE_BIN in .env if `claude` isn't on PATH.
+# ANTHROPIC_API_KEY stays optional (only used if you deliberately switch to the API).
 ANTHROPIC_API_KEY = env_val("ANTHROPIC_API_KEY")
-RELEASE_NOTE_MODEL = env_val("RELEASE_NOTE_MODEL", "claude-opus-4-8")
+RELEASE_NOTE_MODEL = env_val("RELEASE_NOTE_MODEL", "")   # empty → let Claude Code pick the plan default
+CLAUDE_BIN = env_val("CLAUDE_BIN")   # optional explicit path to the `claude` binary
 
 # The default query the homepage opens with when no ?jql= is supplied.
 DEFAULT_JQL = 'fixVersion = "Merchant Portal 1.24" AND status != Cancelled ORDER BY status, key'
