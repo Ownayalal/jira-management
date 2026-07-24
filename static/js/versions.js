@@ -11,7 +11,7 @@ async function loadStats(){
     while(i<N){
       const card=CARDS[i++],id=card.dataset.id,box=card.querySelector('[data-stats]');
       try{
-        const r=await fetch('/api/version-stats/'+id);const d=await r.json();
+        const r=await fetch('/api/version-stats/'+id+'?name='+encodeURIComponent(card.dataset.name));const d=await r.json();
         if(!d||!d.ok){box.querySelector('.vp-count-txt').textContent='—';continue;}
         const total=d.total||0,resolved=d.resolved||0,pct=total?Math.round(resolved/total*100):0;
         card.dataset.total=total;
@@ -38,16 +38,51 @@ async function loadStats(){
 
 // ── filtering (name search + product + archived toggle) ───────────────────
 function filterVersions(){
-  const q=(_g('vsearch').value||'').toLowerCase().trim(),prod=_g('vprod').value,showArch=_g('vshowarch').checked;
+  const q=(_g('vsearch').value||'').toLowerCase().trim(),prod=_g('vprod').value,showArch=_g('vshowarch').checked,vst=_g('vstatus')?_g('vstatus').value:'';
   document.querySelectorAll('.vp-group').forEach(sec=>{
     let shown=0;
     sec.querySelectorAll('.vp-card').forEach(card=>{
       const okP=!prod||card.dataset.product===prod;
       const okA=showArch||card.dataset.archived!=='1';
+      const okS=!vst||(vst==='released'?card.dataset.released==='1':card.dataset.released!=='1');
       const okQ=!q||card.dataset.name.toLowerCase().includes(q);
-      const v=okP&&okA&&okQ;card.style.display=v?'':'none';if(v)shown++;
+      const v=okP&&okA&&okS&&okQ;card.style.display=v?'':'none';if(v)shown++;
     });
     sec.style.display=shown?'':'none';
+  });
+}
+// ── product groups: collapse/expand + drag-to-reorder (persisted in localStorage) ──
+function _grpLS(k,d){try{return JSON.parse(localStorage.getItem(k)||d);}catch(_){return JSON.parse(d);}}
+function toggleGroup(sec){
+  sec.classList.toggle('collapsed');
+  const set=new Set(_grpLS('vpCollapsed','[]'));
+  const p=sec.dataset.product;sec.classList.contains('collapsed')?set.add(p):set.delete(p);
+  try{localStorage.setItem('vpCollapsed',JSON.stringify([...set]));}catch(_){}
+}
+function saveGroupOrder(){
+  const order=[...document.querySelectorAll('.vp-group')].map(s=>s.dataset.product);
+  try{localStorage.setItem('vpOrder',JSON.stringify(order));}catch(_){}
+}
+function applyGroupPrefs(){
+  const wrap=document.querySelector('.vp-wrap');if(!wrap)return;
+  const order=_grpLS('vpOrder','[]');
+  order.forEach(p=>{const s=document.querySelector('.vp-group[data-product="'+CSS.escape(p)+'"]');if(s)wrap.appendChild(s);});
+  const collapsed=new Set(_grpLS('vpCollapsed','[]'));
+  document.querySelectorAll('.vp-group').forEach(s=>{if(collapsed.has(s.dataset.product))s.classList.add('collapsed');});
+}
+let _gdrag=null,_gmoved=false;
+function setupGroups(){
+  document.querySelectorAll('.vp-group').forEach(sec=>{
+    const h=sec.querySelector('.vp-group-h');if(!h)return;
+    h.addEventListener('click',()=>{if(_gmoved){_gmoved=false;return;}toggleGroup(sec);});
+    h.addEventListener('dragstart',e=>{_gdrag=sec;_gmoved=false;sec.classList.add('vp-gdragging');e.dataTransfer.effectAllowed='move';try{e.dataTransfer.setData('text/plain','g');}catch(_){}});
+    h.addEventListener('dragend',()=>{sec.classList.remove('vp-gdragging');document.querySelectorAll('.vp-gover').forEach(x=>x.classList.remove('vp-gover'));_gdrag=null;});
+    sec.addEventListener('dragover',e=>{if(!_gdrag||_gdrag===sec)return;e.preventDefault();_gmoved=true;sec.classList.add('vp-gover');});
+    sec.addEventListener('dragleave',()=>sec.classList.remove('vp-gover'));
+    sec.addEventListener('drop',e=>{e.preventDefault();sec.classList.remove('vp-gover');if(!_gdrag||_gdrag===sec)return;
+      const wrap=sec.parentNode,secs=[...wrap.querySelectorAll('.vp-group')];
+      if(secs.indexOf(_gdrag)<secs.indexOf(sec))sec.after(_gdrag);else sec.before(_gdrag);
+      saveGroupOrder();});
   });
 }
 
@@ -299,5 +334,7 @@ async function persistOrder(card,sec){
 }
 
 try{if(window.lucide)lucide.createIcons();}catch(e){}
+applyGroupPrefs();
+setupGroups();
 setupReorder();
 loadStats();

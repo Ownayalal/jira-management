@@ -38,6 +38,9 @@ SEARCH_RESULT = {
             "assignee": {"displayName": "Alice A"}, "reporter": {"displayName": "Bob B"},
             "fixVersions": [{"name": "Merchant Portal 1.25"}],
             "components": [{"name": "API"}], "labels": ["urgent", "backend"],
+            "issuelinks": [{"id": "10001", "type": {"name": "Blocks", "outward": "blocks", "inward": "is blocked by"},
+                            "outwardIssue": {"key": "YOBO-9", "fields": {"summary": "Linked follow-up",
+                                             "status": {"name": "New"}}}}],
             "resolution": None, "created": "2026-07-01T10:00:00.000+0000",
             "updated": "2026-07-02T11:30:00.000+0000", "duedate": None}},
         {"key": "YOBO-2", "fields": {
@@ -102,7 +105,7 @@ def mock_jira(monkeypatch):
 # products, grouped by released-state then component — so "create_ver_opts", "vopts", and the "rows"
 # fragment (which embeds the per-row fix-version <select> built from vopts) intentionally diverge
 # from live_server's unreleased-Merchant-Portal-only lists. All remaining fragments still match.
-FRAGMENT_KEYS = ["chips", "opts", "vfopts", "qvbtns", "maxopts",
+FRAGMENT_KEYS = ["chips", "opts", "qvbtns", "maxopts",
                  "comp_filter_opts", "comp_opts", "user_opts", "type_opts",
                  "errbanner", "clear_cta", "countinfo"]
 
@@ -163,9 +166,15 @@ def test_homepage_renders():
     assert '/static/js/app.js' in body
     assert 'window.APP=' in body
     assert 'YOBO-1' in body and 'YOBO-2' in body
+    assert '<th>Linked</th>' in body
+    assert 'YOBO-9' in body
+    assert 'blocks' in body
     # scalar auto-escaping is active (Jinja), page is not blank
     assert 'Create ticket' in body
     assert 'Paste list' in body
+    assert 'id="desc-copy-summary"' in body
+    assert 'Copy summary + link' in body
+    assert 'Hide done/cancelled' in body
 
 
 def test_max_is_clamped():
@@ -185,6 +194,9 @@ def test_static_js_served():
     r = client.get("/static/js/app.js")
     assert r.status_code == 200
     assert "const rows=" in r.text
+    assert "noteDescModalClosed" in r.text
+    assert "visibleCheckedRows" in r.text
+    assert "initBulkSelects" in r.text
 
 
 def test_unknown_path_404():
@@ -230,6 +242,45 @@ def test_summary_lookup_endpoint_wiring(monkeypatch):
     data = r.json()
     assert data["ok"] is True
     assert data["rows"][0]["key"] == "YOBO-1"
+
+
+def test_issue_detail_includes_editable_fields(monkeypatch):
+    def fake_issue_get(path):
+        assert path == (
+            "/rest/api/2/issue/YOBO-7?"
+            "fields=description,attachment,comment,summary,issuelinks,status,priority,"
+            "issuetype,assignee,fixVersions,components"
+        )
+        return {
+            "key": "YOBO-7",
+            "fields": {
+                "summary": "Editable modal issue",
+                "description": "Details",
+                "attachment": [],
+                "comment": {"comments": []},
+                "issuelinks": [],
+                "status": {"name": "In Progress"},
+                "priority": {"name": "2 - High"},
+                "issuetype": {"name": "Story"},
+                "assignee": {"name": "alice", "displayName": "Alice A"},
+                "fixVersions": [{"name": "Merchant Portal 1.25"}],
+                "components": [{"name": "API"}, {"name": "UI"}],
+            },
+        }
+
+    monkeypatch.setattr(jc, "api_get", fake_issue_get)
+
+    data = jc.issue_detail("YOBO-7")
+
+    assert data["ok"] is True
+    assert data["fields"] == {
+        "status": "In Progress",
+        "priority": "2 - High",
+        "type": "Story",
+        "assignee": {"name": "alice", "display": "Alice A"},
+        "fixVersion": "Merchant Portal 1.25",
+        "components": ["API", "UI"],
+    }
 
 
 def test_version_release_preview_endpoint_wiring(monkeypatch):
@@ -286,13 +337,14 @@ def test_lookup_summary_statuses(monkeypatch):
         return {"issues": []}
 
     def fake_api_get(path):
-        if path == "/rest/api/2/issue/YOBO-9?fields=summary,status,assignee":
+        if path == "/rest/api/2/issue/YOBO-9?fields=summary,status,assignee,fixVersions":
             return {
                 "key": "YOBO-9",
                 "fields": {
                     "summary": "Pasted issue key",
                     "status": {"name": "New"},
                     "assignee": {"displayName": "Bob B"},
+                    "fixVersions": [],
                 },
             }
         raise AssertionError(f"unexpected api_get path: {path}")
@@ -358,6 +410,39 @@ def test_attach_endpoint_wiring(monkeypatch):
     assert seen["key"] == "YOBO-1"
     assert seen["filename"] == "report final.pdf"  # URL-decoded
     assert seen["n"] == len(b"filebytes")
+
+
+def test_delete_attachment_client_calls_jira(monkeypatch):
+    calls = []
+
+    class Resp:
+        status_code = 204
+        text = ""
+
+    def fake_delete(url, timeout=0):
+        calls.append((url, timeout))
+        return Resp()
+
+    monkeypatch.setattr(jc.SESSION, "delete", fake_delete)
+
+    assert jc.do_delete_attachment({"id": "12345"}) == {"ok": True}
+    assert calls == [(f"{jc.JIRA_URL}/rest/api/2/attachment/12345", 60)]
+
+
+def test_delete_attachment_endpoint_wiring(monkeypatch):
+    seen = {}
+
+    def fake_delete(payload):
+        seen.update(payload)
+        return {"ok": True}
+
+    monkeypatch.setattr(jc, "do_delete_attachment", fake_delete)
+
+    r = client.post("/api/delete-attachment", json={"id": "12345", "key": "YOBO-1"})
+
+    assert r.status_code == 200
+    assert r.json() == {"ok": True}
+    assert seen == {"id": "12345", "key": "YOBO-1"}
 
 
 def test_db_scaffold_creates_ledger(tmp_path, monkeypatch):

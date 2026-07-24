@@ -29,7 +29,7 @@ if Retry:
     SESSION.mount("https://", _adapter); SESSION.mount("http://", _adapter)
 
 AI_STATUS_FIELD = "customfield_10606"   # "AI Status" (free-text) — used for the AI-triage tab
-FIELDS = "summary,description,status,assignee,reporter,priority,issuetype,fixVersions,versions,components,labels,created,updated,duedate,resolution," + AI_STATUS_FIELD
+FIELDS = "summary,description,status,assignee,reporter,priority,issuetype,fixVersions,versions,components,labels,issuelinks,created,updated,duedate,resolution," + AI_STATUS_FIELD
 STATUS_COLORS = {"New":"#42526e","Assigned":"#5243aa","In Progress":"#0052cc","Ready for Code Review":"#0747a6",
     "Ready for Test":"#6554c0","Under Testing":"#ff8b00","Ready for Deploy":"#00857a","Pending Verification":"#008da6",
     "Done":"#006644","Cancelled":"#97a0af"}
@@ -81,6 +81,20 @@ def all_versions():
     vs = [v["name"] for v in api_get(f"/rest/api/2/project/{PROJECT}/versions") if not v.get("archived")]
     _AVCACHE["list"] = vs; _AVCACHE["t"] = time.monotonic()
     return vs
+
+
+_AVMCACHE = {"t": 0.0, "list": None}
+def all_versions_meta():
+    """[(name, released_bool)] for non-archived versions, 600s cache — powers grouped filters."""
+    if _AVMCACHE["list"] is not None and (time.monotonic() - _AVMCACHE["t"]) < 600:
+        return _AVMCACHE["list"]
+    try:
+        vs = [(v["name"], bool(v.get("released"))) for v in api_get(f"/rest/api/2/project/{PROJECT}/versions")
+              if not v.get("archived")]
+        _AVMCACHE["list"] = vs; _AVMCACHE["t"] = time.monotonic()
+        return vs
+    except Exception:
+        return _AVMCACHE["list"] or []
 
 
 _VCACHE = {"t": 0.0, "html": None}
@@ -237,13 +251,29 @@ def user(u): return esc(u["displayName"]) if u else "—"
 
 # ── writes ────────────────────────────────────────────────────────────────
 def do_set_fixversion(payload):
-    key = payload["key"]; name = payload["name"]; old = payload.get("old", "")
-    # Single write call. Trust HTTP 204; the page already knows the old value.
-    api_put(f"/rest/api/2/issue/{key}", {"fields": {"fixVersions": [{"name": name}]}})
+    key = payload["key"]; name = payload.get("name") or ""; old = payload.get("old", "")
+    clear = (not name) or name == "__NONE__"        # "__NONE__"/empty → remove the fix version
+    api_put(f"/rest/api/2/issue/{key}", {"fields": {"fixVersions": [] if clear else [{"name": name}]}})
     with open(EDIT_LOG, "a") as f:
         ts = datetime.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ")
-        f.write(f"{ts}\t{key}\tfixVersion\t[{old}]\t->\t[{name}]\n")
-    return {"ok": True, "now": name, "old": old}
+        f.write(f"{ts}\t{key}\tfixVersion\t[{old}]\t->\t[{'(none)' if clear else name}]\n")
+    return {"ok": True, "now": "" if clear else name, "old": old}
+
+
+def do_set_components(payload):
+    """Replace an issue's components with the given list (empty list clears them)."""
+    key = payload.get("key")
+    if not key:
+        return {"ok": False, "error": "missing issue key"}
+    comps = payload.get("components") or []
+    if isinstance(comps, str):
+        comps = [comps]
+    comps = [c for c in comps if c]
+    api_put(f"/rest/api/2/issue/{key}", {"fields": {"components": [{"name": c} for c in comps]}})
+    with open(EDIT_LOG, "a") as f:
+        ts = datetime.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ")
+        f.write(f"{ts}\t{key}\tcomponents\t->\t[{', '.join(comps) or '(none)'}]\n")
+    return {"ok": True, "now": ", ".join(comps)}
 
 
 def do_set_fixversion_bulk(payload):
@@ -331,6 +361,20 @@ def do_attach(key, filename, data):
     return {"ok": True}
 
 
+def do_delete_attachment(payload):
+    """Delete an existing Jira attachment by id."""
+    att_id = str(payload.get("id") or "").strip()
+    if not att_id or not att_id.isdigit():
+        return {"ok": False, "error": "missing attachment id"}
+    r = SESSION.delete(f"{JIRA_URL}/rest/api/2/attachment/{att_id}", timeout=60)
+    if r.status_code >= 300:
+        return {"ok": False, "status": r.status_code, "error": r.text[:300]}
+    with open(EDIT_LOG, "a") as f:
+        ts = datetime.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ")
+        f.write(f"{ts}\t{payload.get('key') or '-'}\tDELETE_ATTACHMENT\t{att_id}\t{payload.get('filename') or ''}\n")
+    return {"ok": True}
+
+
 def do_set_summary(payload):
     key = payload.get("key"); summary = (payload.get("summary") or "").strip()
     if not key:
@@ -397,6 +441,18 @@ def do_set_assignee(payload):
     return {"ok": True, "now": now, "name": ("" if unassign else name)}
 
 
+def do_set_priority(payload):
+    """Set an issue's priority (e.g. '2 - High')."""
+    key = payload.get("key"); name = (payload.get("priority") or "").strip()
+    if not key or not name:
+        return {"ok": False, "error": "missing key or priority"}
+    api_put(f"/rest/api/2/issue/{key}", {"fields": {"priority": {"name": name}}})
+    with open(EDIT_LOG, "a") as f:
+        ts = datetime.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ")
+        f.write(f"{ts}\t{key}\tpriority\t->\t[{name}]\n")
+    return {"ok": True, "now": name}
+
+
 def do_set_type(payload):
     """Change an issue's type (e.g. Story → Task). Non-subtask types only."""
     key = payload.get("key"); target = (payload.get("type") or "").strip()
@@ -428,15 +484,93 @@ def issue_detail(key):
     (inline images, comments). Attachments carry the id our /api/attachment proxy needs."""
     if not key:
         return {"ok": False, "error": "missing issue key"}
-    data = api_get(f"/rest/api/2/issue/{key}?fields=description,attachment,comment,summary")
+    detail_fields = ("description,attachment,comment,summary,issuelinks,status,priority,"
+                     "issuetype,assignee,fixVersions,components")
+    data = api_get(f"/rest/api/2/issue/{key}?fields={detail_fields}")
     f = data.get("fields", {})
     atts = [{"id": a.get("id"), "filename": a.get("filename"), "mime": a.get("mimeType") or "",
              "size": a.get("size")} for a in (f.get("attachment") or [])]
     comments = [{"author": (c.get("author") or {}).get("displayName") or "?",
                  "created": c.get("created") or "", "body": c.get("body") or ""}
                 for c in ((f.get("comment") or {}).get("comments") or [])]
+    links = []
+    for l in (f.get("issuelinks") or []):
+        t = l.get("type") or {}
+        other, rel = (l.get("outwardIssue"), t.get("outward")) if l.get("outwardIssue") \
+            else (l.get("inwardIssue"), t.get("inward"))
+        if not other:
+            continue
+        of = other.get("fields") or {}
+        links.append({"id": l.get("id"), "rel": rel or t.get("name") or "linked",
+                      "key": other.get("key"), "summary": of.get("summary") or "",
+                      "status": (of.get("status") or {}).get("name") or ""})
+    assignee = f.get("assignee") or {}
+    fix_versions = [v.get("name", "") for v in (f.get("fixVersions") or []) if v.get("name")]
+    comps = [c.get("name", "") for c in (f.get("components") or []) if c.get("name")]
+    editable = {
+        "status": ((f.get("status") or {}).get("name") or ""),
+        "priority": ((f.get("priority") or {}).get("name") or ""),
+        "type": ((f.get("issuetype") or {}).get("name") or ""),
+        "assignee": {"name": assignee.get("name") or assignee.get("accountId") or "",
+                     "display": assignee.get("displayName") or ""},
+        "fixVersion": ", ".join(fix_versions),
+        "components": comps,
+    }
     return {"ok": True, "key": key, "summary": f.get("summary") or "",
-            "description": f.get("description") or "", "attachments": atts, "comments": comments}
+            "description": f.get("description") or "", "attachments": atts,
+            "comments": comments, "links": links, "fields": editable}
+
+
+_LTCACHE = {"t": 0.0, "list": None}
+def link_types():
+    """Directional link phrasings for the picker, e.g. ('Blocks','outward','blocks')."""
+    if _LTCACHE["list"] is not None and (time.monotonic() - _LTCACHE["t"]) < 600:
+        return _LTCACHE["list"]
+    try:
+        data = api_get("/rest/api/2/issueLinkType")
+        out = []
+        for t in data.get("issueLinkTypes", []):
+            name, iw, ow = t.get("name"), t.get("inward"), t.get("outward")
+            if ow:
+                out.append({"type": name, "dir": "outward", "label": ow})
+            if iw and iw != ow:
+                out.append({"type": name, "dir": "inward", "label": iw})
+        _LTCACHE["list"] = out; _LTCACHE["t"] = time.monotonic()
+        return out
+    except Exception:
+        return _LTCACHE["list"] or []
+
+
+def do_link_issue(payload):
+    """Create an issue link. dir='outward' → this <outward> target; dir='inward' → this <inward> target."""
+    key = payload.get("key"); target = (payload.get("target") or "").strip().upper()
+    typ = payload.get("type") or "Relates"; direction = payload.get("dir") or "outward"
+    if not key or not target:
+        return {"ok": False, "error": "Both this issue and a target key are required."}
+    if target == key:
+        return {"ok": False, "error": "Can't link an issue to itself."}
+    if direction == "outward":
+        body = {"type": {"name": typ}, "outwardIssue": {"key": key}, "inwardIssue": {"key": target}}
+    else:
+        body = {"type": {"name": typ}, "inwardIssue": {"key": key}, "outwardIssue": {"key": target}}
+    r = SESSION.post(f"{JIRA_URL}/rest/api/2/issueLink", json=body, timeout=60)
+    if r.status_code >= 300:
+        return {"ok": False, "status": r.status_code, "error": r.text[:300]}
+    with open(EDIT_LOG, "a") as f:
+        ts = datetime.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ")
+        f.write(f"{ts}\t{key}\tLINK\t{typ}/{direction}\t{target}\n")
+    return {"ok": True}
+
+
+def do_unlink_issue(payload):
+    """Remove an issue link by its link id."""
+    lid = payload.get("id")
+    if not lid:
+        return {"ok": False, "error": "missing link id"}
+    r = SESSION.delete(f"{JIRA_URL}/rest/api/2/issueLink/{lid}", timeout=60)
+    if r.status_code >= 300:
+        return {"ok": False, "status": r.status_code, "error": r.text[:300]}
+    return {"ok": True}
 
 
 def _lookup_clean_line(line):
@@ -568,6 +702,88 @@ def lookup_summary_statuses(payload):
     return {"ok": True, "rows": results, "stats": stats}
 
 
+def _days_in_status(key):
+    """How many days an issue has been in its CURRENT status (from its changelog)."""
+    try:
+        data = api_get(f"/rest/api/2/issue/{key}?fields=status,assignee,summary,created&expand=changelog")
+    except Exception:
+        return None
+    f = data.get("fields", {})
+    status = (f.get("status") or {}).get("name") or ""
+    asg = f.get("assignee") or {}
+    assignee = asg.get("displayName") or asg.get("name") or "Unassigned"
+    entered = f.get("created")
+    for h in reversed((data.get("changelog") or {}).get("histories") or []):
+        if any(it.get("field") == "status" for it in (h.get("items") or [])):
+            entered = h.get("created"); break
+    days = None
+    if entered:
+        try:
+            dt = datetime.datetime.strptime(entered[:19], "%Y-%m-%dT%H:%M:%S")
+            days = max(0, (datetime.datetime.utcnow() - dt).days)
+        except Exception:
+            days = None
+    return {"key": key, "summary": f.get("summary") or "", "status": status,
+            "assignee": assignee, "days": days, "since": (entered or "")[:10]}
+
+
+def status_aging(payload):
+    """Resolve pasted summaries/keys → each ticket's days-in-current-status (for grouping by the client)."""
+    raw = payload.get("text")
+    lines = raw.splitlines() if isinstance(raw, str) else [str(x) for x in (raw or [])]
+    entries = [(i + 1, l) for i, l in enumerate(lines) if _lookup_clean_line(l)]
+    if not entries:
+        return {"ok": True, "rows": [], "unresolved": []}
+    resolved, unresolved = [], []
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        futs = {pool.submit(_lookup_one_issue, e): e for e in entries}
+        for fut in as_completed(futs):
+            r = fut.result()
+            if r.get("resolved") and r.get("key"):
+                resolved.append(r["key"])
+            else:
+                unresolved.append(r.get("input") or r.get("query") or "")
+    seen, keys = set(), []
+    for k in resolved:
+        if k not in seen:
+            seen.add(k); keys.append(k)
+    rows = []
+    if keys:
+        with ThreadPoolExecutor(max_workers=6) as pool:
+            for fut in as_completed({pool.submit(_days_in_status, k): k for k in keys}):
+                d = fut.result()
+                if d:
+                    rows.append(d)
+    return {"ok": True, "rows": rows, "unresolved": [u for u in unresolved if u]}
+
+
+def ticket_suggest(q, limit=8):
+    """Typeahead for the issue-link picker: match by key and/or summary → [{key, summary, status}]."""
+    q = (q or "").strip()
+    if not q:
+        return []
+    out, seen = [], set()
+    cand = q.upper() if re.match(r"^[A-Za-z][A-Za-z0-9]*-\d+$", q) else (f"{PROJECT}-{q}" if q.isdigit() else None)
+    if cand:
+        try:
+            if issue_exists(cand):
+                d = api_get(f"/rest/api/2/issue/{cand}?fields=summary,status")["fields"]
+                out.append({"key": cand, "summary": d.get("summary") or "",
+                            "status": (d.get("status") or {}).get("name") or ""}); seen.add(cand)
+        except Exception:
+            pass
+    try:
+        data = jira_search(f'project = {PROJECT} AND summary ~ {_jql_quote(q)} ORDER BY updated DESC', maxr=limit)
+        for i in data.get("issues", []):
+            if i["key"] in seen:
+                continue
+            out.append({"key": i["key"], "summary": i["fields"].get("summary") or "",
+                        "status": (i["fields"].get("status") or {}).get("name") or ""}); seen.add(i["key"])
+    except Exception:
+        pass
+    return out[:limit]
+
+
 def add_comment(payload):
     """Post a comment to an issue."""
     key = payload.get("key"); body = (payload.get("body") or "").strip()
@@ -619,16 +835,19 @@ def list_versions_full():
              "releaseDate": v.get("releaseDate") or ""} for v in vs]
 
 
-def version_stats(vid):
-    """Ticket counts for one version: total (fixVersion) + resolved/unresolved split → progress bar."""
+def version_stats(vid, name=None):
+    """Ticket counts for one version → progress bar. 'done' is based on STATUS = Done, not
+    Jira's resolution field (which is left unset in this instance, so it read 0 before)."""
     if not vid:
         return {"ok": False, "error": "missing version id"}
     rc = api_get(f"/rest/api/2/version/{vid}/relatedIssueCounts")
-    uc = api_get(f"/rest/api/2/version/{vid}/unresolvedIssueCount")
     total = int(rc.get("issuesFixedCount") or 0)
-    unresolved = int(uc.get("issuesUnresolvedCount") or 0)
-    resolved = max(0, total - unresolved)
-    return {"ok": True, "total": total, "resolved": resolved, "unresolved": unresolved}
+    done = 0
+    if name and total:
+        q = urllib.parse.urlencode({"jql": f'project = {PROJECT} AND fixVersion = {_jql_quote(name)} '
+                                           f'AND status = Done', "maxResults": 0})
+        done = int(api_get(f"/rest/api/2/search?{q}").get("total") or 0)
+    return {"ok": True, "total": total, "resolved": done, "unresolved": max(0, total - done)}
 
 
 def _search_all(jql, fields, page_size=1000):
@@ -812,7 +1031,7 @@ def do_delete_version(payload):
 
 
 def _invalidate_version_caches():
-    for c in (_VCACHE, _AVCACHE, _AUCACHE):
+    for c in (_VCACHE, _AVCACHE, _AVMCACHE, _AVOCACHE, _AUCACHE):
         c["t"] = 0.0
 
 

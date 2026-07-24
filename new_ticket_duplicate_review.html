@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>New-Status Ticket Duplicate Review</title>
+<style>
+  :root{
+    --bg:#f7f8fa; --card:#fff; --ink:#1a2233; --muted:#5a6577; --line:#e4e8ef;
+    --a:#d64545; --b:#c98a12; --c:#1f9254; --d:#7a869a; --warn:#b26a00;
+    --chip:#eef1f6;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{--bg:#12151b;--card:#1a1f27;--ink:#e6eaf0;--muted:#9aa5b5;--line:#2a313c;--chip:#232a34;}
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+       font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;}
+  .wrap{max-width:960px;margin:0 auto;padding:32px 20px 64px;}
+  h1{font-size:26px;margin:0 0 4px;}
+  .sub{color:var(--muted);margin:0 0 24px;}
+  .stats{display:flex;flex-wrap:wrap;gap:12px;margin:0 0 28px;}
+  .stat{background:var(--card);border:1px solid var(--line);border-radius:12px;
+        padding:14px 18px;flex:1;min-width:150px;}
+  .stat b{display:block;font-size:24px;line-height:1.1;}
+  .stat span{color:var(--muted);font-size:13px;}
+  section{background:var(--card);border:1px solid var(--line);border-radius:14px;
+          padding:20px 22px;margin:0 0 18px;}
+  h2{font-size:18px;margin:0 0 4px;display:flex;align-items:center;gap:9px;}
+  .dot{width:11px;height:11px;border-radius:50%;flex:none;}
+  .lede{color:var(--muted);margin:2px 0 16px;font-size:14px;}
+  table{width:100%;border-collapse:collapse;font-size:14px;}
+  th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top;}
+  th{color:var(--muted);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.04em;}
+  tr:last-child td{border-bottom:none;}
+  .k{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-weight:600;white-space:nowrap;}
+  .keep{color:var(--c);}
+  .drop{color:var(--a);}
+  ul{margin:6px 0 0;padding-left:20px;}
+  li{margin:5px 0;}
+  .comp{display:inline-block;background:var(--chip);border-radius:6px;padding:1px 7px;
+        font-size:12px;color:var(--muted);white-space:nowrap;}
+  .pair{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-weight:600;}
+  footer{color:var(--muted);font-size:13px;margin-top:26px;text-align:center;}
+  .method{font-size:13px;color:var(--muted);background:var(--chip);border-radius:10px;
+          padding:12px 16px;margin-bottom:24px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <h1>New-Status Ticket — Duplicate Review</h1>
+  <p class="sub">Project YOBO · generated 2026-07-22 · no tickets were modified</p>
+
+  <div class="stats">
+    <div class="stat"><b>1,204</b><span>tickets checked (all <code>status = New</code>)</span></div>
+    <div class="stat"><b>40</b><span>similarity clusters surfaced</span></div>
+    <div class="stat"><b>87</b><span>tickets inside those clusters</span></div>
+    <div class="stat"><b>6&nbsp;/&nbsp;11</b><span>clear&nbsp;/&nbsp;likely merges</span></div>
+  </div>
+
+  <div class="method">
+    <b>Method.</b> Every <code>New</code> ticket's summary + description + components were fetched,
+    text-normalized, and clustered by token similarity (Jaccard&nbsp;≥&nbsp;0.6). Each cluster was
+    then triaged by hand — critically separating cases where the <b>same function is wanted for a
+    different component</b> (kept separate) from true duplicates.
+  </div>
+
+  <!-- TIER A -->
+  <section>
+    <h2><span class="dot" style="background:var(--a)"></span>Tier A — Real duplicates, same component → keep only 1</h2>
+    <table>
+      <tr><th>Keep</th><th>Merge / close</th><th>Topic</th><th>Component</th></tr>
+      <tr><td class="k keep">YOBO-765</td><td class="k drop">YOBO-778</td><td>“variables support video url” (778 restates 765)</td><td><span class="comp">Slide</span></td></tr>
+      <tr><td class="k keep">YOBO-2379</td><td class="k drop">YOBO-2450</td><td>“Chat UX Improvements” — identical title, combine checklists</td><td><span class="comp">Merchant Portal</span></td></tr>
+      <tr><td class="k keep">YOBO-1173</td><td class="k drop">YOBO-1322</td><td>Edit Presentation performance</td><td><span class="comp">Slide</span></td></tr>
+      <tr><td class="k keep">YOBO-1651</td><td class="k drop">YOBO-2492</td><td>Mission Control page improvements</td><td><span class="comp">Merchant Portal</span></td></tr>
+      <tr><td class="k keep">YOBO-650</td><td class="k drop">YOBO-1412</td><td>AI Recommended Campaigns on dashboard</td><td><span class="comp">Merchant Portal</span></td></tr>
+      <tr><td class="k keep">YOBO-2358</td><td class="k drop">YOBO-2585</td><td>US Onboarding UX improvements</td><td><span class="comp">Merchant Portal</span></td></tr>
+    </table>
+  </section>
+
+  <!-- TIER B -->
+  <section>
+    <h2><span class="dot" style="background:var(--b)"></span>Tier B — Likely duplicates, same component (confirm before merging)</h2>
+    <ul>
+      <li><span class="pair">YOBO-1530 ↔ YOBO-1645</span> — GTM Plan list improvements <span class="comp">Merchant Portal</span></li>
+      <li><span class="pair">YOBO-652 ↔ YOBO-797</span> — Categories detail page (ux + responsive = one job) <span class="comp">Merchant Portal</span></li>
+      <li><span class="pair">YOBO-1491 ↔ YOBO-1603</span> — Analytics page bug / ux <span class="comp">Merchant Portal</span></li>
+      <li><span class="pair">YOBO-1551 ↔ YOBO-1552</span> — Merchant portal localization review / issues <span class="comp">Merchant Portal</span></li>
+      <li><span class="pair">YOBO-1560 ↔ YOBO-1915</span> — Column localization issue <span class="comp">Merchant Portal</span></li>
+      <li><span class="pair">YOBO-1500 ↔ YOBO-1721</span> — Merchant Portal email template update / bug <span class="comp">Merchant Portal</span></li>
+      <li><span class="pair">YOBO-1332 ↔ YOBO-1367</span> — Segment save / default-segment error <span class="comp">Merchant Portal</span></li>
+      <li><span class="pair">YOBO-1449 ↔ YOBO-1450</span> — CRM password / forget-password <span class="comp">CRM</span></li>
+      <li><span class="pair">YOBO-2377 ↔ YOBO-2935</span> — Hide / auto-collapse non-user info in chat <span class="comp">Merchant Portal</span></li>
+      <li><span class="pair">YOBO-2548 ↔ YOBO-2655</span> — CRM audit / growth-audit page improvements <span class="comp">CRM</span></li>
+      <li><span class="pair">YOBO-804 ↔ YOBO-862</span> — Campaign approval flow (862 = WA-channel variant of 804) <span class="comp">Merchant Portal</span></li>
+    </ul>
+  </section>
+
+  <!-- TIER C -->
+  <section>
+    <h2><span class="dot" style="background:var(--c)"></span>Tier C — Same function, DIFFERENT component → KEEP BOTH</h2>
+    <p class="lede">Exactly the case you flagged — similar function needed per component. Do not merge.</p>
+    <ul>
+      <li><b>Audit log</b> — YOBO-621 <span class="comp">Merchant Portal</span> · YOBO-761 <span class="comp">AI Saas</span> · YOBO-787 <span class="comp">Slide</span></li>
+      <li><b>Keyboard Shortcuts</b> — YOBO-1985 <span class="comp">Merchant Portal</span> · YOBO-1986 <span class="comp">CRM</span></li>
+      <li><b>Rate limit for OTP / Email</b> — YOBO-1715 <span class="comp">Global Site</span> · YOBO-1741 <span class="comp">Merchant Portal</span></li>
+    </ul>
+  </section>
+
+  <!-- TIER D -->
+  <section>
+    <h2><span class="dot" style="background:var(--d)"></span>Tier D — Look similar but genuinely distinct → keep both</h2>
+    <ul>
+      <li><b>Phase splits</b> (intentional): 1839/2562 (Agent name) · 2078/2148 (Lead Gen Engine) · 2591/2592 (Flow wait-time node) · 2927/2930 (AI credit system) · 2964/2981 (font upload)</li>
+      <li><b>Different variable / data</b>: 1045 (PreviousCampaigns) vs 1055 (targetAudience) · 1138 (Outlet sync) vs 1164 (Transaction sync)</li>
+      <li><b>Different pages</b> sharing “GTM…Continued” wording: 1682/1687/1792 · 1643/1644/1650 · 1673/1688</li>
+      <li><b>Versioned batches</b>: 1550 (v5) vs 1594 (v4) — Global Site</li>
+      <li><b>Other</b>: 2432 (edit Segments) vs 2433 (edit Offer) · 1062 (plan-gen prompts) vs 1117 (image-gen prompts) · 1385 (login UX) vs 1418 (compliance)</li>
+    </ul>
+  </section>
+
+  <!-- EDGE -->
+  <section>
+    <h2><span class="dot" style="background:var(--warn)"></span>Edge cases — same function, one ticket has NO component</h2>
+    <p class="lede">Component rule can’t be applied cleanly — set the component first, then decide.</p>
+    <ul>
+      <li><span class="pair">YOBO-1818</span> <span class="comp">Merchant Portal</span> vs <span class="pair">YOBO-1819</span> <span class="comp">no component</span> — “revenue calc should only count completed orders”</li>
+      <li><span class="pair">YOBO-2167</span> <span class="comp">Merchant Portal</span> vs <span class="pair">YOBO-2204</span> <span class="comp">no component</span> — “send history for daily report”</li>
+    </ul>
+  </section>
+
+  <footer>1,204 New-status tickets scanned · 40 clusters triaged · no tickets modified</footer>
+
+</div>
+</body>
+</html>

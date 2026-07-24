@@ -5,36 +5,47 @@
 <link rel="stylesheet" href="/static/vendor/tom-select.min.css">
 <link rel="stylesheet" href="/static/css/app.css">
 </head><body>
-<header><h1>YoboLabs — Jira Live <span class="live">● LIVE · EDITABLE</span></h1>
-<div class="meta">Fetched <b>{{ now }}</b> · {{ countinfo }} · edits write straight to Jira · <a href="{{ jira_url }}">{{ jira_url }}</a></div>
-{{ errbanner|safe }}
-<div class="qvrow"><span class="lbl">Quick views:</span>{{ qvbtns|safe }}
-  <span id="savedviews"></span>
-  <button type="button" class="savebtn" onclick="saveView()"><i data-lucide="plus"></i>Save current view</button>
-  <button type="button" class="newbtn" onclick="openNew()" style="margin-left:auto"><i data-lucide="ticket-plus"></i>New ticket</button></div>
-<div class="toolsrow">
-  <a class="savebtn" href="/workload"><i data-lucide="users"></i>Workload</a>
-  <a class="savebtn" href="/versions"><i data-lucide="tag"></i>Versions</a>
-  <button type="button" class="savebtn" onclick="openSummaryLookup()"><i data-lucide="clipboard-list"></i>Paste list</button>
-  <label class="autoref" style="margin-left:auto" title="Auto-reload the list on an interval (skips while a dialog is open or you're editing)"><i data-lucide="refresh-cw"></i><select id="autoref" onchange="setAutoRefresh(this.value)"><option value="0">Auto-refresh: Off</option><option value="30">every 30s</option><option value="60">every 1m</option><option value="300">every 5m</option></select></label>
-  <span class="themepick" title="Theme">
-    <button type="button" class="swatch" data-theme="pink" onclick="setTheme('pink')" style="--sw:#f89cc4" aria-label="Pink theme"></button>
-    <button type="button" class="swatch" data-theme="green" onclick="setTheme('green')" style="--sw:#3fbf87" aria-label="Green theme"></button>
-    <button type="button" class="swatch" data-theme="yellow" onclick="setTheme('yellow')" style="--sw:#e0a500" aria-label="Yellow theme"></button>
-    <button type="button" class="swatch" data-theme="blue" onclick="setTheme('blue')" style="--sw:#4b8ef0" aria-label="Blue theme"></button>
-    <button type="button" class="swatch" data-theme="brown" onclick="setTheme('brown')" style="--sw:#a9744f" aria-label="Brown theme"></button>
-  </span></div>
-<div class="gsrow">
-  <div class="gsbox"><i data-lucide="search"></i>
-    <input id="gsearch" type="search" value="{{ gsearch_val }}" placeholder="Search all tickets by summary or ticket id (e.g. 2983)…" onkeydown="if(event.key==='Enter')globalSearch()">
-    <label class="gsdesc" title="Also match the ticket description"><input type="checkbox" id="gsdesc"{{ gsdesc_checked|safe }}> include description</label>
+<header><div class="headtop">
+  <div class="brandblock">
+    <h1>YoboLabs — Jira Live <span class="live">● LIVE · EDITABLE</span></h1>
+    <div class="meta">Fetched <b>{{ now }}</b> · {{ countinfo }} · edits write straight to Jira · <a href="{{ jira_url }}">{{ jira_url }}</a></div>
   </div>
-  <button type="button" class="gsbtn" onclick="globalSearch()"><i data-lucide="search"></i>Search</button>
+  <div class="headactions">
+    <label class="autoref" title="Auto-reload the list on an interval (skips while a dialog is open or you're editing)"><i data-lucide="refresh-cw"></i><select id="autoref" onchange="setAutoRefresh(this.value)"><option value="0">Auto-refresh: Off</option><option value="30">every 30s</option><option value="60">every 1m</option><option value="300">every 5m</option></select></label>
+    <span class="themepick" title="Theme">
+      <button type="button" class="swatch" data-theme="pink" onclick="setTheme('pink')" style="--sw:#f89cc4" aria-label="Pink theme"></button>
+      <button type="button" class="swatch" data-theme="green" onclick="setTheme('green')" style="--sw:#3fbf87" aria-label="Green theme"></button>
+      <button type="button" class="swatch" data-theme="yellow" onclick="setTheme('yellow')" style="--sw:#e0a500" aria-label="Yellow theme"></button>
+      <button type="button" class="swatch" data-theme="blue" onclick="setTheme('blue')" style="--sw:#4b8ef0" aria-label="Blue theme"></button>
+      <button type="button" class="swatch" data-theme="brown" onclick="setTheme('brown')" style="--sw:#a9744f" aria-label="Brown theme"></button>
+    </span>
+    <button type="button" class="newbtn" onclick="openNew()"><i data-lucide="ticket-plus"></i>New ticket</button>
+  </div>
 </div>
-<div class="jqlwrap" id="jqlwrap">
-  <span class="jqllabel"><i data-lucide="terminal"></i> JQL</span>
-  <code class="jqlview" title="{{ jql }}">{{ jql }}</code>
-  <button type="button" class="jqledit" onclick="toggleJql()"><i data-lucide="pencil"></i>Edit query</button>
+{{ errbanner|safe }}
+<div class="navrow">
+  <div class="qvrow"><span class="lbl">Views</span>{{ qvbtns|safe }}
+    <span id="savedviews"></span>
+    <button type="button" class="savebtn" onclick="saveView()"><i data-lucide="plus"></i>Save view</button></div>
+  <div class="toolsrow">
+    <a class="savebtn" href="/workload"><i data-lucide="users"></i>Workload</a>
+    <a class="savebtn" href="/versions"><i data-lucide="tag"></i>Versions</a>
+    <button type="button" class="savebtn" onclick="openSummaryLookup()"><i data-lucide="clipboard-list"></i>Paste list</button>
+  </div>
+</div>
+<div class="searchline">
+  <div class="gsrow">
+    <div class="gsbox"><i data-lucide="search"></i>
+      <input id="gsearch" type="search" value="{{ gsearch_val }}" placeholder="Search all tickets by summary or ticket id (e.g. 2983)…" onkeydown="if(event.key==='Enter')globalSearch()">
+      <label class="gsdesc" title="Also match the ticket description"><input type="checkbox" id="gsdesc"{{ gsdesc_checked|safe }}> include description</label>
+    </div>
+    <button type="button" class="gsbtn" onclick="globalSearch()"><i data-lucide="search"></i>Search</button>
+  </div>
+  <div class="jqlwrap" id="jqlwrap">
+    <span class="jqllabel"><i data-lucide="terminal"></i> JQL</span>
+    <code class="jqlview" title="{{ jql }}">{{ jql }}</code>
+    <button type="button" class="jqledit" onclick="toggleJql()"><i data-lucide="pencil"></i>Edit</button>
+  </div>
 </div>
 <form class="controls jqlform" id="jqlform" method="get" action="/" onsubmit="showLoading()" style="display:none">
   <input type="text" name="jql" value="{{ jql }}" style="min-width:420px;flex:1" placeholder="JQL, e.g. project = YOBO ORDER BY created DESC">
@@ -42,9 +53,10 @@
   <button type="submit"><i data-lucide="refresh-cw"></i>Run</button>
   <button type="button" class="jqlcollapse btn-ghost" onclick="toggleJql()">Cancel</button>
 </form>
-<div class="controls">
+<div class="controls filterbar">
   <input id="q" type="search" placeholder="🔍 Search within results (instant)…" oninput="filt()" title="Instantly filters the rows already loaded below — no reload. Type any text (key, summary, assignee…) to narrow the visible list.">
   <select id="statusFilter" class="statusfilter" multiple>{{ opts|safe }}</select>
+  <button type="button" class="filtertoggle" id="openOnlyToggle" onclick="toggleOpenOnly()" title="Hide rows whose status is Done or Cancelled"><i data-lucide="eye-off"></i>Hide done/cancelled</button>
   <select id="typefilter" class="typefilter" multiple>{{ type_filter_opts|safe }}</select>
   <select id="fixfilter" class="favsel" onchange="applyFilters()"><option value="">Fix version…</option>{{ vfopts|safe }}</select>
   <select id="asgfilter" class="favsel" onchange="applyFilters()"><option value="">Assignee…</option>{{ asg_filter_opts|safe }}</select>
@@ -61,13 +73,22 @@
   <span class="bulksep"></span>
   <select id="bulkstatus"><option value="">⤳ set status to…</option>{{ bulk_status_opts|safe }}</select>
   <button type="button" id="bulkstatusbtn" onclick="bulkStatus()"><i data-lucide="check-check"></i>Set status</button>
+  <span class="bulksep"></span>
+  <select id="bulktype"><option value="">⤳ set type to…</option>{{ bulk_type_opts|safe }}</select>
+  <button type="button" id="bulktypebtn" onclick="bulkType()"><i data-lucide="check-check"></i>Set type</button>
+  <span class="bulksep"></span>
+  <select id="bulkcomp" multiple placeholder="⤳ set components to…">{{ comp_edit_opts|safe }}</select>
+  <button type="button" id="bulkcompbtn" onclick="bulkComponents()"><i data-lucide="check-check"></i>Set components</button>
   <span id="bulkprog" class="prog"><span class="spin"></span><span id="progtxt"></span></span></div>
 </header>
 <select id="asgOptions" style="display:none">{{ user_opts_asg|safe }}</select>
 <select id="typeOptions" style="display:none">{{ type_edit_opts|safe }}</select>
+<select id="compOptions" multiple style="display:none">{{ comp_edit_opts|safe }}</select>
+<select id="priOptions" style="display:none">{{ pri_edit_opts|safe }}</select>
+<select id="fixOptions" style="display:none">{{ vopts|safe }}</select>
 <div class="wrap"><table id="t"><thead><tr>
 <th class="selh"><input type="checkbox" id="selall" title="select all visible"></th><th>Key</th><th>Type</th><th>Summary</th><th>Status</th><th>AI Status</th><th>Priority</th><th>Assignee</th><th>Reporter</th>
-<th>Components</th><th>Labels</th><th>Fix Version/s (editable)</th><th>Resolution</th><th>Created</th><th>Updated</th><th>Due</th><th>Description</th>
+<th>Components</th><th>Labels</th><th>Linked</th><th>Fix Version/s (editable)</th><th>Resolution</th><th>Created</th><th>Updated</th><th>Due</th><th>Description</th>
 </tr></thead><tbody>{{ rows|safe }}</tbody></table></div>
 <div id="newModal" class="modal-bg">
   <div class="modal" role="dialog" aria-modal="true" aria-label="Create ticket">
@@ -93,7 +114,7 @@
         <label class="fld"><span>Fix version</span><select id="nt-fix"><option value="">— none —</option>{{ create_ver_opts|safe }}</select></label>
       </div>
       <div class="fld-row">
-        <label class="fld"><span>Component</span><select id="nt-comp"><option value="">— none —</option>{{ comp_opts|safe }}</select></label>
+        <label class="fld"><span>Component</span><select id="nt-comp" multiple placeholder="— none —">{{ comp_opts|safe }}</select></label>
         <label class="fld"><span>Assignee</span><select id="nt-asg"><option value="">— unassigned —</option>{{ user_opts|safe }}</select></label>
       </div>
       <label class="fld"><span>Attachments</span>
@@ -137,6 +158,8 @@ Export CSV shows broken encoding"></textarea>
       </label>
       <div class="lookup-actions">
         <button type="button" class="btn-ghost" onclick="clearSummaryLookup()"><i data-lucide="eraser"></i>Clear</button>
+        <button type="button" class="btn-ghost" id="sl-aging" onclick="runStatusAging()"><i data-lucide="clock"></i>Time in status</button>
+        <button type="button" class="btn-ghost" id="sl-copy" onclick="copyAging()" style="display:none"><i data-lucide="copy"></i>Copy report</button>
         <button type="button" id="sl-run" onclick="runSummaryLookup()"><i data-lucide="search"></i>Lookup statuses</button>
       </div>
       <div id="sl-results" class="lookup-results">
@@ -165,9 +188,15 @@ Export CSV shows broken encoding"></textarea>
   <div class="modal" role="dialog" aria-modal="true" aria-label="Description">
     <div class="modal-h"><span class="modal-t" id="desc-title">Description</span><button type="button" class="modal-x" onclick="closeDesc()" aria-label="Close"><i data-lucide="x"></i></button></div>
     <div class="modal-b">
-      <div id="desc-sum-view" class="desc-sum-view"></div>
+      <div class="desc-sum-row">
+        <div id="desc-sum-view" class="desc-sum-view"></div>
+        <button type="button" id="desc-copy-summary" class="desc-copy-summary" onclick="copyDescSummary()" title="Copy summary + Jira link" aria-label="Copy summary and Jira link"><i data-lucide="copy"></i></button>
+      </div>
       <input id="desc-sum-input" class="desc-sum-input" type="text" maxlength="255" placeholder="Summary…" style="display:none">
+      <div id="desc-fields" class="desc-fields"></div>
       <div id="desc-body" class="desc-rich"></div>
+      <div id="desc-attachments" class="desc-attachments" style="display:none"></div>
+      <div id="desc-links" class="desc-links" style="display:none"></div>
       <div id="desc-toolbar" class="fmt-bar" style="display:none">
         <button type="button" class="fmt-b" title="Bold (⌘B)" onclick="fmtBold()"><b>B</b></button>
         <button type="button" class="fmt-b" title="Italic (⌘I)" onclick="fmtItalic()"><i>I</i></button>
@@ -195,7 +224,8 @@ Export CSV shows broken encoding"></textarea>
       </div>
       <div id="desc-comments" class="desc-comments"></div>
     </div>
-    <div class="modal-f"><button type="button" class="btn-ghost" id="desc-close" onclick="closeDesc()">Close</button>
+    <div class="modal-f"><button type="button" class="btn-ghost" id="desc-copy-summary-footer" onclick="copyDescSummary()"><i data-lucide="copy"></i>Copy summary + link</button>
+      <button type="button" class="btn-ghost" id="desc-close" onclick="closeDesc()">Close</button>
       <button type="button" id="desc-editbtn" onclick="descEdit()"><i data-lucide="pencil"></i>Edit</button>
       <button type="button" class="btn-ghost" id="desc-cancel" onclick="descCancel()" style="display:none">Cancel</button>
       <button type="button" id="desc-save" onclick="descSave()" style="display:none"><i data-lucide="check"></i>Save</button></div>
@@ -214,5 +244,5 @@ Export CSV shows broken encoding"></textarea>
 <script src="/static/vendor/tom-select.complete.min.js"></script>
 <script src="/static/vendor/sweetalert2.all.min.js"></script>
 <script src="/static/vendor/lucide.min.js"></script>
-<script>window.APP={maxr: {{ maxr }}, jira: {{ jira_url|tojson }}, statusColors: {{ status_colors|tojson }}, typeIcons: {{ type_icons|tojson }}};</script>
+<script>window.APP={maxr: {{ maxr }}, jira: {{ jira_url|tojson }}, statusColors: {{ status_colors|tojson }}, typeIcons: {{ type_icons|tojson }}, priColors: {{ pri_colors|tojson }}};</script>
 <script src="/static/js/app.js"></script></body></html>

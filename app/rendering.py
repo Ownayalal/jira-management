@@ -36,9 +36,32 @@ def type_icon(name):
     return f'<i class="type-ic" data-lucide="{ic}" style="color:{col}" title="{esc(name)}"></i>'
 
 
+def linked_tickets_cell(links):
+    """Compact linked-ticket chips for the main issue table."""
+    out = []
+    for link in links or []:
+        typ = link.get("type") or {}
+        other = link.get("outwardIssue")
+        rel = typ.get("outward")
+        if not other:
+            other = link.get("inwardIssue")
+            rel = typ.get("inward")
+        if not other:
+            continue
+        key = other.get("key") or ""
+        if not key:
+            continue
+        fields = other.get("fields") or {}
+        title = " · ".join(x for x in (rel or typ.get("name") or "linked", fields.get("summary") or "") if x)
+        out.append(f'<a class="linked-chip" href="{JIRA_URL}/browse/{esc(key)}" target="_blank" '
+                   f'title="{esc(title)}"><span>{esc(rel or typ.get("name") or "linked")}</span>{esc(key)}</a>')
+    return "".join(out) if out else '<span class="muted">—</span>'
+
+
 def build_context(jql, maxr):
     try:
-        vopts = jc.all_version_options_grouped()   # edit dropdowns: all versions (unreleased + released), grouped
+        # per-row change + bulk dropdowns: a clear option first, then all versions grouped
+        vopts = '<option value="__NONE__">— No fix version —</option>' + jc.all_version_options_grouped()
     except Exception:
         vopts = ""
     # Options for the "New ticket" form (each guarded so a hiccup never blanks the page).
@@ -119,10 +142,11 @@ def build_context(jql, maxr):
         <td class="type" data-key="{esc(k)}" data-type="{esc(tname)}" title="Click to change type">{esc(tname)}</td><td class="summary">{esc(f.get('summary',''))}</td>
         <td><span class="badge" style="background:{STATUS_COLORS.get(st,'#42526e')}">{esc(st)}</span></td>
         <td class="aistatus">{aicell}</td>
-        <td><span class="pri" style="color:{PRI_COLORS.get(pri,'#7a869a')}">{esc(pri)}</span></td>
+        <td class="prio" data-key="{esc(k)}" data-pri="{esc(pri)}" title="Click to change priority"><span class="pri" style="color:{PRI_COLORS.get(pri,'#7a869a')}">{esc(pri) or '<span class=muted>—</span>'}</span></td>
         {asgcell}<td>{user(f.get('reporter'))}</td>
-        <td>{names(f.get('components')) or '<span class=muted>—</span>'}</td>
+        <td class="comp" data-key="{esc(k)}" data-comp="{esc(', '.join(c.get('name','') for c in (f.get('components') or [])))}" title="Click to edit components">{names(f.get('components')) or '<span class=muted>—</span>'}</td>
         <td>{', '.join(esc(l) for l in f.get('labels',[])) or '<span class=muted>—</span>'}</td>
+        <td class="linked">{linked_tickets_cell(f.get('issuelinks'))}</td>
         <td class="fixv">{fixcell}</td>
         <td>{esc((f.get('resolution') or {}).get('name','') or '—')}</td>
         <td class="date">{fmt_dt(f.get('created'))}</td><td class="date">{fmt_dt(f.get('updated'))}</td>
@@ -139,16 +163,19 @@ def build_context(jql, maxr):
     _mfv = re.search(r'fixVersion\s*=\s*"([^"]+)"', jql, re.I)
     cur_fv = _mfv.group(1) if _mfv else ("__NONE__" if re.search(r'fixVersion\s+is\s+EMPTY', jql, re.I) else "")
     try:
-        vgroups = {}
-        for n in jc.all_versions():
-            g = re.sub(r"\s+[0-9].*$", "", n) or "Other"
-            vgroups.setdefault(g, []).append(n)
+        # group by released/unreleased first, then product — matching the change dropdown
+        buckets = {}
+        for n, rel in jc.all_versions_meta():
+            prod = re.sub(r"\s+[0-9].*$", "", n) or "Other"
+            buckets.setdefault((rel, prod), []).append(n)
         vfopts = f'<option value="__NONE__"{" selected" if cur_fv == "__NONE__" else ""}>— No fix version —</option>'
-        for g in sorted(vgroups):
-            vfopts += f'<optgroup label="{esc(g)}">'
-            for n in sorted(vgroups[g], key=jc._vkey):
-                vfopts += f'<option value="{esc(n)}"{" selected" if n == cur_fv else ""}>{esc(n)}</option>'
-            vfopts += "</optgroup>"
+        for released in (False, True):
+            for prod in sorted(p for (r, p) in buckets if r == released):
+                label = ("Released · " if released else "Unreleased · ") + prod
+                vfopts += f'<optgroup label="{esc(label)}">'
+                for n in sorted(buckets[(released, prod)], key=jc._vkey):
+                    vfopts += f'<option value="{esc(n)}"{" selected" if n == cur_fv else ""}>{esc(n)}</option>'
+                vfopts += "</optgroup>"
     except Exception:
         vfopts = ""
     # "Clear filters" CTA — only when a fix-version or component filter is currently applied.
@@ -170,4 +197,7 @@ def build_context(jql, maxr):
         "user_opts_asg": jc.assignee_filter_options(""),
         "type_icons": {k: list(v) for k, v in TYPE_ICONS.items()},
         "type_edit_opts": jc.type_filter_options(),
+        "comp_edit_opts": comp_opts, "bulk_type_opts": jc.type_filter_options(),
+        "pri_edit_opts": "".join(f'<option value="{esc(p)}">{esc(p)}</option>' for p in PRI_COLORS),
+        "pri_colors": PRI_COLORS,
     }

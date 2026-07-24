@@ -1,0 +1,1377 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jira PRD Description Review</title>
+<style>
+:root { --bg:#f6f7f9; --ink:#172033; --muted:#667085; --line:#d9dee8; --panel:#fff; --accent:#0f766e; --accent2:#7c3aed; }
+* { box-sizing:border-box; }
+body { margin:0; font-family:Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background:var(--bg); color:var(--ink); }
+header { position:sticky; top:0; z-index:2; background:rgba(255,255,255,.96); border-bottom:1px solid var(--line); padding:18px 24px; }
+h1 { margin:0 0 6px; font-size:24px; letter-spacing:0; }
+.sub { color:var(--muted); font-size:14px; }
+.layout { display:grid; grid-template-columns:280px minmax(0,1fr); gap:22px; padding:22px; align-items:start; }
+nav { position:sticky; top:86px; max-height:calc(100vh - 108px); overflow:auto; background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:10px; }
+nav a { display:flex; justify-content:space-between; gap:10px; padding:9px 10px; border-radius:6px; color:var(--ink); text-decoration:none; font-size:13px; }
+nav a:hover { background:#eef6f5; }
+nav span { color:var(--muted); }
+.ticket { background:var(--panel); border:1px solid var(--line); border-radius:8px; margin:0 0 18px; padding:18px; }
+.ticket-head { display:flex; justify-content:space-between; gap:16px; align-items:flex-start; }
+.kicker { font-size:12px; text-transform:uppercase; color:var(--muted); font-weight:700; margin-bottom:5px; }
+h2 { margin:0; font-size:20px; line-height:1.3; letter-spacing:0; }
+h2 a { color:var(--accent); text-decoration:none; }
+.open { flex:0 0 auto; border:1px solid var(--line); border-radius:6px; padding:8px 10px; color:var(--accent); text-decoration:none; font-weight:700; font-size:13px; }
+.meta { display:flex; flex-wrap:wrap; gap:8px; margin:14px 0; }
+.badge { display:inline-flex; align-items:center; border:1px solid var(--line); border-radius:999px; padding:4px 9px; font-size:12px; color:#344054; background:#fafafa; }
+.status { background:#eef6f5; border-color:#b9ded8; color:#115e59; }
+.component { background:#f2f4f7; }
+.assignee { background:#fff7ed; border-color:#fed7aa; }
+.type { background:#f5f3ff; border-color:#ddd6fe; color:#5b21b6; }
+details { border-top:1px solid var(--line); padding-top:12px; }
+summary { cursor:pointer; font-weight:800; color:#344054; margin-bottom:10px; }
+.desc { line-height:1.55; font-size:14px; background:#fbfcfe; border:1px solid #edf0f5; border-radius:6px; padding:14px; overflow:auto; }
+@media (max-width:900px) { .layout { grid-template-columns:1fr; padding:14px; } nav { position:relative; top:auto; max-height:280px; } header { padding:14px; } .ticket-head { flex-direction:column; } .open { align-self:flex-start; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Jira PRD Description Review</h1>
+  <div class="sub">Generated 2026-07-24 14:15 · 70 tickets total: previous 20 + newly updated 50 · new batch guard: status New, unassigned, non-Epic, empty description before write, no Slide component.</div>
+</header>
+<div class="layout">
+  <nav aria-label="Ticket list"><a href="#YOBO-2590"><b>YOBO-2590</b><span>Previous 20</span></a><a href="#YOBO-1921"><b>YOBO-1921</b><span>Previous 20</span></a><a href="#YOBO-1170"><b>YOBO-1170</b><span>Previous 20</span></a><a href="#YOBO-2935"><b>YOBO-2935</b><span>Previous 20</span></a><a href="#YOBO-3000"><b>YOBO-3000</b><span>Previous 20</span></a><a href="#YOBO-2312"><b>YOBO-2312</b><span>Previous 20</span></a><a href="#YOBO-2295"><b>YOBO-2295</b><span>Previous 20</span></a><a href="#YOBO-2153"><b>YOBO-2153</b><span>Previous 20</span></a><a href="#YOBO-1392"><b>YOBO-1392</b><span>Previous 20</span></a><a href="#YOBO-1416"><b>YOBO-1416</b><span>Previous 20</span></a><a href="#YOBO-832"><b>YOBO-832</b><span>Previous 20</span></a><a href="#YOBO-1252"><b>YOBO-1252</b><span>Previous 20</span></a><a href="#YOBO-2362"><b>YOBO-2362</b><span>Previous 20</span></a><a href="#YOBO-847"><b>YOBO-847</b><span>Previous 20</span></a><a href="#YOBO-849"><b>YOBO-849</b><span>Previous 20</span></a><a href="#YOBO-2285"><b>YOBO-2285</b><span>Previous 20</span></a><a href="#YOBO-2601"><b>YOBO-2601</b><span>Previous 20</span></a><a href="#YOBO-1868"><b>YOBO-1868</b><span>Previous 20</span></a><a href="#YOBO-1662"><b>YOBO-1662</b><span>Previous 20</span></a><a href="#YOBO-1874"><b>YOBO-1874</b><span>Previous 20</span></a><a href="#YOBO-2368"><b>YOBO-2368</b><span>New 50</span></a><a href="#YOBO-2163"><b>YOBO-2163</b><span>New 50</span></a><a href="#YOBO-1493"><b>YOBO-1493</b><span>New 50</span></a><a href="#YOBO-1783"><b>YOBO-1783</b><span>New 50</span></a><a href="#YOBO-2281"><b>YOBO-2281</b><span>New 50</span></a><a href="#YOBO-781"><b>YOBO-781</b><span>New 50</span></a><a href="#YOBO-803"><b>YOBO-803</b><span>New 50</span></a><a href="#YOBO-1905"><b>YOBO-1905</b><span>New 50</span></a><a href="#YOBO-1178"><b>YOBO-1178</b><span>New 50</span></a><a href="#YOBO-1391"><b>YOBO-1391</b><span>New 50</span></a><a href="#YOBO-1984"><b>YOBO-1984</b><span>New 50</span></a><a href="#YOBO-2287"><b>YOBO-2287</b><span>New 50</span></a><a href="#YOBO-1410"><b>YOBO-1410</b><span>New 50</span></a><a href="#YOBO-1694"><b>YOBO-1694</b><span>New 50</span></a><a href="#YOBO-1527"><b>YOBO-1527</b><span>New 50</span></a><a href="#YOBO-916"><b>YOBO-916</b><span>New 50</span></a><a href="#YOBO-1445"><b>YOBO-1445</b><span>New 50</span></a><a href="#YOBO-1090"><b>YOBO-1090</b><span>New 50</span></a><a href="#YOBO-1156"><b>YOBO-1156</b><span>New 50</span></a><a href="#YOBO-1118"><b>YOBO-1118</b><span>New 50</span></a><a href="#YOBO-1613"><b>YOBO-1613</b><span>New 50</span></a><a href="#YOBO-1736"><b>YOBO-1736</b><span>New 50</span></a><a href="#YOBO-1154"><b>YOBO-1154</b><span>New 50</span></a><a href="#YOBO-2657"><b>YOBO-2657</b><span>New 50</span></a><a href="#YOBO-861"><b>YOBO-861</b><span>New 50</span></a><a href="#YOBO-2012"><b>YOBO-2012</b><span>New 50</span></a><a href="#YOBO-1609"><b>YOBO-1609</b><span>New 50</span></a><a href="#YOBO-798"><b>YOBO-798</b><span>New 50</span></a><a href="#YOBO-1203"><b>YOBO-1203</b><span>New 50</span></a><a href="#YOBO-827"><b>YOBO-827</b><span>New 50</span></a><a href="#YOBO-1044"><b>YOBO-1044</b><span>New 50</span></a><a href="#YOBO-2283"><b>YOBO-2283</b><span>New 50</span></a><a href="#YOBO-2272"><b>YOBO-2272</b><span>New 50</span></a><a href="#YOBO-1802"><b>YOBO-1802</b><span>New 50</span></a><a href="#YOBO-763"><b>YOBO-763</b><span>New 50</span></a><a href="#YOBO-1492"><b>YOBO-1492</b><span>New 50</span></a><a href="#YOBO-1596"><b>YOBO-1596</b><span>New 50</span></a><a href="#YOBO-2660"><b>YOBO-2660</b><span>New 50</span></a><a href="#YOBO-2069"><b>YOBO-2069</b><span>New 50</span></a><a href="#YOBO-2979"><b>YOBO-2979</b><span>New 50</span></a><a href="#YOBO-2322"><b>YOBO-2322</b><span>New 50</span></a><a href="#YOBO-1355"><b>YOBO-1355</b><span>New 50</span></a><a href="#YOBO-1193"><b>YOBO-1193</b><span>New 50</span></a><a href="#YOBO-851"><b>YOBO-851</b><span>New 50</span></a><a href="#YOBO-1844"><b>YOBO-1844</b><span>New 50</span></a><a href="#YOBO-1429"><b>YOBO-1429</b><span>New 50</span></a><a href="#YOBO-1369"><b>YOBO-1369</b><span>New 50</span></a><a href="#YOBO-891"><b>YOBO-891</b><span>New 50</span></a><a href="#YOBO-2668"><b>YOBO-2668</b><span>New 50</span></a><a href="#YOBO-1093"><b>YOBO-1093</b><span>New 50</span></a></nav>
+  <main>
+<section class="ticket" id="YOBO-2590" data-batch="Previous 20">
+  <div class="ticket-head">
+    <div>
+      <div class="kicker">01 · Previous 20</div>
+      <h2><a href="https://jira.jetdevs.com/browse/YOBO-2590" target="_blank" rel="noopener">YOBO-2590</a> US Onboarding email preview and the flow detail email preview not matching</h2>
+    </div>
+    <a class="open" href="https://jira.jetdevs.com/browse/YOBO-2590" target="_blank" rel="noopener">Open Jira</a>
+  </div>
+  <div class="meta">
+    <span class="badge status">New</span>
+    <span class="badge type">Story</span>
+    <span class="badge assignee">Unassigned</span>
+    <span class="badge component">Merchant Portal</span>
+  </div>
+  <details open>
+    <summary>Description</summary>
+    <div class="desc">h2. Draft PRD: US Onboarding email preview mismatch<br><br>h3. Problem<br>The US Onboarding email preview and the flow detail email preview show different output for what should be the same email content. This makes it hard for users to trust the preview before sending or activating the flow.<br><br>h3. Goal<br>Ensure email previews are consistent across US Onboarding and flow detail views when they reference the same email flow, template, variables, and recipient context.<br><br>h3. Scope<br>* Compare the preview generation path used by US Onboarding and flow detail.<br>* Align template rendering, variable substitution, fallback values, and styling between the two previews.<br>* Preserve existing send behavior unless the mismatch is caused by a send-time rendering issue.<br>* Show a clear fallback when preview data is missing.<br><br>h3. Acceptance Criteria<br>* The same flow/template renders matching preview content in both locations.<br>* Dynamic variables resolve consistently for the same selected context.<br>* Empty or unavailable variables use the same fallback behavior in both previews.<br>* Styling/layout differences are removed unless intentionally documented.<br>* Regression coverage exists for at least one US Onboarding email preview scenario.<br><br>h3. Open Questions<br>* Which specific email flow/template shows the mismatch?<br>* Should preview use real merchant data, sample data, or selected test-recipient data?<br>* Is the mismatch only visual, or does sent email content also differ?</div>
+  </details>
+</section>
+<section class="ticket" id="YOBO-1921" data-batch="Previous 20">
+  <div class="ticket-head">
+    <div>
+      <div class="kicker">02 · Previous 20</div>
+      <h2><a href="https://jira.jetdevs.com/browse/YOBO-1921" target="_blank" rel="noopener">YOBO-1921</a> Auto build brand guideline after ins/url scrape GTM</h2>
+    </div>
+    <a class="open" href="https://jira.jetdevs.com/browse/YOBO-1921" target="_blank" rel="noopener">Open Jira</a>
+  </div>
+  <div class="meta">
+    <span class="badge status">New</span>
+    <span class="badge type">Story</span>
+    <span class="badge assignee">Unassigned</span>
+    <span class="badge component">Merchant Portal</span>
+  </div>
+  <details open>
+    <summary>Description</summary>
+    <div class="desc">h2. Draft PRD: Auto-build brand guideline after Instagram/URL scrape GTM<br><br>h3. Problem<br>After brand data is scraped from Instagram or a website URL, users still need a clear next step to turn that data into usable brand guidelines. The current flow may not automatically create or expose the guideline output, reducing the value of the scrape.<br><br>h3. Goal<br>Automatically generate a usable brand guideline from scraped Instagram/URL data and instrument the flow so the team can measure completion and failures.<br><br>h3. Scope<br>* Trigger brand guideline generation after a successful Instagram or URL scrape.<br>* Use scraped assets and content to populate guideline sections such as tone, colors, imagery, and messaging cues where available.<br>* Show progress, success, and failure states in the Merchant Portal.<br>* Track key GTM/analytics events for scrape completion, guideline generation start, success, and failure.<br><br>h3. Acceptance Criteria<br>* A successful scrape can create a draft brand guideline without manual re-entry.<br>* Users can review the generated guideline after completion.<br>* Failed or incomplete scrapes do not create misleading guideline output.<br>* Analytics events fire with stable event names and useful source/status metadata.<br>* Existing Brand DNA flows continue to work.<br><br>h3. Open Questions<br>* Does GTM mean Google Tag Manager tracking here, or broader go-to-market instrumentation?<br>* What guideline sections are required for v1?<br>* Should generation be automatic for every scrape or user-confirmed?</div>
+  </details>
+</section>
+<section class="ticket" id="YOBO-1170" data-batch="Previous 20">
+  <div class="ticket-head">
+    <div>
+      <div class="kicker">03 · Previous 20</div>
+      <h2><a href="https://jira.jetdevs.com/browse/YOBO-1170" target="_blank" rel="noopener">YOBO-1170</a> Hide the Loyalty related info if org did not have it set up in BO</h2>
+    </div>
+    <a class="open" href="https://jira.jetdevs.com/browse/YOBO-1170" target="_blank" rel="noopener">Open Jira</a>
+  </div>
+  <div class="meta">
+    <span class="badge status">New</span>
+    <span class="badge type">Story</span>
+    <span class="badge assignee">Unassigned</span>
+    <span class="badge component">Merchant Portal</span>
+  </div>
+  <details open>
+    <summary>Description</summary>
+    <div class="desc">h2. Draft PRD: Hide Loyalty info when organization has not set it up in BO<br><br>h3. Problem<br>Merchant Portal can show Loyalty-related information for organizations that have not configured Loyalty in Backoffice. This creates confusion and may imply features or data are available when they are not.<br><br>h3. Goal<br>Only show Loyalty-related information when the organization has Loyalty configured in Backoffice.<br><br>h3. Scope<br>* Determine the authoritative BO configuration flag or status for Loyalty availability.<br>* Hide Loyalty UI/data in Merchant Portal when the organization has not enabled or completed setup.<br>* Preserve visibility for organizations with valid Loyalty setup.<br>* Show an appropriate empty or setup-required state if the page still needs a placeholder.<br><br>h3. Acceptance Criteria<br>* Organizations without Loyalty setup do not see Loyalty-specific data as active/available.<br>* Organizations with Loyalty setup still see existing Loyalty information.<br>* The UI does not break when the Loyalty configuration value is missing or unavailable.<br>* Any placeholder state clearly explains that setup is required, if a placeholder is used.<br>* Permission and configuration checks are handled server-side where relevant.<br><br>h3. Open Questions<br>* Which BO field defines whether Loyalty is set up?<br>* Which Merchant Portal screens currently show Loyalty info incorrectly?<br>* Should users be linked to setup steps, or should the section be fully hidden?</div>
+  </details>
+</section>
+<section class="ticket" id="YOBO-2935" data-batch="Previous 20">
+  <div class="ticket-head">
+    <div>
+      <div class="kicker">04 · Previous 20</div>
+      <h2><a href="https://jira.jetdevs.com/browse/YOBO-2935" target="_blank" rel="noopener">YOBO-2935</a> auto collapse for the non-user related info in chat</h2>
+    </div>
+    <a class="open" href="https://jira.jetdevs.com/browse/YOBO-2935" target="_blank" rel="noopener">Open Jira</a>
+  </div>
+  <div class="meta">
+    <span class="badge status">New</span>
+    <span class="badge type">Story</span>
+    <span class="badge assignee">Unassigned</span>
+    <span class="badge component">Merchant Portal</span>
+  </div>
+  <details open>
+    <summary>Description</summary>
+    <div class="desc">h2. Draft PRD: Auto-collapse non-user-related info in chat<br><br>h3. Problem<br>Chat views can include system, metadata, or contextual information that is not directly user-related. When shown inline, this content can make conversations harder to scan and distract operators from user messages.<br><br>h3. Goal<br>Automatically collapse non-user-related chat information so the main conversation stays focused while still allowing users to inspect supporting context when needed.<br><br>h3. Scope<br>* Identify which chat entries or panels count as non-user-related information.<br>* Collapse those items by default in the chat UI.<br>* Provide an obvious expand/collapse control for inspection.<br>* Preserve message order and access to all content.<br>* Remember expanded state only if consistent with existing chat UI behavior.<br><br>h3. Acceptance Criteria<br>* Non-user-related chat info is collapsed by default.<br>* User messages and operator-relevant replies remain visible by default.<br>* Users can expand collapsed info without losing position in the conversation.<br>* Collapsed sections have clear labels that summarize their content type.<br>* Existing chat loading and message rendering behavior is not degraded.<br><br>h3. Open Questions<br>* Which exact message types should be collapsed?<br>* Should collapse state persist per conversation, session, or not at all?<br>* Are there compliance/audit cases where content must remain visible?</div>
+  </details>
+</section>
+<section class="ticket" id="YOBO-3000" data-batch="Previous 20">
+  <div class="ticket-head">
+    <div>
+      <div class="kicker">05 · Previous 20</div>
+      <h2><a href="https://jira.jetdevs.com/browse/YOBO-3000" target="_blank" rel="noopener">YOBO-3000</a> support enrichment on leads using clay</h2>
+    </div>
+    <a class="open" href="https://jira.jetdevs.com/browse/YOBO-3000" target="_blank" rel="noopener">Open Jira</a>
+  </div>
+  <div class="meta">
+    <span class="badge status">New</span>
+    <span class="badge type">Story</span>
+    <span class="badge assignee">Unassigned</span>
+    <span class="badge component">CRM</span>
+  </div>
+  <details open>
+    <summary>Description</summary>
+    <div class="desc">h2. Draft PRD: Support enrichment on leads using Clay<br><br>h3. Problem<br>CRM leads may lack enough company/person context for effective qualification and outreach. Users need a way to enrich leads using Clay so lead records become more actionable without manual research.<br><br>h3. Goal<br>Integrate Clay-based enrichment into CRM lead workflows and store useful enrichment results on the lead record.<br><br>h3. Scope<br>* Allow eligible users or workflows to request enrichment for one or more leads.<br>* Send required lead identifiers to Clay, such as email, domain, company, or profile URL, depending on available data.<br>* Store returned enrichment fields in CRM with clear source metadata.<br>* Show enrichment status, success, and failure states.<br>* Avoid overwriting user-entered data without an explicit merge rule.<br><br>h3. Acceptance Criteria<br>* A lead can be submitted for Clay enrichment from the agreed CRM workflow.<br>* Enrichment results are visible on the lead detail and/or list where useful.<br>* Failed enrichment attempts show actionable status without corrupting lead data.<br>* Existing manually edited lead fields are preserved unless overwrite behavior is approved.<br>* API keys and provider errors are handled securely.<br><br>h3. Open Questions<br>* Which Clay workspace/table/API should be used?<br>* Which enriched fields are required for v1?<br>* Should enrichment run manually, automatically, or both?</div>
+  </details>
+</section>
+<section class="ticket" id="YOBO-2312" data-batch="Previous 20">
+  <div class="ticket-head">
+    <div>
+      <div class="kicker">06 · Previous 20</div>
+      <h2><a href="https://jira.jetdevs.com/browse/YOBO-2312" target="_blank" rel="noopener">YOBO-2312</a> Add list to show the segment/list from klaviyo segment</h2>
+    </div>
+    <a class="open" href="https://jira.jetdevs.com/browse/YOBO-2312" target="_blank" rel="noopener">Open Jira</a>
+  </div>
+  <div class="meta">
+    <span class="badge status">New</span>
+    <span class="badge type">Story</span>
+    <span class="badge assignee">Unassigned</span>
+    <span class="badge component">Merchant Portal</span>
+  </div>
+  <details open>
+    <summary>Description</summary>
+    <div class="desc">h2. Draft PRD: Show Klaviyo segments/lists<br><br>h3. Problem<br>Users working with Klaviyo segments need visibility into available segments/lists from Klaviyo inside Merchant Portal. Without a clear list, users may select the wrong audience or need to switch tools to confirm setup.<br><br>h3. Goal<br>Display imported or connected Klaviyo segments/lists in Merchant Portal so users can review and select the right audience.<br><br>h3. Scope<br>* Fetch available Klaviyo segments/lists for the connected organization.<br>* Display segment/list names and useful metadata such as source, member count, and last sync time where available.<br>* Handle missing Klaviyo connection, expired credentials, and empty results.<br>* Support refresh/sync behavior consistent with existing integrations.<br><br>h3. Acceptance Criteria<br>* Connected accounts can see available Klaviyo segments/lists.<br>* Users can distinguish segment/list name and source.<br>* Empty and disconnected states are clear and actionable.<br>* Stale or failed sync states are visible when applicable.<br>* Existing Klaviyo integration behavior is not broken.<br><br>h3. Open Questions<br>* Should the UI show both segments and lists or only Klaviyo segments?<br>* Where should this list appear in Merchant Portal?<br>* Do users need selection actions, or is this display-only for v1?</div>
+  </details>
+</section>
+<section class="ticket" id="YOBO-2295" data-batch="Previous 20">
+  <div class="ticket-head">
+    <div>
+      <div class="kicker">07 · Previous 20</div>
+      <h2><a href="https://jira.jetdevs.com/browse/YOBO-2295" target="_blank" rel="noopener">YOBO-2295</a> Add message history for the send but opted out users</h2>
+    </div>
+    <a class="open" href="https://jira.jetdevs.com/browse/YOBO-2295" target="_blank" rel="noopener">Open Jira</a>
+  </div>
+  <div class="meta">
+    <span class="badge status">New</span>
+    <span class="badge type">Story</span>
+    <span class="badge assignee">Unassigned</span>
+    <span class="badge component">Merchant Portal</span>
+  </div>
+  <details open>
+    <summary>Description</summary>
+    <div class="desc">h2. Draft PRD: Add message history for sent-but-opted-out users<br><br>h3. Problem<br>When a send includes users who have opted out, operators need message history visibility to understand what was attempted, skipped, blocked, or previously sent. Without history, support and compliance review are difficult.<br><br>h3. Goal<br>Show message history for users who were included in a send flow but are opted out, with clear status around what happened and why.<br><br>h3. Scope<br>* Identify opted-out users included in send attempts.<br>* Display relevant message history and send attempt status.<br>* Differentiate sent, skipped, blocked, failed, and opted-out states.<br>* Preserve opt-out enforcement and do not send messages to opted-out users.<br>* Include timestamps and channel details where available.<br><br>h3. Acceptance Criteria<br>* Users can view history for opted-out recipients connected to a send attempt.<br>* The UI clearly explains that opt-out status prevented or affected delivery when applicable.<br>* No new message is sent to an opted-out user because of this feature.<br>* History includes enough detail for support to audit the outcome.<br>* Existing message history for non-opted-out users remains unchanged.<br><br>h3. Open Questions<br>* Which channels are in scope: email, SMS, WhatsApp, or all?<br>* Where should this history appear?<br>* What retention/privacy rules apply to opted-out user history?</div>
+  </details>
+</section>
+<section class="ticket" id="YOBO-2153" data-batch="Previous 20">
+  <div class="ticket-head">
+    <div>
+      <div class="kicker">08 · Previous 20</div>
+      <h2><a href="https://jira.jetdevs.com/browse/YOBO-2153" target="_blank" rel="noopener">YOBO-2153</a> Quick Set up with AI - better handle for the URL GTM</h2>
+    </div>
+    <a class="open" href="https://jira.jetdevs.com/browse/YOBO-2153" target="_blank" rel="noopener">Open Jira</a>
+  </div>
+  <div class="meta">
+    <span class="badge status">Cancelled</span>
+    <span class="badge type">Task</span>
+    <span class="badge assignee">Unassigned</span>
+    <span class="badge component">Merchant Portal</span>
+  </div>
+  <details open>
+    <summary>Description</summary>
+    <div class="desc">h2. Draft PRD: Quick Setup with AI URL handling GTM<br><br>h3. Problem<br>Quick Setup with AI depends on URL input, but the current handling may not clearly support invalid, redirected, inaccessible, or unusual URLs. This can cause setup failures and unclear analytics around where users drop off.<br><br>h3. Goal<br>Improve URL handling in Quick Setup with AI and instrument the flow so URL-related outcomes can be measured.<br><br>h3. Scope<br>* Validate URL input before starting setup.<br>* Normalize common URL formats such as missing scheme or trailing paths where appropriate.<br>* Handle inaccessible, blocked, redirected, or unsupported URLs with clear user feedback.<br>* Track GTM/analytics events for URL validation, scrape start, success, failure, and user correction.<br>* Preserve existing successful setup behavior.<br><br>h3. Acceptance Criteria<br>* Users receive immediate feedback for invalid URL formats.<br>* Supported URLs proceed into Quick Setup with AI successfully.<br>* Failed URL processing shows actionable error messaging.<br>* Analytics events fire for major URL handling states.<br>* Sensitive URL details are not exposed beyond approved analytics metadata.<br><br>h3. Open Questions<br>* What URL formats should be accepted in v1?<br>* Should redirects be followed automatically?<br>* What are the final GTM event names and properties?</div>
+  </details>
+</section>
+<section class="ticket" id="YOBO-1392" data-batch="Previous 20">
+  <div class="ticket-head">
+    <div>
+      <div class="kicker">09 · Previous 20</div>
+      <h2><a href="https://jira.jetdevs.com/browse/YOBO-1392" target="_blank" rel="noopener">YOBO-1392</a> referral program should be add to merchant portal as well</h2>
+    </div>
+    <a class="open" href="https://jira.jetdevs.com/browse/YOBO-1392" target="_blank" rel="noopener">Open Jira</a>
+  </div>
+  <div class="meta">
+    <span class="badge status">New</span>
+    <span class="badge type">Story</span>
+    <span class="badge assignee">Unassigned</span>
+    <span class="badge component">Merchant Portal</span>
+  </div>
+  <details open>
+    <summary>Description</summary>
+    <div class="desc">h2. Draft PRD: Add referral program to Merchant Portal<br><br>h3. Problem<br>The referral program is not available in Merchant Portal, so merchants may not be able to discover, manage, or share referral activity from the main product surface.<br><br>h3. Goal<br>Expose referral program access and key referral information in Merchant Portal.<br><br>h3. Scope<br>* Add a Merchant Portal entry point for the referral program.<br>* Show referral status, referral link/code, and key instructions if available.<br>* Handle organizations or users that are not eligible for referral access.<br>* Route users to existing referral management or create a lightweight in-portal view if needed.<br>* Track discovery/click events if consistent with analytics standards.<br><br>h3. Acceptance Criteria<br>* Eligible Merchant Portal users can access referral program information.<br>* Users can copy or open the referral link/code if provided by the program.<br>* Ineligible users do not see misleading referral actions.<br>* Empty/loading/error states are handled clearly.<br>* Existing referral program behavior outside Merchant Portal is preserved.<br><br>h3. Open Questions<br>* Where should referral live in Merchant Portal navigation?<br>* Which roles should access referral information?<br>* Is this only an entry point or a full referral management UI?</div>
+  </details>
+</section>
+<section class="ticket" id="YOBO-1416" data-batch="Previous 20">
+  <div class="ticket-head">
+    <div>
+      <div class="kicker">10 · Previous 20</div>
+      <h2><a href="https://jira.jetdevs.com/browse/YOBO-1416" target="_blank" rel="noopener">YOBO-1416</a> [bug] fail to calculate error when create a message</h2>
+    </div>
+    <a class="open" href="https://jira.jetdevs.com/browse/YOBO-1416" target="_blank" rel="noopener">Open Jira</a>
+  </div>
+  <div class="meta">
+    <span class="badge status">New</span>
+    <span class="badge type">Story</span>
+    <span class="badge assignee">Unassigned</span>
+    <span class="badge component">Merchant Portal</span>
+  </div>
+  <details open>
+    <summary>Description</summary>
+    <div class="desc">h2. Draft PRD: Fix calculation error when creating a message<br><br>h3. Problem<br>Creating a message can fail or show an incorrect calculation error. This blocks users from creating messages and may hide the actual validation or pricing issue.<br><br>h3. Goal<br>Make message creation calculations reliable and show accurate errors only when there is a real issue.<br><br>h3. Scope<br>* Reproduce the calculation error during message creation.<br>* Identify whether the calculation relates to credits, audience count, variables, channel pricing, or validation.<br>* Fix the calculation or error handling path.<br>* Show actionable error messages for legitimate failures.<br>* Preserve existing successful message creation behavior.<br><br>h3. Acceptance Criteria<br>* Users can create a valid message without seeing a false calculation error.<br>* Invalid message creation states show a specific and actionable error.<br>* The calculation result is consistent with backend validation.<br>* High-priority regression coverage exists for the failing scenario.<br>* Existing credit/pricing/audience calculations are not regressed.<br><br>h3. Open Questions<br>* What exact steps reproduce the error?<br>* Which message channel/type is affected?<br>* Is the issue frontend-only, backend-only, or a mismatch between both?</div>
+  </details>
+</section>
+<section class="ticket" id="YOBO-832" data-batch="Previous 20">
+  <div class="ticket-head">
+    <div>
+      <div class="kicker">11 · Previous 20</div>
+      <h2><a href="https://jira.jetdevs.com/browse/YOBO-832" target="_blank" rel="noopener">YOBO-832</a> Dashboard - Active Campaigns tab - ux</h2>
+    </div>
+    <a class="open" href="https://jira.jetdevs.com/browse/YOBO-832" target="_blank" rel="noopener">Open Jira</a>
+  </div>
+  <div class="meta">
+    <span class="badge status">New</span>
+    <span class="badge type">Story</span>
+    <span class="badge assignee">Unassigned</span>
+    <span class="badge component">Merchant Portal</span>
+  </div>
+  <details open>
+    <summary>Description</summary>
+    <div class="desc">h2. Draft PRD: Dashboard Active Campaigns tab UX<br><br>h3. Problem<br>The Active Campaigns tab on the dashboard likely needs UX improvements so users can scan campaign status, identify important actions, and move into campaign management efficiently.<br><br>h3. Goal<br>Improve the Active Campaigns tab experience for readability, prioritization, and actionability.<br><br>h3. Scope<br>* Review the current Active Campaigns tab layout and data hierarchy.<br>* Improve display of campaign name, status, timing, channel, and key metrics where available.<br>* Add or refine primary actions for viewing/managing a campaign.<br>* Handle empty, loading, and error states.<br>* Keep changes aligned with the existing dashboard visual system.<br><br>h3. Acceptance Criteria<br>* Users can quickly identify active campaigns and their current status.<br>* Key campaign details are readable without unnecessary navigation.<br>* Primary actions are discoverable and consistent.<br>* Empty/loading/error states are polished and informative.<br>* Existing campaign data and navigation remain intact.<br><br>h3. Open Questions<br>* What specific UX issue prompted this ticket?<br>* Which metrics/details are required on the tab?<br>* Should this include only layout polish or behavior changes too?</div>
+  </details>
+</section>
+<section class="ticket" id="YOBO-1252" data-batch="Previous 20">
+  <div class="ticket-head">
+    <div>
+      <div class="kicker">12 · Previous 20</div>
+      <h2><a href="https://jira.jetdevs.com/browse/YOBO-1252" target="_blank" rel="noopener">YOBO-1252</a> GTM Payment for the credit top up</h2>
+    </div>
+    <a class="open" href="https://jira.jetdevs.com/browse/YOBO-1252" target="_blank" rel="noopener">Open Jira</a>
+  </div>
+  <div class="meta">
+    <span class="badge status">New</span>
+    <span class="badge type">Story</span>
+    <span class="badge assignee">Unassigned</span>
+    <span class="badge component">Merchant Portal</span>
+  </div>
+  <details open>
+    <summary>Description</summary>
+    <div class="desc">h2. Draft PRD: GTM tracking for credit top-up payment<br><br>h3. Problem<br>The credit top-up payment flow needs GTM/analytics tracking so product and growth teams can understand funnel performance, drop-offs, and payment outcomes.<br><br>h3. Goal<br>Instrument credit top-up payment steps with reliable GTM events and useful metadata.<br><br>h3. Scope<br>* Identify the credit top-up payment funnel steps.<br>* Add GTM/analytics events for entry, amount/package selection, payment start, success, failure, and cancellation where applicable.<br>* Include approved metadata such as organization/account, amount tier, currency, payment method, and source page.<br>* Avoid sending sensitive payment details.<br>* Verify events fire once per user action/outcome.<br><br>h3. Acceptance Criteria<br>* GTM events fire for the agreed credit top-up funnel steps.<br>* Successful and failed payment outcomes can be distinguished in analytics.<br>* Duplicate events are avoided on refresh/retry where possible.<br>* Sensitive card/payment data is never included in event payloads.<br>* Existing payment behavior remains unchanged.<br><br>h3. Open Questions<br>* What are the final event names and required properties?<br>* Which payment provider states must be tracked?<br>* Should historical funnels or dashboards be updated to consume these events?</div>
+  </details>
+</section>
+<section class="ticket" id="YOBO-2362" data-batch="Previous 20">
+  <div class="ticket-head">
+    <div>
+      <div class="kicker">13 · Previous 20</div>
+      <h2><a href="https://jira.jetdevs.com/browse/YOBO-2362" target="_blank" rel="noopener">YOBO-2362</a> US Onboarding - support download Plan</h2>
+    </div>
+    <a class="open" href="https://jira.jetdevs.com/browse/YOBO-2362" target="_blank" rel="noopener">Open Jira</a>
+  </div>
+  <div class="meta">
+    <span class="badge status">New</span>
+    <span class="badge type">Story</span>
+    <span class="badge assignee">Unassigned</span>
+    <span class="badge component">Merchant Portal</span>
+  </div>
+  <details open>
+    <summary>Description</summary>
+    <div class="desc">h2. Draft PRD: US Onboarding support download plan<br><br>h3. Problem<br>Users in US Onboarding may need to download the generated or configured plan for review, sharing, approval, or offline reference. If download is unavailable, they must manually copy information or rely on screenshots.<br><br>h3. Goal<br>Provide a reliable way to download the US Onboarding plan from the onboarding flow.<br><br>h3. Scope<br>* Add a download action in the agreed US Onboarding plan location.<br>* Generate a downloadable representation of the plan using the latest saved/generated content.<br>* Support a practical format such as PDF, CSV, or document export as agreed.<br>* Handle loading, empty plan, and generation failure states.<br>* Preserve permissions for who can view/download the plan.<br><br>h3. Acceptance Criteria<br>* Eligible users can download the onboarding plan from the UI.<br>* Downloaded content matches the current plan shown in the product.<br>* Empty or incomplete plans show a clear state instead of creating a broken file.<br>* Download failures show actionable feedback.<br>* Access control matches plan view permissions.<br><br>h3. Open Questions<br>* What file format is required for v1?<br>* Which exact plan fields must be included?<br>* Should downloaded files include branding or timestamps?</div>
+  </details>
+</section>
+<section class="ticket" id="YOBO-847" data-batch="Previous 20">
+  <div class="ticket-head">
+    <div>
+      <div class="kicker">14 · Previous 20</div>
+      <h2><a href="https://jira.jetdevs.com/browse/YOBO-847" target="_blank" rel="noopener">YOBO-847</a> Tech - clean up drizze file for db</h2>
+    </div>
+    <a class="open" href="https://jira.jetdevs.com/browse/YOBO-847" target="_blank" rel="noopener">Open Jira</a>
+  </div>
+  <div class="meta">
+    <span class="badge status">Cancelled</span>
+    <span class="badge type">Task</span>
+    <span class="badge assignee">Unassigned</span>
+    <span class="badge component">Merchant Portal</span>
+  </div>
+  <details open>
+    <summary>Description</summary>
+    <div class="desc">h2. Draft PRD: Tech cleanup for Drizzle database files<br><br>h3. Problem<br>The database layer contains Drizzle files that likely need cleanup for maintainability, consistency, or removal of stale definitions. Without cleanup, schema changes and migrations become harder to reason about.<br><br>h3. Goal<br>Clean up Drizzle database files so schema definitions, migrations, and generated artifacts are organized and reliable.<br><br>h3. Scope<br>* Audit Drizzle schema, migration, and generated files for stale or duplicated content.<br>* Remove unused definitions only after confirming they are not referenced.<br>* Align naming and organization with current project conventions.<br>* Ensure migration history remains valid.<br>* Run relevant typecheck/test/migration validation commands.<br><br>h3. Acceptance Criteria<br>* Unused or stale Drizzle DB files/definitions are cleaned up.<br>* Remaining schema files are organized and consistently named.<br>* Existing migrations remain valid and reproducible.<br>* Application code still builds against the cleaned schema.<br>* Tests or validation commands pass after cleanup.<br><br>h3. Open Questions<br>* Which repository/service contains the affected Drizzle files?<br>* Is the goal cleanup only, or should schema behavior change?<br>* Are generated files committed or regenerated during build?</div>
+  </details>
+</section>
+<section class="ticket" id="YOBO-849" data-batch="Previous 20">
+  <div class="ticket-head">
+    <div>
+      <div class="kicker">15 · Previous 20</div>
+      <h2><a href="https://jira.jetdevs.com/browse/YOBO-849" target="_blank" rel="noopener">YOBO-849</a> Backoffice BO - Message Sender UX</h2>
+    </div>
+    <a class="open" href="https://jira.jetdevs.com/browse/YOBO-849" target="_blank" rel="noopener">Open Jira</a>
+  </div>
+  <div class="meta">
+    <span class="badge status">New</span>
+    <span class="badge type">Story</span>
+    <span class="badge assignee">Unassigned</span>
+    <span class="badge component">Merchant Portal</span>
+  </div>
+  <details open>
+    <summary>Description</summary>
+    <div class="desc">h2. Draft PRD: Backoffice message sender UX<br><br>h3. Problem<br>The Backoffice message sender experience likely needs UX improvements so internal users can compose, review, and send messages with fewer mistakes and clearer feedback.<br><br>h3. Goal<br>Improve the Backoffice message sender flow for clarity, validation, and operator confidence.<br><br>h3. Scope<br>* Review the current Backoffice message sender workflow.<br>* Improve field layout, required-field indicators, validation, and preview where needed.<br>* Clarify recipient/channel selection and send confirmation.<br>* Show clear success/failure feedback after send attempts.<br>* Preserve existing permissions and send logic.<br><br>h3. Acceptance Criteria<br>* Users can understand required inputs before sending.<br>* Validation errors are shown near the relevant fields and are actionable.<br>* Users can review message content and recipients before final send.<br>* Send success and failure states are clearly displayed.<br>* Existing message sender backend behavior is not regressed.<br><br>h3. Open Questions<br>* What specific UX pain points should be fixed first?<br>* Which channels are supported in this sender?<br>* Is this for internal BO users only or merchant-facing users too?</div>
+  </details>
+</section>
+<section class="ticket" id="YOBO-2285" data-batch="Previous 20">
+  <div class="ticket-head">
+    <div>
+      <div class="kicker">16 · Previous 20</div>
+      <h2><a href="https://jira.jetdevs.com/browse/YOBO-2285" target="_blank" rel="noopener">YOBO-2285</a> crm - update lead, the save is not immediately reflected on the list &amp; detail</h2>
+    </div>
+    <a class="open" href="https://jira.jetdevs.com/browse/YOBO-2285" target="_blank" rel="noopener">Open Jira</a>
+  </div>
+  <div class="meta">
+    <span class="badge status">Cancelled</span>
+    <span class="badge type">Task</span>
+    <span class="badge assignee">Unassigned</span>
+    <span class="badge component">CRM</span>
+  </div>
+  <details open>
+    <summary>Description</summary>
+    <div class="desc">h2. Draft PRD: CRM lead save not immediately reflected on list and detail<br><br>h3. Problem<br>After updating a CRM lead, the saved changes are not immediately reflected in the lead list and detail views. This creates uncertainty about whether the update succeeded and can cause users to repeat edits.<br><br>h3. Goal<br>Ensure CRM lead updates are reflected immediately and consistently across lead list and detail views after save.<br><br>h3. Scope<br>* Reproduce the stale UI behavior after editing a lead.<br>* Identify cache, state refresh, API response, or data normalization causes.<br>* Update list and detail state after save without requiring a manual refresh.<br>* Preserve optimistic or pessimistic save behavior according to existing UX conventions.<br>* Show clear save success/failure feedback.<br><br>h3. Acceptance Criteria<br>* Saved lead changes appear in the detail view immediately after successful save.<br>* Saved lead changes appear in the list view immediately after successful save.<br>* Failed saves do not show persisted changes as successful.<br>* Refreshing the page shows the same saved values.<br>* Regression coverage exists for update-and-refresh behavior if feasible.<br><br>h3. Open Questions<br>* Which lead fields fail to refresh?<br>* Does the issue happen after inline edits, detail form edits, or both?<br>* Is the backend returning stale data, or is the frontend cache not invalidating?</div>
+  </details>
+</section>
+<section class="ticket" id="YOBO-2601" data-batch="Previous 20">
+  <div class="ticket-head">
+    <div>
+      <div class="kicker">17 · Previous 20</div>
+      <h2><a href="https://jira.jetdevs.com/browse/YOBO-2601" target="_blank" rel="noopener">YOBO-2601</a> Payment UX updates</h2>
+    </div>
+    <a class="open" href="https://jira.jetdevs.com/browse/YOBO-2601" target="_blank" rel="noopener">Open Jira</a>
+  </div>
+  <div class="meta">
+    <span class="badge status">New</span>
+    <span class="badge type">Story</span>
+    <span class="badge assignee">Unassigned</span>
+    <span class="badge component">Merchant Portal</span>
+  </div>
+  <details open>
+    <summary>Description</summary>
+    <div class="desc">h2. Draft PRD: Payment UX updates<br><br>h3. Problem<br>The payment experience needs UX updates to make plan/amount selection, payment progress, success, and failure states clearer for users.<br><br>h3. Goal<br>Improve the payment flow so users can complete payment with fewer errors and better confidence in the outcome.<br><br>h3. Scope<br>* Review current payment screens and identify confusing or high-friction areas.<br>* Improve copy, layout, validation, and status feedback for the agreed payment flow.<br>* Clarify totals, currency, fees/taxes, and selected package/plan where applicable.<br>* Handle loading, success, cancellation, and failure states.<br>* Preserve existing payment provider integration and security constraints.<br><br>h3. Acceptance Criteria<br>* Users can clearly see what they are paying for before confirmation.<br>* Payment loading/progress states prevent accidental duplicate actions where applicable.<br>* Success and failure outcomes are clearly communicated.<br>* Payment details do not expose sensitive card/provider data.<br>* Existing payment processing behavior remains functional.<br><br>h3. Open Questions<br>* Which payment flow is in scope: credit top-up, subscription, invoices, or all?<br>* Are there approved designs or screenshots attached to the ticket?<br>* Do analytics events need to change with the UX updates?</div>
+  </details>
+</section>
+<section class="ticket" id="YOBO-1868" data-batch="Previous 20">
+  <div class="ticket-head">
+    <div>
+      <div class="kicker">18 · Previous 20</div>
+      <h2><a href="https://jira.jetdevs.com/browse/YOBO-1868" target="_blank" rel="noopener">YOBO-1868</a> onboarding landing page left side revamp UI GTM</h2>
+    </div>
+    <a class="open" href="https://jira.jetdevs.com/browse/YOBO-1868" target="_blank" rel="noopener">Open Jira</a>
+  </div>
+  <div class="meta">
+    <span class="badge status">Cancelled</span>
+    <span class="badge type">Task</span>
+    <span class="badge assignee">Unassigned</span>
+    <span class="badge component">Merchant Portal</span>
+  </div>
+  <details open>
+    <summary>Description</summary>
+    <div class="desc">h2. Draft PRD: Onboarding landing page left-side revamp UI GTM<br><br>h3. Problem<br>The left side of the onboarding landing page likely needs visual/UX improvement and measurement so users better understand the onboarding value and the team can track engagement.<br><br>h3. Goal<br>Revamp the left-side UI of the onboarding landing page and ensure relevant GTM/analytics tracking is in place.<br><br>h3. Scope<br>* Update the left-side onboarding landing page layout/content according to agreed design direction.<br>* Improve hierarchy, clarity, and responsiveness across supported screen sizes.<br>* Preserve the primary onboarding call to action and existing routing.<br>* Add or update GTM/analytics events for impressions and key interactions.<br>* Handle localization if the page currently supports multiple languages.<br><br>h3. Acceptance Criteria<br>* The left-side UI matches the approved design or product direction.<br>* Content is readable and responsive on supported desktop/mobile widths.<br>* Existing onboarding entry and completion flows continue to work.<br>* GTM/analytics events fire for agreed impressions/interactions.<br>* No unrelated onboarding page sections regress visually.<br><br>h3. Open Questions<br>* Is there an approved design for the revamp?<br>* What copy/assets should be used?<br>* What are the required GTM event names and properties?</div>
+  </details>
+</section>
+<section class="ticket" id="YOBO-1662" data-batch="Previous 20">
+  <div class="ticket-head">
+    <div>
+      <div class="kicker">19 · Previous 20</div>
+      <h2><a href="https://jira.jetdevs.com/browse/YOBO-1662" target="_blank" rel="noopener">YOBO-1662</a> GTM tool for agent platform seems to have issue</h2>
+    </div>
+    <a class="open" href="https://jira.jetdevs.com/browse/YOBO-1662" target="_blank" rel="noopener">Open Jira</a>
+  </div>
+  <div class="meta">
+    <span class="badge status">Cancelled</span>
+    <span class="badge type">Task</span>
+    <span class="badge assignee">Unassigned</span>
+    <span class="badge component">Cadra OS/SDK</span>
+  </div>
+  <details open>
+    <summary>Description</summary>
+    <div class="desc">h2. Draft PRD: Investigate GTM tool issue for agent platform<br><br>h3. Problem<br>The GTM tool for the agent platform appears to have an issue, but the current ticket does not describe the failure mode. This may block users from using the tool or prevent reliable tracking/execution.<br><br>h3. Goal<br>Identify, reproduce, and fix the GTM tool issue in the agent platform.<br><br>h3. Scope<br>* Confirm what the GTM tool is expected to do in the agent platform.<br>* Reproduce the reported issue with clear steps and environment details.<br>* Fix the root cause or add defensive handling for invalid states.<br>* Improve error visibility if the tool fails because of configuration or permissions.<br>* Add regression coverage for the confirmed failure path.<br><br>h3. Acceptance Criteria<br>* The GTM tool works for the confirmed target use case.<br>* The original failure can no longer be reproduced after the fix.<br>* Misconfiguration or permission failures produce clear errors.<br>* Existing agent platform tools continue to work.<br>* A regression test or documented manual verification covers the fix.<br><br>h3. Open Questions<br>* What does GTM mean in this tool context?<br>* What exact behavior is broken?<br>* Which account/workspace/environment reproduces the issue?</div>
+  </details>
+</section>
+<section class="ticket" id="YOBO-1874" data-batch="Previous 20">
+  <div class="ticket-head">
+    <div>
+      <div class="kicker">20 · Previous 20</div>
+      <h2><a href="https://jira.jetdevs.com/browse/YOBO-1874" target="_blank" rel="noopener">YOBO-1874</a> Move the Chat Agent to the Cadra GTM</h2>
+    </div>
+    <a class="open" href="https://jira.jetdevs.com/browse/YOBO-1874" target="_blank" rel="noopener">Open Jira</a>
+  </div>
+  <div class="meta">
+    <span class="badge status">Cancelled</span>
+    <span class="badge type">Task</span>
+    <span class="badge assignee">Unassigned</span>
+    <span class="badge component">Cadra OS/SDK</span>
+  </div>
+  <details open>
+    <summary>Description</summary>
+    <div class="desc">h2. Draft PRD: Move Chat Agent to Cadra GTM<br><br>h3. Problem<br>The Chat Agent needs to be moved into the Cadra GTM context, likely to align product positioning, routing, tracking, or platform structure. The expected target state is not yet documented in the ticket.<br><br>h3. Goal<br>Move Chat Agent into the Cadra GTM experience while preserving user access and existing chat-agent functionality.<br><br>h3. Scope<br>* Identify the current Chat Agent placement and the target Cadra GTM destination.<br>* Update navigation, routing, naming, or grouping as required.<br>* Preserve existing Chat Agent permissions and configuration.<br>* Update relevant analytics/tracking if the move changes user entry points.<br>* Validate that existing Chat Agent workflows still function after the move.<br><br>h3. Acceptance Criteria<br>* Users can access Chat Agent from the agreed Cadra GTM location.<br>* Old or existing entry points redirect or remain available according to product decision.<br>* Existing Chat Agent setup and runtime behavior remain intact.<br>* Permissions are unchanged unless explicitly approved.<br>* Analytics reflects the new entry point/source where applicable.<br><br>h3. Open Questions<br>* What is the exact Cadra GTM destination or navigation structure?<br>* Should old Chat Agent links remain supported?<br>* Is this a UI/navigation move only, or does backend ownership/configuration change?</div>
+  </details>
+</section>
+<section class="ticket" id="YOBO-2368" data-batch="New 50">
+  <div class="ticket-head">
+    <div>
+      <div class="kicker">21 · New 50</div>
+      <h2><a href="https://jira.jetdevs.com/browse/YOBO-2368" target="_blank" rel="noopener">YOBO-2368</a> US onboarding - support edit generated plan</h2>
+    </div>
+    <a class="open" href="https://jira.jetdevs.com/browse/YOBO-2368" target="_blank" rel="noopener">Open Jira</a>
+  </div>
+  <div class="meta">
+    <span class="badge status">New</span>
+    <span class="badge type">Task</span>
+    <span class="badge assignee">Unassigned</span>
+    <span class="badge component">Merchant Portal</span>
+  </div>
+  <details open>
+    <summary>Description</summary>
+    <div class="desc">h2. Draft PRD: US onboarding - support edit generated plan<br><br>h3. Problem<br>The ticket requests &quot;US onboarding - support edit generated plan&quot; in Merchant Portal, but the expected workflow and success criteria were not documented. A PRD-style description is needed so implementation and QA can align on scope.<br><br>h3. Goal<br>Deliver a clear, usable first version of US onboarding - support edit generated plan for the relevant users in Merchant Portal.<br><br>h3. Target Users<br>* Users working in Merchant Portal<br>* Internal product, support, QA, or operations teams validating this workflow<br><br>h3. Scope<br>* Define the user entry point and expected end-to-end workflow.<br>* Implement the smallest complete version that satisfies the requested behavior.<br>* Handle loading, empty, error, permission, and unavailable states consistently with the existing product.<br>* Preserve existing behavior outside the stated scope.<br>* Validate behavior across list, detail, creation, and follow-up navigation where applicable.<br><br>h3. Acceptance Criteria<br>* Eligible users can access and complete the intended workflow from the agreed product surface.<br>* The experience clearly communicates success, failure, and unavailable states.<br>* The implementation respects existing permissions and product conventions.<br>* Existing adjacent workflows continue to work as before.<br>* Created or updated campaign/plan/offer/message data remains consistent across list and detail views.<br><br>h3. Open Questions<br>* Which exact screen, flow, account, or example should QA use for validation?<br>* Are there approved designs, copy, event names, or integration specs to follow?<br>* What is explicitly out of scope for the first implementation pass?<br></div>
+  </details>
+</section>
+<section class="ticket" id="YOBO-2163" data-batch="New 50">
+  <div class="ticket-head">
+    <div>
+      <div class="kicker">22 · New 50</div>
+      <h2><a href="https://jira.jetdevs.com/browse/YOBO-2163" target="_blank" rel="noopener">YOBO-2163</a> [bug] lifecycle name update not working</h2>
+    </div>
+    <a class="open" href="https://jira.jetdevs.com/browse/YOBO-2163" target="_blank" rel="noopener">Open Jira</a>
+  </div>
+  <div class="meta">
+    <span class="badge status">New</span>
+    <span class="badge type">Task</span>
+    <span class="badge assignee">Unassigned</span>
+    <span class="badge component">CRM</span>
+  </div>
+  <details open>
+    <summary>Description</summary>
+    <div class="desc">h2. Draft PRD: Lifecycle name update not working<br><br>h3. Problem<br>The current behavior described by &quot;[bug] lifecycle name update not working&quot; creates a broken or confusing experience in CRM. The failure should be reproduced, narrowed to the root cause, and fixed without changing unrelated workflows.<br><br>h3. Goal<br>Restore the expected CRM behavior and provide clear feedback for any valid blocked state.<br><br>h3. Target Users<br>* Users working in CRM<br>* Internal product, support, QA, or operations teams validating this workflow<br><br>h3. Scope<br>* Reproduce the issue with exact steps, account/context, and affected screen or API path.<br>* Identify whether the cause is frontend state, backend validation, permissions, integration data, stale cache, or rendering logic.<br>* Fix the confirmed root cause while preserving existing successful behavior.<br>* Add clear user-facing feedback for legitimate blocked or invalid states.<br><br>h3. Acceptance Criteria<br>* The original reported issue can be reproduced before the fix and no longer reproduces after the fix.<br>* Valid users can complete the affected workflow successfully.<br>* Invalid or blocked states show actionable error messaging instead of a confusing failure.<br>* Existing adjacent workflows remain unchanged.<br><br>h3. Open Questions<br>* What are the exact reproduction steps and affected account/environment?<br>* Are there approved designs, copy, event names, or integration specs to follow?<br>* What is explicitly out of scope for the first implementation pass?<br></div>
+  </details>
+</section>
+<section class="ticket" id="YOBO-1493" data-batch="New 50">
+  <div class="ticket-head">
+    <div>
+      <div class="kicker">23 · New 50</div>
+      <h2><a href="https://jira.jetdevs.com/browse/YOBO-1493" target="_blank" rel="noopener">YOBO-1493</a> [bug] campaign type issue - only ai generated</h2>
+    </div>
+    <a class="open" href="https://jira.jetdevs.com/browse/YOBO-1493" target="_blank" rel="noopener">Open Jira</a>
+  </div>
+  <div class="meta">
+    <span class="badge status">New</span>
+    <span class="badge type">Task</span>
+    <span class="badge assignee">Unassigned</span>
+    <span class="badge component">Merchant Portal</span>
+  </div>
+  <details open>
+    <summary>Description</summary>
+    <div class="desc">h2. Draft PRD: Campaign type issue - only ai generated<br><br>h3. Problem<br>The current behavior described by &quot;[bug] campaign type issue - only ai generated&quot; creates a broken or confusing experience in Merchant Portal. The failure should be reproduced, narrowed to the root cause, and fixed without changing unrelated workflows.<br><br>h3. Goal<br>Restore the expected Merchant Portal behavior and provide clear feedback for any valid blocked state.<br><br>h3. Target Users<br>* Users working in Merchant Portal<br>* Internal product, support, QA, or operations teams validating this workflow<br><br>h3. Scope<br>* Reproduce the issue with exact steps, account/context, and affected screen or API path.<br>* Identify whether the cause is frontend state, backend validation, permissions, integration data, stale cache, or rendering logic.<br>* Fix the confirmed root cause while preserving existing successful behavior.<br>* Add clear user-facing feedback for legitimate blocked or invalid states.<br>* Validate behavior across list, detail, creation, and follow-up navigation where applicable.<br><br>h3. Acceptance Criteria<br>* The original reported issue can be reproduced before the fix and no longer reproduces after the fix.<br>* Valid users can complete the affected workflow successfully.<br>* Invalid or blocked states show actionable error messaging instead of a confusing failure.<br>* Existing adjacent workflows remain unchanged.<br>* Created or updated campaign/plan/offer/message data remains consistent across list and detail views.<br><br>h3. Open Questions<br>* What are the exact reproduction steps and affected account/environment?<br>* Are there approved designs, copy, event names, or integration specs to follow?<br>* What is explicitly out of scope for the first implementation pass?<br></div>
+  </details>
+</section>
+<section class="ticket" id="YOBO-1783" data-batch="New 50">
+  <div class="ticket-head">
+    <div>
+      <div class="kicker">24 · New 50</div>
+      <h2><a href="https://jira.jetdevs.com/browse/YOBO-1783" target="_blank" rel="noopener">YOBO-1783</a> [bug] update brand dna page merchant name should reflect on the side menu org name GTM</h2>
+    </div>
+    <a class="open" href="https://jira.jetdevs.com/browse/YOBO-1783" target="_blank" rel="noopener">Open Jira</a>
+  </div>
+  <div class="meta">
+    <span class="badge status">New</span>
+    <span class="badge type">Task</span>
+    <span class="badge assignee">Unassigned</span>
+    <span class="badge component">Merchant Portal</span>
+  </div>
+  <details open>
+    <summary>Description</summary>
+    <div class="desc">h2. Draft PRD: Update brand dna page merchant name should reflect on the side menu org name GTM<br><br>h3. Problem<br>The current behavior described by &quot;[bug] update brand dna page merchant name should reflect on the side menu org name GTM&quot; creates a broken or confusing experience in Merchant Portal. The failure should be reproduced, narrowed to the root cause, and fixed without changing unrelated workflows.<br><br>h3. Goal<br>Restore the expected Merchant Portal behavior and provide clear feedback for any valid blocked state.<br><br>h3. Target Users<br>* Users working in Merchant Portal<br>* Internal product, support, QA, or operations teams validating this workflow<br><br>h3. Scope<br>* Reproduce the issue with exact steps, account/context, and affected screen or API path.<br>* Identify whether the cause is frontend state, backend validation, permissions, integration data, stale cache, or rendering logic.<br>* Fix the confirmed root cause while preserving existing successful behavior.<br>* Add clear user-facing feedback for legitimate blocked or invalid states.<br>* Add or update GTM/analytics events for the agreed impressions, clicks, success states, and failure states.<br>* Exclude sensitive customer, payment, and message content from analytics payloads.<br>* Improve layout, copy, hierarchy, interaction states, and responsive behavior where relevant.<br>* Preserve authentication, authorization, and privacy rules; do not expose internal identifiers unnecessarily.<br><br>h3. Acceptance Criteria<br>* The original reported issue can be reproduced before the fix and no longer reproduces after the fix.<br>* Valid users can complete the affected workflow successfully.<br>* Invalid or blocked states show actionable error messaging instead of a confusing failure.<br>* Existing adjacent workflows remain unchanged.<br>* GTM/analytics events fire once per intended action or outcome with approved metadata.<br>* The updated UI is readable, clickable, and stable across supported desktop and mobile widths.<br>* Unauthorized users cannot access or modify protected data.<br>* Downloaded output is complete, correctly formatted, and matches the source content.<br><br>h3. Open Questions<br>* What are the exact reproduction steps and affected account/environment?<br>* Are there approved designs, copy, event names, or integration specs to follow?<br>* What is explicitly out of scope for the first implementation pass?<br></div>
+  </details>
+</section>
+<section class="ticket" id="YOBO-2281" data-batch="New 50">
+  <div class="ticket-head">
+    <div>
+      <div class="kicker">25 · New 50</div>
+      <h2><a href="https://jira.jetdevs.com/browse/YOBO-2281" target="_blank" rel="noopener">YOBO-2281</a> user creates email flows manually and sync to klaviyo</h2>
+    </div>
+    <a class="open" href="https://jira.jetdevs.com/browse/YOBO-2281" target="_blank" rel="noopener">Open Jira</a>
+  </div>
+  <div class="meta">
+    <span class="badge status">New</span>
+    <span class="badge type">Story</span>
+    <span class="badge assignee">Unassigned</span>
+    <span class="badge component">Merchant Portal</span>
+  </div>
+  <details open>
+    <summary>Description</summary>
+    <div class="desc">h2. Draft PRD: User creates email flows manually and sync to klaviyo<br><br>h3. Problem<br>The ticket requests &quot;user creates email flows manually and sync to klaviyo&quot; in Merchant Portal, but the expected workflow and success criteria were not documented. A PRD-style description is needed so implementation and QA can align on scope.<br><br>h3. Goal<br>Deliver a clear, usable first version of User creates email flows manually and sync to klaviyo for the relevant users in Merchant Portal.<br><br>h3. Target Users<br>* Users working in Merchant Portal<br>* Internal product, support, QA, or operations teams validating this workflow<br><br>h3. Scope<br>* Define the user entry point and expected end-to-end workflow.<br>* Implement the smallest complete version that satisfies the requested behavior.<br>* Handle loading, empty, error, permission, and unavailable states consistently with the existing product.<br>* Preserve existing behavior outside the stated scope.<br>* Validate integration/API behavior including authentication, retries, stale data, and partial failure handling.<br>* Preserve authentication, authorization, and privacy rules; do not expose internal identifiers unnecessarily.<br><br>h3. Acceptance Criteria<br>* Eligible users can access and complete the intended workflow from the agreed product surface.<br>* The experience clearly communicates success, failure, and unavailable states.<br>* The implementation respects existing permissions and product conventions.<br>* Existing adjacent workflows continue to work as before.<br>* Integration failures are handled gracefully and do not create misleading or partial user-visible data.<br>* Unauthorized users cannot access or modify protected data.<br><br>h3. Open Questions<br>* Which exact screen, flow, account, or example should QA use for validation?<br>* Are there approved designs, copy, event names, or integration specs to follow?<br>* What is explicitly out of scope for the first implementation pass?<br></div>
+  </details>
+</section>
+<section class="ticket" id="YOBO-781" data-batch="New 50">
+  <div class="ticket-head">
+    <div>
+      <div class="kicker">26 · New 50</div>
+      <h2><a href="https://jira.jetdevs.com/browse/YOBO-781" target="_blank" rel="noopener">YOBO-781</a> Campaign action - Edit &amp; View - do we need to keep both?</h2>
+    </div>
+    <a class="open" href="https://jira.jetdevs.com/browse/YOBO-781" target="_blank" rel="noopener">Open Jira</a>
+  </div>
+  <div class="meta">
+    <span class="badge status">New</span>
+    <span class="badge type">Task</span>
+    <span class="badge assignee">Unassigned</span>
+    <span class="badge component">Merchant Portal</span>
+  </div>
+  <details open>
+    <summary>Description</summary>
+    <div class="desc">h2. Draft PRD: Campaign action - Edit &amp; View - do we need to keep both?<br><br>h3. Problem<br>The ticket requests &quot;Campaign action - Edit &amp; View - do we need to keep both?&quot; in Merchant Portal, but the expected workflow and success criteria were not documented. A PRD-style description is needed so implementation and QA can align on scope.<br><br>h3. Goal<br>Deliver a clear, usable first version of Campaign action - Edit &amp; View - do we need to keep both? for the relevant users in Merchant Portal.<br><br>h3. Target Users<br>* Users working in Merchant Portal<br>* Internal product, support, QA, or operations teams validating this workflow<br><br>h3. Scope<br>* Define the user entry point and expected end-to-end workflow.<br>* Implement the smallest complete version that satisfies the requested behavior.<br>* Handle loading, empty, error, permission, and unavailable states consistently with the existing product.<br>* Preserve existing behavior outside the stated scope.<br>* Validate behavior across list, detail, creation, and follow-up navigation where applicable.<br><br>h3. Acceptance Criteria<br>* Eligible users can access and complete the intended workflow from the agreed product surface.<br>* The experience clearly communicates success, failure, and unavailable states.<br>* The implementation respects existing permissions and product conventions.<br>* Existing adjacent workflows continue to work as before.<br>* Created or updated campaign/plan/offer/message data remains consistent across list and detail views.<br><br>h3. Open Questions<br>* Which exact screen, flow, account, or example should QA use for validation?<br>* Are there approved designs, copy, event names, or integration specs to follow?<br>* What is explicitly out of scope for the first implementation pass?<br></div>
+  </details>
+</section>
+<section class="ticket" id="YOBO-803" data-batch="New 50">
+  <div class="ticket-head">
+    <div>
+      <div class="kicker">27 · New 50</div>
+      <h2><a href="https://jira.jetdevs.com/browse/YOBO-803" target="_blank" rel="noopener">YOBO-803</a> add tags to images for future better image generation</h2>
+    </div>
+    <a class="open" href="https://jira.jetdevs.com/browse/YOBO-803" target="_blank" rel="noopener">Open Jira</a>
+  </div>
+  <div class="meta">
+    <span class="badge status">New</span>
+    <span class="badge type">Task</span>
+    <span class="badge assignee">Unassigned</span>
+    <span class="badge component">Merchant Portal</span>
+  </div>
+  <details open>
+    <summary>Description</summary>
+    <div class="desc">h2. Draft PRD: Add tags to images for future better image generation<br><br>h3. Problem<br>The ticket requests &quot;add tags to images for future better image generation&quot; in Merchant Portal, but the expected workflow and success criteria were not documented. A PRD-style description is needed so implementation and QA can align on scope.<br><br>h3. Goal<br>Deliver a clear, usable first version of Add tags to images for future better image generation for the relevant users in Merchant Portal.<br><br>h3. Target Users<br>* Users working in Merchant Portal<br>* Internal product, support, QA, or operations teams validating this workflow<br><br>h3. Scope<br>* Define the user entry point and expected end-to-end workflow.<br>* Implement the smallest complete version that satisfies the requested behavior.<br>* Handle loading, empty, error, permission, and unavailable states consistently with the existing product.<br>* Preserve existing behavior outside the stated scope.<br><br>h3. Acceptance Criteria<br>* Eligible users can access and complete the intended workflow from the agreed product surface.<br>* The experience clearly communicates success, failure, and unavailable states.<br>* The implementation respects existing permissions and product conventions.<br>* Existing adjacent workflows continue to work as before.<br><br>h3. Open Questions<br>* Which exact screen, flow, account, or example should QA use for validation?<br>* Are there approved designs, copy, event names, or integration specs to follow?<br>* What is explicitly out of scope for the first implementation pass?<br></div>
+  </details>
+</section>
+<section class="ticket" id="YOBO-1905" data-batch="New 50">
+  <div class="ticket-head">
+    <div>
+      <div class="kicker">28 · New 50</div>
+      <h2><a href="https://jira.jetdevs.com/browse/YOBO-1905" target="_blank" rel="noopener">YOBO-1905</a> Big Bro loading issue for Analytics GTM</h2>
+    </div>
+    <a class="open" href="https://jira.jetdevs.com/browse/YOBO-1905" target="_blank" rel="noopener">Open Jira</a>
+  </div>
+  <div class="meta">
+    <span class="badge status">New</span>
+    <span class="badge type">Task</span>
+    <span class="badge assignee">Unassigned</span>
+    <span class="badge component">AI Saas</span> <span class="badge component">Merchant Portal</span>
+  </div>
+  <details open>
+    <summary>Description</summary>
+    <div class="desc">h2. Draft PRD: Big Bro loading issue for Analytics GTM<br><br>h3. Problem<br>The current behavior described by &quot;Big Bro loading issue for Analytics GTM&quot; creates a broken or confusing experience in AI Saas, Merchant Portal. The failure should be reproduced, narrowed to the root cause, and fixed without changing unrelated workflows.<br><br>h3. Goal<br>Restore the expected AI Saas, Merchant Portal behavior and provide clear feedback for any valid blocked state.<br><br>h3. Target Users<br>* Users working in AI Saas, Merchant Portal<br>* Internal product, support, QA, or operations teams validating this workflow<br><br>h3. Scope<br>* Reproduce the issue with exact steps, account/context, and affected screen or API path.<br>* Identify whether the cause is frontend state, backend validation, permissions, integration data, stale cache, or rendering logic.<br>* Fix the confirmed root cause while preserving existing successful behavior.<br>* Add clear user-facing feedback for legitimate blocked or invalid states.<br>* Add or update GTM/analytics events for the agreed impressions, clicks, success states, and failure states.<br>* Exclude sensitive customer, payment, and message content from analytics payloads.<br><br>h3. Acceptance Criteria<br>* The original reported issue can be reproduced before the fix and no longer reproduces after the fix.<br>* Valid users can complete the affected workflow successfully.<br>* Invalid or blocked states show actionable error messaging instead of a confusing failure.<br>* Existing adjacent workflows remain unchanged.<br>* GTM/analytics events fire once per intended action or outcome with approved metadata.<br><br>h3. Open Questions<br>* What are the exact reproduction steps and affected account/environment?<br>* Are there approved designs, copy, event names, or integration specs to follow?<br>* What is explicitly out of scope for the first implementation pass?<br></div>
+  </details>
+</section>
+<section class="ticket" id="YOBO-1178" data-batch="New 50">
+  <div class="ticket-head">
+    <div>
+      <div class="kicker">29 · New 50</div>
+      <h2><a href="https://jira.jetdevs.com/browse/YOBO-1178" target="_blank" rel="noopener">YOBO-1178</a> Check legacy file, pages, functions</h2>
+    </div>
+    <a class="open" href="https://jira.jetdevs.com/browse/YOBO-1178" target="_blank" rel="noopener">Open Jira</a>
+  </div>
+  <div class="meta">
+    <span class="badge status">New</span>
+    <span class="badge type">Task</span>
+    <span class="badge assignee">Unassigned</span>
+    <span class="badge component">Merchant Portal</span>
+  </div>
+  <details open>
+    <summary>Description</summary>
+    <div class="desc">h2. Draft PRD: Check legacy file, pages, functions<br><br>h3. Problem<br>The ticket requests &quot;Check legacy file, pages, functions&quot; in Merchant Portal, but the expected workflow and success criteria were not documented. A PRD-style description is needed so implementation and QA can align on scope.<br><br>h3. Goal<br>Deliver a clear, usable first version of Check legacy file, pages, functions for the relevant users in Merchant Portal.<br><br>h3. Target Users<br>* Users working in Merchant Portal<br>* Internal product, support, QA, or operations teams validating this workflow<br><br>h3. Scope<br>* Define the user entry point and expected end-to-end workflow.<br>* Implement the smallest complete version that satisfies the requested behavior.<br>* Handle loading, empty, error, permission, and unavailable states consistently with the existing product.<br>* Preserve existing behavior outside the stated scope.<br>* Improve layout, copy, hierarchy, interaction states, and responsive behavior where relevant.<br>* Verify downloaded or exported output matches the current in-product content.<br><br>h3. Acceptance Criteria<br>* Eligible users can access and complete the intended workflow from the agreed product surface.<br>* The experience clearly communicates success, failure, and unavailable states.<br>* The implementation respects existing permissions and product conventions.<br>* Existing adjacent workflows continue to work as before.<br>* The updated UI is readable, clickable, and stable across supported desktop and mobile widths.<br>* Downloaded output is complete, correctly formatted, and matches the source content.<br><br>h3. Open Questions<br>* Which exact screen, flow, account, or example should QA use for validation?<br>* Are there approved designs, copy, event names, or integration specs to follow?<br>* What is explicitly out of scope for the first implementation pass?<br></div>
+  </details>
+</section>
+<section class="ticket" id="YOBO-1391" data-batch="New 50">
+  <div class="ticket-head">
+    <div>
+      <div class="kicker">30 · New 50</div>
+      <h2><a href="https://jira.jetdevs.com/browse/YOBO-1391" target="_blank" rel="noopener">YOBO-1391</a> n8n - agent chat for more merchants</h2>
+    </div>
+    <a class="open" href="https://jira.jetdevs.com/browse/YOBO-1391" target="_blank" rel="noopener">Open Jira</a>
+  </div>
+  <div class="meta">
+    <span class="badge status">New</span>
+    <span class="badge type">Task</span>
+    <span class="badge assignee">Unassigned</span>
+    <span class="badge component">n8n</span>
+  </div>
+  <details open>
+    <summary>Description</summary>
+    <div class="desc">h2. Draft PRD: N8n - agent chat for more merchants<br><br>h3. Problem<br>The ticket requests &quot;n8n - agent chat for more merchants&quot; in n8n, but the expected workflow and success criteria were not documented. A PRD-style description is needed so implementation and QA can align on scope.<br><br>h3. Goal<br>Deliver a clear, usable first version of N8n - agent chat for more merchants for the relevant users in n8n.<br><br>h3. Target Users<br>* Users working in n8n<br>* Internal product, support, QA, or operations teams validating this workflow<br><br>h3. Scope<br>* Define the user entry point and expected end-to-end workflow.<br>* Implement the smallest complete version that satisfies the requested behavior.<br>* Handle loading, empty, error, permission, and unavailable states consistently with the existing product.<br>* Preserve existing behavior outside the stated scope.<br>* Validate integration/API behavior including authentication, retries, stale data, and partial failure handling.<br><br>h3. Acceptance Criteria<br>* Eligible users can access and complete the intended workflow from the agreed product surface.<br>* The experience clearly communicates success, failure, and unavailable states.<br>* The implementation respects existing permissions and product conventions.<br>* Existing adjacent workflows continue to work as before.<br>* Integration failures are handled gracefully and do not create misleading or partial user-visible data.<br><br>h3. Open Questions<br>* Which exact screen, flow, account, or example should QA use for validation?<br>* Are there approved designs, copy, event names, or integration specs to follow?<br>* What is explicitly out of scope for the first implementation pass?<br></div>
+  </details>
+</section>
+<section class="ticket" id="YOBO-1984" data-batch="New 50">
+  <div class="ticket-head">
+    <div>
+      <div class="kicker">31 · New 50</div>
+      <h2><a href="https://jira.jetdevs.com/browse/YOBO-1984" target="_blank" rel="noopener">YOBO-1984</a> Brand DNA Support Paste to auto fill in fields GTM</h2>
+    </div>
+    <a class="open" href="https://jira.jetdevs.com/browse/YOBO-1984" target="_blank" rel="noopener">Open Jira</a>
+  </div>
+  <div class="meta">
+    <span class="badge status">New</span>
+    <span class="badge type">Task</span>
+    <span class="badge assignee">Unassigned</span>
+    <span class="badge component">Merchant Portal</span>
+  </div>
+  <details open>
+    <summary>Description</summary>
+    <div class="desc">h2. Draft PRD: Brand DNA Support Paste to auto fill in fields GTM<br><br>h3. Problem<br>The ticket requests &quot;Brand DNA Support Paste to auto fill in fields GTM&quot; in Merchant Portal, but the expected workflow and success criteria were not documented. A PRD-style description is needed so implementation and QA can align on scope.<br><br>h3. Goal<br>Deliver a clear, usable first version of Brand DNA Support Paste to auto fill in fields GTM for the relevant users in Merchant Portal.<br><br>h3. Target Users<br>* Users working in Merchant Portal<br>* Internal product, support, QA, or operations teams validating this workflow<br><br>h3. Scope<br>* Define the user entry point and expected end-to-end workflow.<br>* Implement the smallest complete version that satisfies the requested behavior.<br>* Handle loading, empty, error, permission, and unavailable states consistently with the existing product.<br>* Preserve existing behavior outside the stated scope.<br>* Add or update GTM/analytics events for the agreed impressions, clicks, success states, and failure states.<br>* Exclude sensitive customer, payment, and message content from analytics payloads.<br>* Verify downloaded or exported output matches the current in-product content.<br><br>h3. Acceptance Criteria<br>* Eligible users can access and complete the intended workflow from the agreed product surface.<br>* The experience clearly communicates success, failure, and unavailable states.<br>* The implementation respects existing permissions and product conventions.<br>* Existing adjacent workflows continue to work as before.<br>* GTM/analytics events fire once per intended action or outcome with approved metadata.<br>* Downloaded output is complete, correctly formatted, and matches the source content.<br><br>h3. Open Questions<br>* Which exact screen, flow, account, or example should QA use for validation?<br>* Are there approved designs, copy, event names, or integration specs to follow?<br>* What is explicitly out of scope for the first implementation pass?<br></div>
+  </details>
+</section>
+<section class="ticket" id="YOBO-2287" data-batch="New 50">
+  <div class="ticket-head">
+    <div>
+      <div class="kicker">32 · New 50</div>
+      <h2><a href="https://jira.jetdevs.com/browse/YOBO-2287" target="_blank" rel="noopener">YOBO-2287</a> filter out email campaign message for the workflow</h2>
+    </div>
+    <a class="open" href="https://jira.jetdevs.com/browse/YOBO-2287" target="_blank" rel="noopener">Open Jira</a>
+  </div>
+  <div class="meta">
+    <span class="badge status">New</span>
+    <span class="badge type">Task</span>
+    <span class="badge assignee">Unassigned</span>
+    <span class="badge component">Merchant Portal</span>
+  </div>
+  <details open>
+    <summary>Description</summary>
+    <div class="desc">h2. Draft PRD: Filter out email campaign message for the workflow<br><br>h3. Problem<br>The ticket requests &quot;filter out email campaign message for the workflow&quot; in Merchant Portal, but the expected workflow and success criteria were not documented. A PRD-style description is needed so implementation and QA can align on scope.<br><br>h3. Goal<br>Deliver a clear, usable first version of Filter out email campaign message for the workflow for the relevant users in Merchant Portal.<br><br>h3. Target Users<br>* Users working in Merchant Portal<br>* Internal product, support, QA, or operations teams validating this workflow<br><br>h3. Scope<br>* Define the user entry point and expected end-to-end workflow.<br>* Implement the smallest complete version that satisfies the requested behavior.<br>* Handle loading, empty, error, permission, and unavailable states consistently with the existing product.<br>* Preserve existing behavior outside the stated scope.<br>* Validate behavior across list, detail, creation, and follow-up navigation where applicable.<br><br>h3. Acceptance Criteria<br>* Eligible users can access and complete the intended workflow from the agreed product surface.<br>* The experience clearly communicates success, failure, and unavailable states.<br>* The implementation respects existing permissions and product conventions.<br>* Existing adjacent workflows continue to work as before.<br>* Created or updated campaign/plan/offer/message data remains consistent across list and detail views.<br><br>h3. Open Questions<br>* Which exact screen, flow, account, or example should QA use for validation?<br>* Are there approved designs, copy, event names, or integration specs to follow?<br>* What is explicitly out of scope for the first implementation pass?<br></div>
+  </details>
+</section>
+<section class="ticket" id="YOBO-1410" data-batch="New 50">
+  <div class="ticket-head">
+    <div>
+      <div class="kicker">33 · New 50</div>
+      <h2><a href="https://jira.jetdevs.com/browse/YOBO-1410" target="_blank" rel="noopener">YOBO-1410</a> Workflow readiness for GTM</h2>
+    </div>
+    <a class="open" href="https://jira.jetdevs.com/browse/YOBO-1410" target="_blank" rel="noopener">Open Jira</a>
+  </div>
+  <div class="meta">
+    <span class="badge status">New</span>
+    <span class="badge type">Task</span>
+    <span class="badge assignee">Unassigned</span>
+    <span class="badge component">Merchant Portal</span>
+  </div>
+  <details open>
+    <summary>Description</summary>
+    <div class="desc">h2. Draft PRD: Workflow readiness for GTM<br><br>h3. Problem<br>The ticket requests &quot;Workflow readiness for GTM&quot; in Merchant Portal, but the expected workflow and success criteria were not documented. A PRD-style description is needed so implementation and QA can align on scope.<br><br>h3. Goal<br>Deliver a clear, usable first version of Workflow readiness for GTM for the relevant users in Merchant Portal.<br><br>h3. Target Users<br>* Users working in Merchant Portal<br>* Internal product, support, QA, or operations teams validating this workflow<br><br>h3. Scope<br>* Define the user entry point and expected end-to-end workflow.<br>* Implement the smallest complete version that satisfies the requested behavior.<br>* Handle loading, empty, error, permission, and unavailable states consistently with the existing product.<br>* Preserve existing behavior outside the stated scope.<br>* Add or update GTM/analytics events for the agreed impressions, clicks, success states, and failure states.<br>* Exclude sensitive customer, payment, and message content from analytics payloads.<br><br>h3. Acceptance Criteria<br>* Eligible users can access and complete the intended workflow from the agreed product surface.<br>* The experience clearly communicates success, failure, and unavailable states.<br>* The implementation respects existing permissions and product conventions.<br>* Existing adjacent workflows continue to work as before.<br>* GTM/analytics events fire once per intended action or outcome with approved metadata.<br><br>h3. Open Questions<br>* Which exact screen, flow, account, or example should QA use for validation?<br>* Are there approved designs, copy, event names, or integration specs to follow?<br>* What is explicitly out of scope for the first implementation pass?<br></div>
+  </details>
+</section>
+<section class="ticket" id="YOBO-1694" data-batch="New 50">
+  <div class="ticket-head">
+    <div>
+      <div class="kicker">34 · New 50</div>
+      <h2><a href="https://jira.jetdevs.com/browse/YOBO-1694" target="_blank" rel="noopener">YOBO-1694</a> GTM 404 page missing GTM theme</h2>
+    </div>
+    <a class="open" href="https://jira.jetdevs.com/browse/YOBO-1694" target="_blank" rel="noopener">Open Jira</a>
+  </div>
+  <div class="meta">
+    <span class="badge status">New</span>
+    <span class="badge type">Task</span>
+    <span class="badge assignee">Unassigned</span>
+    <span class="badge component">Merchant Portal</span>
+  </div>
+  <details open>
+    <summary>Description</summary>
+    <div class="desc">h2. Draft PRD: GTM 404 page missing GTM theme<br><br>h3. Problem<br>The ticket requests &quot;GTM 404 page missing GTM theme&quot; in Merchant Portal, but the expected workflow and success criteria were not documented. A PRD-style description is needed so implementation and QA can align on scope.<br><br>h3. Goal<br>Deliver a clear, usable first version of GTM 404 page missing GTM theme for the relevant users in Merchant Portal.<br><br>h3. Target Users<br>* Users working in Merchant Portal<br>* Internal product, support, QA, or operations teams validating this workflow<br><br>h3. Scope<br>* Define the user entry point and expected end-to-end workflow.<br>* Implement the smallest complete version that satisfies the requested behavior.<br>* Handle loading, empty, error, permission, and unavailable states consistently with the existing product.<br>* Preserve existing behavior outside the stated scope.<br>* Add or update GTM/analytics events for the agreed impressions, clicks, success states, and failure states.<br>* Exclude sensitive customer, payment, and message content from analytics payloads.<br>* Improve layout, copy, hierarchy, interaction states, and responsive behavior where relevant.<br><br>h3. Acceptance Criteria<br>* Eligible users can access and complete the intended workflow from the agreed product surface.<br>* The experience clearly communicates success, failure, and unavailable states.<br>* The implementation respects existing permissions and product conventions.<br>* Existing adjacent workflows continue to work as before.<br>* GTM/analytics events fire once per intended action or outcome with approved metadata.<br>* The updated UI is readable, clickable, and stable across supported desktop and mobile widths.<br><br>h3. Open Questions<br>* Which exact screen, flow, account, or example should QA use for validation?<br>* Are there approved designs, copy, event names, or integration specs to follow?<br>* What is explicitly out of scope for the first implementation pass?<br></div>
+  </details>
+</section>
+<section class="ticket" id="YOBO-1527" data-batch="New 50">
+  <div class="ticket-head">
+    <div>
+      <div class="kicker">35 · New 50</div>
+      <h2><a href="https://jira.jetdevs.com/browse/YOBO-1527" target="_blank" rel="noopener">YOBO-1527</a> GTM Pressure test for CRM</h2>
+    </div>
+    <a class="open" href="https://jira.jetdevs.com/browse/YOBO-1527" target="_blank" rel="noopener">Open Jira</a>
+  </div>
+  <div class="meta">
+    <span class="badge status">New</span>
+    <span class="badge type">Task</span>
+    <span class="badge assignee">Unassigned</span>
+    <span class="badge component">CRM</span>
+  </div>
+  <details open>
+    <summary>Description</summary>
+    <div class="desc">h2. Draft PRD: GTM Pressure test for CRM<br><br>h3. Problem<br>The ticket requests &quot;GTM Pressure test for CRM&quot; in CRM, but the expected workflow and success criteria were not documented. A PRD-style description is needed so implementation and QA can align on scope.<br><br>h3. Goal<br>Deliver a clear, usable first version of GTM Pressure test for CRM for the relevant users in CRM.<br><br>h3. Target Users<br>* Users working in CRM<br>* Internal product, support, QA, or operations teams validating this workflow<br><br>h3. Scope<br>* Define the user entry point and expected end-to-end workflow.<br>* Implement the smallest complete version that satisfies the requested behavior.<br>* Handle loading, empty, error, permission, and unavailable states consistently with the existing product.<br>* Preserve existing behavior outside the stated scope.<br>* Add or update GTM/analytics events for the agreed impressions, clicks, success states, and failure states.<br>* Exclude sensitive customer, payment, and message content from analytics payloads.<br><br>h3. Acceptance Criteria<br>* Eligible users can access and complete the intended workflow from the agreed product surface.<br>* The experience clearly communicates success, failure, and unavailable states.<br>* The implementation respects existing permissions and product conventions.<br>* Existing adjacent workflows continue to work as before.<br>* GTM/analytics events fire once per intended action or outcome with approved metadata.<br><br>h3. Open Questions<br>* Which exact screen, flow, account, or example should QA use for validation?<br>* Are there approved designs, copy, event names, or integration specs to follow?<br>* What is explicitly out of scope for the first implementation pass?<br></div>
+  </details>
+</section>
+<section class="ticket" id="YOBO-916" data-batch="New 50">
+  <div class="ticket-head">
+    <div>
+      <div class="kicker">36 · New 50</div>
+      <h2><a href="https://jira.jetdevs.com/browse/YOBO-916" target="_blank" rel="noopener">YOBO-916</a> plan generation use the correct segments</h2>
+    </div>
+    <a class="open" href="https://jira.jetdevs.com/browse/YOBO-916" target="_blank" rel="noopener">Open Jira</a>
+  </div>
+  <div class="meta">
+    <span class="badge status">New</span>
+    <span class="badge type">Task</span>
+    <span class="badge assignee">Unassigned</span>
+    <span class="badge component">Merchant Portal</span>
+  </div>
+  <details open>
+    <summary>Description</summary>
+    <div class="desc">h2. Draft PRD: Plan generation use the correct segments<br><br>h3. Problem<br>The ticket requests &quot;plan generation use the correct segments&quot; in Merchant Portal, but the expected workflow and success criteria were not documented. A PRD-style description is needed so implementation and QA can align on scope.<br><br>h3. Goal<br>Deliver a clear, usable first version of Plan generation use the correct segments for the relevant users in Merchant Portal.<br><br>h3. Target Users<br>* Users working in Merchant Portal<br>* Internal product, support, QA, or operations teams validating this workflow<br><br>h3. Scope<br>* Define the user entry point and expected end-to-end workflow.<br>* Implement the smallest complete version that satisfies the requested behavior.<br>* Handle loading, empty, error, permission, and unavailable states consistently with the existing product.<br>* Preserve existing behavior outside the stated scope.<br>* Validate behavior across list, detail, creation, and follow-up navigation where applicable.<br><br>h3. Acceptance Criteria<br>* Eligible users can access and complete the intended workflow from the agreed product surface.<br>* The experience clearly communicates success, failure, and unavailable states.<br>* The implementation respects existing permissions and product conventions.<br>* Existing adjacent workflows continue to work as before.<br>* Created or updated campaign/plan/offer/message data remains consistent across list and detail views.<br><br>h3. Open Questions<br>* Which exact screen, flow, account, or example should QA use for validation?<br>* Are there approved designs, copy, event names, or integration specs to follow?<br>* What is explicitly out of scope for the first implementation pass?<br></div>
+  </details>
+</section>
+<section class="ticket" id="YOBO-1445" data-batch="New 50">
+  <div class="ticket-head">
+    <div>
+      <div class="kicker">37 · New 50</div>
+      <h2><a href="https://jira.jetdevs.com/browse/YOBO-1445" target="_blank" rel="noopener">YOBO-1445</a> Merchant portal AI Agent</h2>
+    </div>
+    <a class="open" href="https://jira.jetdevs.com/browse/YOBO-1445" target="_blank" rel="noopener">Open Jira</a>
+  </div>
+  <div class="meta">
+    <span class="badge status">New</span>
+    <span class="badge type">Task</span>
+    <span class="badge assignee">Unassigned</span>
+    <span class="badge component">Merchant Portal</span>
+  </div>
+  <details open>
+    <summary>Description</summary>
+    <div class="desc">h2. Draft PRD: Merchant portal AI Agent<br><br>h3. Problem<br>The ticket requests &quot;Merchant portal AI Agent&quot; in Merchant Portal, but the expected workflow and success criteria were not documented. A PRD-style description is needed so implementation and QA can align on scope.<br><br>h3. Goal<br>Deliver a clear, usable first version of Merchant portal AI Agent for the relevant users in Merchant Portal.<br><br>h3. Target Users<br>* Users working in Merchant Portal<br>* Internal product, support, QA, or operations teams validating this workflow<br><br>h3. Scope<br>* Define the user entry point and expected end-to-end workflow.<br>* Implement the smallest complete version that satisfies the requested behavior.<br>* Handle loading, empty, error, permission, and unavailable states consistently with the existing product.<br>* Preserve existing behavior outside the stated scope.<br><br>h3. Acceptance Criteria<br>* Eligible users can access and complete the intended workflow from the agreed product surface.<br>* The experience clearly communicates success, failure, and unavailable states.<br>* The implementation respects existing permissions and product conventions.<br>* Existing adjacent workflows continue to work as before.<br><br>h3. Open Questions<br>* Which exact screen, flow, account, or example should QA use for validation?<br>* Are there approved designs, copy, event names, or integration specs to follow?<br>* What is explicitly out of scope for the first implementation pass?<br></div>
+  </details>
+</section>
+<section class="ticket" id="YOBO-1090" data-batch="New 50">
+  <div class="ticket-head">
+    <div>
+      <div class="kicker">38 · New 50</div>
+      <h2><a href="https://jira.jetdevs.com/browse/YOBO-1090" target="_blank" rel="noopener">YOBO-1090</a> Once Synced e.g. product data, allow edit to sync back to e.g. shopify</h2>
+    </div>
+    <a class="open" href="https://jira.jetdevs.com/browse/YOBO-1090" target="_blank" rel="noopener">Open Jira</a>
+  </div>
+  <div class="meta">
+    <span class="badge status">New</span>
+    <span class="badge type">Task</span>
+    <span class="badge assignee">Unassigned</span>
+    <span class="badge component">Merchant Portal</span>
+  </div>
+  <details open>
+    <summary>Description</summary>
+    <div class="desc">h2. Draft PRD: Once Synced e.g. product data, allow edit to sync back to e.g. shopify<br><br>h3. Problem<br>The ticket requests &quot;Once Synced e.g. product data, allow edit to sync back to e.g. shopify&quot; in Merchant Portal, but the expected workflow and success criteria were not documented. A PRD-style description is needed so implementation and QA can align on scope.<br><br>h3. Goal<br>Deliver a clear, usable first version of Once Synced e.g. product data, allow edit to sync back to e.g. shopify for the relevant users in Merchant Portal.<br><br>h3. Target Users<br>* Users working in Merchant Portal<br>* Internal product, support, QA, or operations teams validating this workflow<br><br>h3. Scope<br>* Define the user entry point and expected end-to-end workflow.<br>* Implement the smallest complete version that satisfies the requested behavior.<br>* Handle loading, empty, error, permission, and unavailable states consistently with the existing product.<br>* Preserve existing behavior outside the stated scope.<br>* Validate integration/API behavior including authentication, retries, stale data, and partial failure handling.<br><br>h3. Acceptance Criteria<br>* Eligible users can access and complete the intended workflow from the agreed product surface.<br>* The experience clearly communicates success, failure, and unavailable states.<br>* The implementation respects existing permissions and product conventions.<br>* Existing adjacent workflows continue to work as before.<br>* Integration failures are handled gracefully and do not create misleading or partial user-visible data.<br><br>h3. Open Questions<br>* Which exact screen, flow, account, or example should QA use for validation?<br>* Are there approved designs, copy, event names, or integration specs to follow?<br>* What is explicitly out of scope for the first implementation pass?<br></div>
+  </details>
+</section>
+<section class="ticket" id="YOBO-1156" data-batch="New 50">
+  <div class="ticket-head">
+    <div>
+      <div class="kicker">39 · New 50</div>
+      <h2><a href="https://jira.jetdevs.com/browse/YOBO-1156" target="_blank" rel="noopener">YOBO-1156</a> Easy way to upload logo from the asset library</h2>
+    </div>
+    <a class="open" href="https://jira.jetdevs.com/browse/YOBO-1156" target="_blank" rel="noopener">Open Jira</a>
+  </div>
+  <div class="meta">
+    <span class="badge status">New</span>
+    <span class="badge type">Task</span>
+    <span class="badge assignee">Unassigned</span>
+    <span class="badge component">Merchant Portal</span>
+  </div>
+  <details open>
+    <summary>Description</summary>
+    <div class="desc">h2. Draft PRD: Easy way to upload logo from the asset library<br><br>h3. Problem<br>The ticket requests &quot;Easy way to upload logo from the asset library&quot; in Merchant Portal, but the expected workflow and success criteria were not documented. A PRD-style description is needed so implementation and QA can align on scope.<br><br>h3. Goal<br>Deliver a clear, usable first version of Easy way to upload logo from the asset library for the relevant users in Merchant Portal.<br><br>h3. Target Users<br>* Users working in Merchant Portal<br>* Internal product, support, QA, or operations teams validating this workflow<br><br>h3. Scope<br>* Define the user entry point and expected end-to-end workflow.<br>* Implement the smallest complete version that satisfies the requested behavior.<br>* Handle loading, empty, error, permission, and unavailable states consistently with the existing product.<br>* Preserve existing behavior outside the stated scope.<br>* Respect WhatsApp account, template, opt-in, and provider constraints and surface provider errors clearly.<br><br>h3. Acceptance Criteria<br>* Eligible users can access and complete the intended workflow from the agreed product surface.<br>* The experience clearly communicates success, failure, and unavailable states.<br>* The implementation respects existing permissions and product conventions.<br>* Existing adjacent workflows continue to work as before.<br>* WhatsApp-specific blocked states are shown with clear next steps.<br><br>h3. Open Questions<br>* Which exact screen, flow, account, or example should QA use for validation?<br>* Are there approved designs, copy, event names, or integration specs to follow?<br>* What is explicitly out of scope for the first implementation pass?<br></div>
+  </details>
+</section>
+<section class="ticket" id="YOBO-1118" data-batch="New 50">
+  <div class="ticket-head">
+    <div>
+      <div class="kicker">40 · New 50</div>
+      <h2><a href="https://jira.jetdevs.com/browse/YOBO-1118" target="_blank" rel="noopener">YOBO-1118</a> Pass business description to Plan Image Generation</h2>
+    </div>
+    <a class="open" href="https://jira.jetdevs.com/browse/YOBO-1118" target="_blank" rel="noopener">Open Jira</a>
+  </div>
+  <div class="meta">
+    <span class="badge status">New</span>
+    <span class="badge type">Task</span>
+    <span class="badge assignee">Unassigned</span>
+    <span class="badge component">Merchant Portal</span>
+  </div>
+  <details open>
+    <summary>Description</summary>
+    <div class="desc">h2. Draft PRD: Pass business description to Plan Image Generation<br><br>h3. Problem<br>The ticket requests &quot;Pass business description to Plan Image Generation&quot; in Merchant Portal, but the expected workflow and success criteria were not documented. A PRD-style description is needed so implementation and QA can align on scope.<br><br>h3. Goal<br>Deliver a clear, usable first version of Pass business description to Plan Image Generation for the relevant users in Merchant Portal.<br><br>h3. Target Users<br>* Users working in Merchant Portal<br>* Internal product, support, QA, or operations teams validating this workflow<br><br>h3. Scope<br>* Define the user entry point and expected end-to-end workflow.<br>* Implement the smallest complete version that satisfies the requested behavior.<br>* Handle loading, empty, error, permission, and unavailable states consistently with the existing product.<br>* Preserve existing behavior outside the stated scope.<br>* Validate behavior across list, detail, creation, and follow-up navigation where applicable.<br><br>h3. Acceptance Criteria<br>* Eligible users can access and complete the intended workflow from the agreed product surface.<br>* The experience clearly communicates success, failure, and unavailable states.<br>* The implementation respects existing permissions and product conventions.<br>* Existing adjacent workflows continue to work as before.<br>* Created or updated campaign/plan/offer/message data remains consistent across list and detail views.<br><br>h3. Open Questions<br>* Which exact screen, flow, account, or example should QA use for validation?<br>* Are there approved designs, copy, event names, or integration specs to follow?<br>* What is explicitly out of scope for the first implementation pass?<br></div>
+  </details>
+</section>
+<section class="ticket" id="YOBO-1613" data-batch="New 50">
+  <div class="ticket-head">
+    <div>
+      <div class="kicker">41 · New 50</div>
+      <h2><a href="https://jira.jetdevs.com/browse/YOBO-1613" target="_blank" rel="noopener">YOBO-1613</a> GTM Backend error message localization</h2>
+    </div>
+    <a class="open" href="https://jira.jetdevs.com/browse/YOBO-1613" target="_blank" rel="noopener">Open Jira</a>
+  </div>
+  <div class="meta">
+    <span class="badge status">New</span>
+    <span class="badge type">Task</span>
+    <span class="badge assignee">Unassigned</span>
+    <span class="badge component">Merchant Portal</span>
+  </div>
+  <details open>
+    <summary>Description</summary>
+    <div class="desc">h2. Draft PRD: GTM Backend error message localization<br><br>h3. Problem<br>The current behavior described by &quot;GTM Backend error message localization&quot; creates a broken or confusing experience in Merchant Portal. The failure should be reproduced, narrowed to the root cause, and fixed without changing unrelated workflows.<br><br>h3. Goal<br>Restore the expected Merchant Portal behavior and provide clear feedback for any valid blocked state.<br><br>h3. Target Users<br>* Users working in Merchant Portal<br>* Internal product, support, QA, or operations teams validating this workflow<br><br>h3. Scope<br>* Reproduce the issue with exact steps, account/context, and affected screen or API path.<br>* Identify whether the cause is frontend state, backend validation, permissions, integration data, stale cache, or rendering logic.<br>* Fix the confirmed root cause while preserving existing successful behavior.<br>* Add clear user-facing feedback for legitimate blocked or invalid states.<br>* Add or update GTM/analytics events for the agreed impressions, clicks, success states, and failure states.<br>* Exclude sensitive customer, payment, and message content from analytics payloads.<br>* Validate behavior across list, detail, creation, and follow-up navigation where applicable.<br>* Support localization behavior using existing language and translation patterns.<br><br>h3. Acceptance Criteria<br>* The original reported issue can be reproduced before the fix and no longer reproduces after the fix.<br>* Valid users can complete the affected workflow successfully.<br>* Invalid or blocked states show actionable error messaging instead of a confusing failure.<br>* Existing adjacent workflows remain unchanged.<br>* GTM/analytics events fire once per intended action or outcome with approved metadata.<br>* Created or updated campaign/plan/offer/message data remains consistent across list and detail views.<br>* Language-specific content renders correctly without fallback text leaking to users.<br><br>h3. Open Questions<br>* What are the exact reproduction steps and affected account/environment?<br>* Are there approved designs, copy, event names, or integration specs to follow?<br>* What is explicitly out of scope for the first implementation pass?<br></div>
+  </details>
+</section>
+<section class="ticket" id="YOBO-1736" data-batch="New 50">
+  <div class="ticket-head">
+    <div>
+      <div class="kicker">42 · New 50</div>
+      <h2><a href="https://jira.jetdevs.com/browse/YOBO-1736" target="_blank" rel="noopener">YOBO-1736</a> [bug] GTM onboarding Download brand DNA - content not the same</h2>
+    </div>
+    <a class="open" href="https://jira.jetdevs.com/browse/YOBO-1736" target="_blank" rel="noopener">Open Jira</a>
+  </div>
+  <div class="meta">
+    <span class="badge status">New</span>
+    <span class="badge type">Task</span>
+    <span class="badge assignee">Unassigned</span>
+    <span class="badge component">Merchant Portal</span>
+  </div>
+  <details open>
+    <summary>Description</summary>
+    <div class="desc">h2. Draft PRD: GTM onboarding Download brand DNA - content not the same<br><br>h3. Problem<br>The current behavior described by &quot;[bug] GTM onboarding Download brand DNA - content not the same&quot; creates a broken or confusing experience in Merchant Portal. The failure should be reproduced, narrowed to the root cause, and fixed without changing unrelated workflows.<br><br>h3. Goal<br>Restore the expected Merchant Portal behavior and provide clear feedback for any valid blocked state.<br><br>h3. Target Users<br>* Users working in Merchant Portal<br>* Internal product, support, QA, or operations teams validating this workflow<br><br>h3. Scope<br>* Reproduce the issue with exact steps, account/context, and affected screen or API path.<br>* Identify whether the cause is frontend state, backend validation, permissions, integration data, stale cache, or rendering logic.<br>* Fix the confirmed root cause while preserving existing successful behavior.<br>* Add clear user-facing feedback for legitimate blocked or invalid states.<br>* Add or update GTM/analytics events for the agreed impressions, clicks, success states, and failure states.<br>* Exclude sensitive customer, payment, and message content from analytics payloads.<br>* Verify downloaded or exported output matches the current in-product content.<br><br>h3. Acceptance Criteria<br>* The original reported issue can be reproduced before the fix and no longer reproduces after the fix.<br>* Valid users can complete the affected workflow successfully.<br>* Invalid or blocked states show actionable error messaging instead of a confusing failure.<br>* Existing adjacent workflows remain unchanged.<br>* GTM/analytics events fire once per intended action or outcome with approved metadata.<br>* Downloaded output is complete, correctly formatted, and matches the source content.<br><br>h3. Open Questions<br>* What are the exact reproduction steps and affected account/environment?<br>* Are there approved designs, copy, event names, or integration specs to follow?<br>* What is explicitly out of scope for the first implementation pass?<br></div>
+  </details>
+</section>
+<section class="ticket" id="YOBO-1154" data-batch="New 50">
+  <div class="ticket-head">
+    <div>
+      <div class="kicker">43 · New 50</div>
+      <h2><a href="https://jira.jetdevs.com/browse/YOBO-1154" target="_blank" rel="noopener">YOBO-1154</a> [Bug] asset library refreshing issue when new image is generated</h2>
+    </div>
+    <a class="open" href="https://jira.jetdevs.com/browse/YOBO-1154" target="_blank" rel="noopener">Open Jira</a>
+  </div>
+  <div class="meta">
+    <span class="badge status">New</span>
+    <span class="badge type">Task</span>
+    <span class="badge assignee">Unassigned</span>
+    <span class="badge component">Merchant Portal</span>
+  </div>
+  <details open>
+    <summary>Description</summary>
+    <div class="desc">h2. Draft PRD: Asset library refreshing issue when new image is generated<br><br>h3. Problem<br>The current behavior described by &quot;[Bug] asset library refreshing issue when new image is generated&quot; creates a broken or confusing experience in Merchant Portal. The failure should be reproduced, narrowed to the root cause, and fixed without changing unrelated workflows.<br><br>h3. Goal<br>Restore the expected Merchant Portal behavior and provide clear feedback for any valid blocked state.<br><br>h3. Target Users<br>* Users working in Merchant Portal<br>* Internal product, support, QA, or operations teams validating this workflow<br><br>h3. Scope<br>* Reproduce the issue with exact steps, account/context, and affected screen or API path.<br>* Identify whether the cause is frontend state, backend validation, permissions, integration data, stale cache, or rendering logic.<br>* Fix the confirmed root cause while preserving existing successful behavior.<br>* Add clear user-facing feedback for legitimate blocked or invalid states.<br><br>h3. Acceptance Criteria<br>* The original reported issue can be reproduced before the fix and no longer reproduces after the fix.<br>* Valid users can complete the affected workflow successfully.<br>* Invalid or blocked states show actionable error messaging instead of a confusing failure.<br>* Existing adjacent workflows remain unchanged.<br><br>h3. Open Questions<br>* What are the exact reproduction steps and affected account/environment?<br>* Are there approved designs, copy, event names, or integration specs to follow?<br>* What is explicitly out of scope for the first implementation pass?<br></div>
+  </details>
+</section>
+<section class="ticket" id="YOBO-2657" data-batch="New 50">
+  <div class="ticket-head">
+    <div>
+      <div class="kicker">44 · New 50</div>
+      <h2><a href="https://jira.jetdevs.com/browse/YOBO-2657" target="_blank" rel="noopener">YOBO-2657</a> Hide Regenerate for the pending Growth audit pages</h2>
+    </div>
+    <a class="open" href="https://jira.jetdevs.com/browse/YOBO-2657" target="_blank" rel="noopener">Open Jira</a>
+  </div>
+  <div class="meta">
+    <span class="badge status">New</span>
+    <span class="badge type">Task</span>
+    <span class="badge assignee">Unassigned</span>
+    <span class="badge component">CRM</span>
+  </div>
+  <details open>
+    <summary>Description</summary>
+    <div class="desc">h2. Draft PRD: Hide Regenerate for the pending Growth audit pages<br><br>h3. Problem<br>The ticket requests &quot;Hide Regenerate for the pending Growth audit pages&quot; in CRM, but the expected workflow and success criteria were not documented. A PRD-style description is needed so implementation and QA can align on scope.<br><br>h3. Goal<br>Deliver a clear, usable first version of Hide Regenerate for the pending Growth audit pages for the relevant users in CRM.<br><br>h3. Target Users<br>* Users working in CRM<br>* Internal product, support, QA, or operations teams validating this workflow<br><br>h3. Scope<br>* Define the user entry point and expected end-to-end workflow.<br>* Implement the smallest complete version that satisfies the requested behavior.<br>* Handle loading, empty, error, permission, and unavailable states consistently with the existing product.<br>* Preserve existing behavior outside the stated scope.<br>* Improve layout, copy, hierarchy, interaction states, and responsive behavior where relevant.<br><br>h3. Acceptance Criteria<br>* Eligible users can access and complete the intended workflow from the agreed product surface.<br>* The experience clearly communicates success, failure, and unavailable states.<br>* The implementation respects existing permissions and product conventions.<br>* Existing adjacent workflows continue to work as before.<br>* The updated UI is readable, clickable, and stable across supported desktop and mobile widths.<br><br>h3. Open Questions<br>* Which exact screen, flow, account, or example should QA use for validation?<br>* Are there approved designs, copy, event names, or integration specs to follow?<br>* What is explicitly out of scope for the first implementation pass?<br></div>
+  </details>
+</section>
+<section class="ticket" id="YOBO-861" data-batch="New 50">
+  <div class="ticket-head">
+    <div>
+      <div class="kicker">45 · New 50</div>
+      <h2><a href="https://jira.jetdevs.com/browse/YOBO-861" target="_blank" rel="noopener">YOBO-861</a> Social AI Agent</h2>
+    </div>
+    <a class="open" href="https://jira.jetdevs.com/browse/YOBO-861" target="_blank" rel="noopener">Open Jira</a>
+  </div>
+  <div class="meta">
+    <span class="badge status">New</span>
+    <span class="badge type">Task</span>
+    <span class="badge assignee">Unassigned</span>
+    <span class="badge component">Merchant Portal</span>
+  </div>
+  <details open>
+    <summary>Description</summary>
+    <div class="desc">h2. Draft PRD: Social AI Agent<br><br>h3. Problem<br>The ticket requests &quot;Social AI Agent&quot; in Merchant Portal, but the expected workflow and success criteria were not documented. A PRD-style description is needed so implementation and QA can align on scope.<br><br>h3. Goal<br>Deliver a clear, usable first version of Social AI Agent for the relevant users in Merchant Portal.<br><br>h3. Target Users<br>* Users working in Merchant Portal<br>* Internal product, support, QA, or operations teams validating this workflow<br><br>h3. Scope<br>* Define the user entry point and expected end-to-end workflow.<br>* Implement the smallest complete version that satisfies the requested behavior.<br>* Handle loading, empty, error, permission, and unavailable states consistently with the existing product.<br>* Preserve existing behavior outside the stated scope.<br><br>h3. Acceptance Criteria<br>* Eligible users can access and complete the intended workflow from the agreed product surface.<br>* The experience clearly communicates success, failure, and unavailable states.<br>* The implementation respects existing permissions and product conventions.<br>* Existing adjacent workflows continue to work as before.<br><br>h3. Open Questions<br>* Which exact screen, flow, account, or example should QA use for validation?<br>* Are there approved designs, copy, event names, or integration specs to follow?<br>* What is explicitly out of scope for the first implementation pass?<br></div>
+  </details>
+</section>
+<section class="ticket" id="YOBO-2012" data-batch="New 50">
+  <div class="ticket-head">
+    <div>
+      <div class="kicker">46 · New 50</div>
+      <h2><a href="https://jira.jetdevs.com/browse/YOBO-2012" target="_blank" rel="noopener">YOBO-2012</a> Tool to get alert when WA meta price changes GTM</h2>
+    </div>
+    <a class="open" href="https://jira.jetdevs.com/browse/YOBO-2012" target="_blank" rel="noopener">Open Jira</a>
+  </div>
+  <div class="meta">
+    <span class="badge status">New</span>
+    <span class="badge type">Task</span>
+    <span class="badge assignee">Unassigned</span>
+    <span class="badge component">Merchant Portal</span> <span class="badge component">n8n</span>
+  </div>
+  <details open>
+    <summary>Description</summary>
+    <div class="desc">h2. Draft PRD: Tool to get alert when WA meta price changes GTM<br><br>h3. Problem<br>The ticket requests &quot;Tool to get alert when WA meta price changes GTM&quot; in Merchant Portal, n8n, but the expected workflow and success criteria were not documented. A PRD-style description is needed so implementation and QA can align on scope.<br><br>h3. Goal<br>Deliver a clear, usable first version of Tool to get alert when WA meta price changes GTM for the relevant users in Merchant Portal, n8n.<br><br>h3. Target Users<br>* Users working in Merchant Portal, n8n<br>* Internal product, support, QA, or operations teams validating this workflow<br><br>h3. Scope<br>* Define the user entry point and expected end-to-end workflow.<br>* Implement the smallest complete version that satisfies the requested behavior.<br>* Handle loading, empty, error, permission, and unavailable states consistently with the existing product.<br>* Preserve existing behavior outside the stated scope.<br>* Add or update GTM/analytics events for the agreed impressions, clicks, success states, and failure states.<br>* Exclude sensitive customer, payment, and message content from analytics payloads.<br>* Respect WhatsApp account, template, opt-in, and provider constraints and surface provider errors clearly.<br><br>h3. Acceptance Criteria<br>* Eligible users can access and complete the intended workflow from the agreed product surface.<br>* The experience clearly communicates success, failure, and unavailable states.<br>* The implementation respects existing permissions and product conventions.<br>* Existing adjacent workflows continue to work as before.<br>* GTM/analytics events fire once per intended action or outcome with approved metadata.<br>* WhatsApp-specific blocked states are shown with clear next steps.<br><br>h3. Open Questions<br>* Which exact screen, flow, account, or example should QA use for validation?<br>* Are there approved designs, copy, event names, or integration specs to follow?<br>* What is explicitly out of scope for the first implementation pass?<br></div>
+  </details>
+</section>
+<section class="ticket" id="YOBO-1609" data-batch="New 50">
+  <div class="ticket-head">
+    <div>
+      <div class="kicker">47 · New 50</div>
+      <h2><a href="https://jira.jetdevs.com/browse/YOBO-1609" target="_blank" rel="noopener">YOBO-1609</a> GTM QC flow - allow use ai to generate image to upload new ones</h2>
+    </div>
+    <a class="open" href="https://jira.jetdevs.com/browse/YOBO-1609" target="_blank" rel="noopener">Open Jira</a>
+  </div>
+  <div class="meta">
+    <span class="badge status">New</span>
+    <span class="badge type">Task</span>
+    <span class="badge assignee">Unassigned</span>
+    <span class="badge component">Merchant Portal</span>
+  </div>
+  <details open>
+    <summary>Description</summary>
+    <div class="desc">h2. Draft PRD: GTM QC flow - allow use ai to generate image to upload new ones<br><br>h3. Problem<br>The ticket requests &quot;GTM QC flow - allow use ai to generate image to upload new ones&quot; in Merchant Portal, but the expected workflow and success criteria were not documented. A PRD-style description is needed so implementation and QA can align on scope.<br><br>h3. Goal<br>Deliver a clear, usable first version of GTM QC flow - allow use ai to generate image to upload new ones for the relevant users in Merchant Portal.<br><br>h3. Target Users<br>* Users working in Merchant Portal<br>* Internal product, support, QA, or operations teams validating this workflow<br><br>h3. Scope<br>* Define the user entry point and expected end-to-end workflow.<br>* Implement the smallest complete version that satisfies the requested behavior.<br>* Handle loading, empty, error, permission, and unavailable states consistently with the existing product.<br>* Preserve existing behavior outside the stated scope.<br>* Add or update GTM/analytics events for the agreed impressions, clicks, success states, and failure states.<br>* Exclude sensitive customer, payment, and message content from analytics payloads.<br><br>h3. Acceptance Criteria<br>* Eligible users can access and complete the intended workflow from the agreed product surface.<br>* The experience clearly communicates success, failure, and unavailable states.<br>* The implementation respects existing permissions and product conventions.<br>* Existing adjacent workflows continue to work as before.<br>* GTM/analytics events fire once per intended action or outcome with approved metadata.<br><br>h3. Open Questions<br>* Which exact screen, flow, account, or example should QA use for validation?<br>* Are there approved designs, copy, event names, or integration specs to follow?<br>* What is explicitly out of scope for the first implementation pass?<br></div>
+  </details>
+</section>
+<section class="ticket" id="YOBO-798" data-batch="New 50">
+  <div class="ticket-head">
+    <div>
+      <div class="kicker">48 · New 50</div>
+      <h2><a href="https://jira.jetdevs.com/browse/YOBO-798" target="_blank" rel="noopener">YOBO-798</a> workflow test run function</h2>
+    </div>
+    <a class="open" href="https://jira.jetdevs.com/browse/YOBO-798" target="_blank" rel="noopener">Open Jira</a>
+  </div>
+  <div class="meta">
+    <span class="badge status">New</span>
+    <span class="badge type">Task</span>
+    <span class="badge assignee">Unassigned</span>
+    <span class="badge component">Merchant Portal</span>
+  </div>
+  <details open>
+    <summary>Description</summary>
+    <div class="desc">h2. Draft PRD: Workflow test run function<br><br>h3. Problem<br>The ticket requests &quot;workflow test run function&quot; in Merchant Portal, but the expected workflow and success criteria were not documented. A PRD-style description is needed so implementation and QA can align on scope.<br><br>h3. Goal<br>Deliver a clear, usable first version of Workflow test run function for the relevant users in Merchant Portal.<br><br>h3. Target Users<br>* Users working in Merchant Portal<br>* Internal product, support, QA, or operations teams validating this workflow<br><br>h3. Scope<br>* Define the user entry point and expected end-to-end workflow.<br>* Implement the smallest complete version that satisfies the requested behavior.<br>* Handle loading, empty, error, permission, and unavailable states consistently with the existing product.<br>* Preserve existing behavior outside the stated scope.<br><br>h3. Acceptance Criteria<br>* Eligible users can access and complete the intended workflow from the agreed product surface.<br>* The experience clearly communicates success, failure, and unavailable states.<br>* The implementation respects existing permissions and product conventions.<br>* Existing adjacent workflows continue to work as before.<br><br>h3. Open Questions<br>* Which exact screen, flow, account, or example should QA use for validation?<br>* Are there approved designs, copy, event names, or integration specs to follow?<br>* What is explicitly out of scope for the first implementation pass?<br></div>
+  </details>
+</section>
+<section class="ticket" id="YOBO-1203" data-batch="New 50">
+  <div class="ticket-head">
+    <div>
+      <div class="kicker">49 · New 50</div>
+      <h2><a href="https://jira.jetdevs.com/browse/YOBO-1203" target="_blank" rel="noopener">YOBO-1203</a> Merchant portal should support send message from other 3rd party for other channels</h2>
+    </div>
+    <a class="open" href="https://jira.jetdevs.com/browse/YOBO-1203" target="_blank" rel="noopener">Open Jira</a>
+  </div>
+  <div class="meta">
+    <span class="badge status">New</span>
+    <span class="badge type">Task</span>
+    <span class="badge assignee">Unassigned</span>
+    <span class="badge component">Merchant Portal</span>
+  </div>
+  <details open>
+    <summary>Description</summary>
+    <div class="desc">h2. Draft PRD: Merchant portal should support send message from other 3rd party for other channels<br><br>h3. Problem<br>The ticket requests &quot;Merchant portal should support send message from other 3rd party for other channels&quot; in Merchant Portal, but the expected workflow and success criteria were not documented. A PRD-style description is needed so implementation and QA can align on scope.<br><br>h3. Goal<br>Deliver a clear, usable first version of Merchant portal should support send message from other 3rd party for other channels for the relevant users in Merchant Portal.<br><br>h3. Target Users<br>* Users working in Merchant Portal<br>* Internal product, support, QA, or operations teams validating this workflow<br><br>h3. Scope<br>* Define the user entry point and expected end-to-end workflow.<br>* Implement the smallest complete version that satisfies the requested behavior.<br>* Handle loading, empty, error, permission, and unavailable states consistently with the existing product.<br>* Preserve existing behavior outside the stated scope.<br>* Validate behavior across list, detail, creation, and follow-up navigation where applicable.<br><br>h3. Acceptance Criteria<br>* Eligible users can access and complete the intended workflow from the agreed product surface.<br>* The experience clearly communicates success, failure, and unavailable states.<br>* The implementation respects existing permissions and product conventions.<br>* Existing adjacent workflows continue to work as before.<br>* Created or updated campaign/plan/offer/message data remains consistent across list and detail views.<br><br>h3. Open Questions<br>* Which exact screen, flow, account, or example should QA use for validation?<br>* Are there approved designs, copy, event names, or integration specs to follow?<br>* What is explicitly out of scope for the first implementation pass?<br></div>
+  </details>
+</section>
+<section class="ticket" id="YOBO-827" data-batch="New 50">
+  <div class="ticket-head">
+    <div>
+      <div class="kicker">50 · New 50</div>
+      <h2><a href="https://jira.jetdevs.com/browse/YOBO-827" target="_blank" rel="noopener">YOBO-827</a> PMO agent work flows to Clevel, marketing manager, outlet manager, outlet staff</h2>
+    </div>
+    <a class="open" href="https://jira.jetdevs.com/browse/YOBO-827" target="_blank" rel="noopener">Open Jira</a>
+  </div>
+  <div class="meta">
+    <span class="badge status">New</span>
+    <span class="badge type">Task</span>
+    <span class="badge assignee">Unassigned</span>
+    <span class="badge component">Merchant Portal</span>
+  </div>
+  <details open>
+    <summary>Description</summary>
+    <div class="desc">h2. Draft PRD: PMO agent work flows to Clevel, marketing manager, outlet manager, outlet staff<br><br>h3. Problem<br>The ticket requests &quot;PMO agent work flows to Clevel, marketing manager, outlet manager, outlet staff&quot; in Merchant Portal, but the expected workflow and success criteria were not documented. A PRD-style description is needed so implementation and QA can align on scope.<br><br>h3. Goal<br>Deliver a clear, usable first version of PMO agent work flows to Clevel, marketing manager, outlet manager, outlet staff for the relevant users in Merchant Portal.<br><br>h3. Target Users<br>* Users working in Merchant Portal<br>* Internal product, support, QA, or operations teams validating this workflow<br><br>h3. Scope<br>* Define the user entry point and expected end-to-end workflow.<br>* Implement the smallest complete version that satisfies the requested behavior.<br>* Handle loading, empty, error, permission, and unavailable states consistently with the existing product.<br>* Preserve existing behavior outside the stated scope.<br><br>h3. Acceptance Criteria<br>* Eligible users can access and complete the intended workflow from the agreed product surface.<br>* The experience clearly communicates success, failure, and unavailable states.<br>* The implementation respects existing permissions and product conventions.<br>* Existing adjacent workflows continue to work as before.<br><br>h3. Open Questions<br>* Which exact screen, flow, account, or example should QA use for validation?<br>* Are there approved designs, copy, event names, or integration specs to follow?<br>* What is explicitly out of scope for the first implementation pass?<br></div>
+  </details>
+</section>
+<section class="ticket" id="YOBO-1044" data-batch="New 50">
+  <div class="ticket-head">
+    <div>
+      <div class="kicker">51 · New 50</div>
+      <h2><a href="https://jira.jetdevs.com/browse/YOBO-1044" target="_blank" rel="noopener">YOBO-1044</a> Token Usage Optimization for AI Generation</h2>
+    </div>
+    <a class="open" href="https://jira.jetdevs.com/browse/YOBO-1044" target="_blank" rel="noopener">Open Jira</a>
+  </div>
+  <div class="meta">
+    <span class="badge status">New</span>
+    <span class="badge type">Task</span>
+    <span class="badge assignee">Unassigned</span>
+    <span class="badge component">Merchant Portal</span>
+  </div>
+  <details open>
+    <summary>Description</summary>
+    <div class="desc">h2. Draft PRD: Token Usage Optimization for AI Generation<br><br>h3. Problem<br>The ticket requests &quot;Token Usage Optimization for AI Generation&quot; in Merchant Portal, but the expected workflow and success criteria were not documented. A PRD-style description is needed so implementation and QA can align on scope.<br><br>h3. Goal<br>Deliver a clear, usable first version of Token Usage Optimization for AI Generation for the relevant users in Merchant Portal.<br><br>h3. Target Users<br>* Users working in Merchant Portal<br>* Internal product, support, QA, or operations teams validating this workflow<br><br>h3. Scope<br>* Define the user entry point and expected end-to-end workflow.<br>* Implement the smallest complete version that satisfies the requested behavior.<br>* Handle loading, empty, error, permission, and unavailable states consistently with the existing product.<br>* Preserve existing behavior outside the stated scope.<br><br>h3. Acceptance Criteria<br>* Eligible users can access and complete the intended workflow from the agreed product surface.<br>* The experience clearly communicates success, failure, and unavailable states.<br>* The implementation respects existing permissions and product conventions.<br>* Existing adjacent workflows continue to work as before.<br><br>h3. Open Questions<br>* Which exact screen, flow, account, or example should QA use for validation?<br>* Are there approved designs, copy, event names, or integration specs to follow?<br>* What is explicitly out of scope for the first implementation pass?<br></div>
+  </details>
+</section>
+<section class="ticket" id="YOBO-2283" data-batch="New 50">
+  <div class="ticket-head">
+    <div>
+      <div class="kicker">52 · New 50</div>
+      <h2><a href="https://jira.jetdevs.com/browse/YOBO-2283" target="_blank" rel="noopener">YOBO-2283</a> user creates whatsapp campaign flows manually from the campaign</h2>
+    </div>
+    <a class="open" href="https://jira.jetdevs.com/browse/YOBO-2283" target="_blank" rel="noopener">Open Jira</a>
+  </div>
+  <div class="meta">
+    <span class="badge status">New</span>
+    <span class="badge type">Story</span>
+    <span class="badge assignee">Unassigned</span>
+    <span class="badge component">Merchant Portal</span>
+  </div>
+  <details open>
+    <summary>Description</summary>
+    <div class="desc">h2. Draft PRD: User creates whatsapp campaign flows manually from the campaign<br><br>h3. Problem<br>The ticket requests &quot;user creates whatsapp campaign flows manually from the campaign&quot; in Merchant Portal, but the expected workflow and success criteria were not documented. A PRD-style description is needed so implementation and QA can align on scope.<br><br>h3. Goal<br>Deliver a clear, usable first version of User creates whatsapp campaign flows manually from the campaign for the relevant users in Merchant Portal.<br><br>h3. Target Users<br>* Users working in Merchant Portal<br>* Internal product, support, QA, or operations teams validating this workflow<br><br>h3. Scope<br>* Define the user entry point and expected end-to-end workflow.<br>* Implement the smallest complete version that satisfies the requested behavior.<br>* Handle loading, empty, error, permission, and unavailable states consistently with the existing product.<br>* Preserve existing behavior outside the stated scope.<br>* Validate behavior across list, detail, creation, and follow-up navigation where applicable.<br>* Preserve authentication, authorization, and privacy rules; do not expose internal identifiers unnecessarily.<br>* Respect WhatsApp account, template, opt-in, and provider constraints and surface provider errors clearly.<br><br>h3. Acceptance Criteria<br>* Eligible users can access and complete the intended workflow from the agreed product surface.<br>* The experience clearly communicates success, failure, and unavailable states.<br>* The implementation respects existing permissions and product conventions.<br>* Existing adjacent workflows continue to work as before.<br>* Created or updated campaign/plan/offer/message data remains consistent across list and detail views.<br>* Unauthorized users cannot access or modify protected data.<br>* WhatsApp-specific blocked states are shown with clear next steps.<br><br>h3. Open Questions<br>* Which exact screen, flow, account, or example should QA use for validation?<br>* Are there approved designs, copy, event names, or integration specs to follow?<br>* What is explicitly out of scope for the first implementation pass?<br></div>
+  </details>
+</section>
+<section class="ticket" id="YOBO-2272" data-batch="New 50">
+  <div class="ticket-head">
+    <div>
+      <div class="kicker">53 · New 50</div>
+      <h2><a href="https://jira.jetdevs.com/browse/YOBO-2272" target="_blank" rel="noopener">YOBO-2272</a> CRM Yobolabs &quot;Need Attention&quot; notification</h2>
+    </div>
+    <a class="open" href="https://jira.jetdevs.com/browse/YOBO-2272" target="_blank" rel="noopener">Open Jira</a>
+  </div>
+  <div class="meta">
+    <span class="badge status">New</span>
+    <span class="badge type">Task</span>
+    <span class="badge assignee">Unassigned</span>
+    <span class="badge component">CRM</span>
+  </div>
+  <details open>
+    <summary>Description</summary>
+    <div class="desc">h2. Draft PRD: CRM Yobolabs &quot;Need Attention&quot; notification<br><br>h3. Problem<br>The ticket requests &quot;CRM Yobolabs &quot;Need Attention&quot; notification&quot; in CRM, but the expected workflow and success criteria were not documented. A PRD-style description is needed so implementation and QA can align on scope.<br><br>h3. Goal<br>Deliver a clear, usable first version of CRM Yobolabs &quot;Need Attention&quot; notification for the relevant users in CRM.<br><br>h3. Target Users<br>* Users working in CRM<br>* Internal product, support, QA, or operations teams validating this workflow<br><br>h3. Scope<br>* Define the user entry point and expected end-to-end workflow.<br>* Implement the smallest complete version that satisfies the requested behavior.<br>* Handle loading, empty, error, permission, and unavailable states consistently with the existing product.<br>* Preserve existing behavior outside the stated scope.<br><br>h3. Acceptance Criteria<br>* Eligible users can access and complete the intended workflow from the agreed product surface.<br>* The experience clearly communicates success, failure, and unavailable states.<br>* The implementation respects existing permissions and product conventions.<br>* Existing adjacent workflows continue to work as before.<br><br>h3. Open Questions<br>* Which exact screen, flow, account, or example should QA use for validation?<br>* Are there approved designs, copy, event names, or integration specs to follow?<br>* What is explicitly out of scope for the first implementation pass?<br></div>
+  </details>
+</section>
+<section class="ticket" id="YOBO-1802" data-batch="New 50">
+  <div class="ticket-head">
+    <div>
+      <div class="kicker">54 · New 50</div>
+      <h2><a href="https://jira.jetdevs.com/browse/YOBO-1802" target="_blank" rel="noopener">YOBO-1802</a> UI Pages for delivery details for transcations</h2>
+    </div>
+    <a class="open" href="https://jira.jetdevs.com/browse/YOBO-1802" target="_blank" rel="noopener">Open Jira</a>
+  </div>
+  <div class="meta">
+    <span class="badge status">New</span>
+    <span class="badge type">Task</span>
+    <span class="badge assignee">Unassigned</span>
+    <span class="badge component">Merchant Portal</span>
+  </div>
+  <details open>
+    <summary>Description</summary>
+    <div class="desc">h2. Draft PRD: UI Pages for delivery details for transcations<br><br>h3. Problem<br>The ticket requests &quot;UI Pages for delivery details for transcations&quot; in Merchant Portal, but the expected workflow and success criteria were not documented. A PRD-style description is needed so implementation and QA can align on scope.<br><br>h3. Goal<br>Deliver a clear, usable first version of UI Pages for delivery details for transcations for the relevant users in Merchant Portal.<br><br>h3. Target Users<br>* Users working in Merchant Portal<br>* Internal product, support, QA, or operations teams validating this workflow<br><br>h3. Scope<br>* Define the user entry point and expected end-to-end workflow.<br>* Implement the smallest complete version that satisfies the requested behavior.<br>* Handle loading, empty, error, permission, and unavailable states consistently with the existing product.<br>* Preserve existing behavior outside the stated scope.<br>* Improve layout, copy, hierarchy, interaction states, and responsive behavior where relevant.<br><br>h3. Acceptance Criteria<br>* Eligible users can access and complete the intended workflow from the agreed product surface.<br>* The experience clearly communicates success, failure, and unavailable states.<br>* The implementation respects existing permissions and product conventions.<br>* Existing adjacent workflows continue to work as before.<br>* The updated UI is readable, clickable, and stable across supported desktop and mobile widths.<br><br>h3. Open Questions<br>* Which exact screen, flow, account, or example should QA use for validation?<br>* Are there approved designs, copy, event names, or integration specs to follow?<br>* What is explicitly out of scope for the first implementation pass?<br></div>
+  </details>
+</section>
+<section class="ticket" id="YOBO-763" data-batch="New 50">
+  <div class="ticket-head">
+    <div>
+      <div class="kicker">55 · New 50</div>
+      <h2><a href="https://jira.jetdevs.com/browse/YOBO-763" target="_blank" rel="noopener">YOBO-763</a> user password - regenerate password for user not working</h2>
+    </div>
+    <a class="open" href="https://jira.jetdevs.com/browse/YOBO-763" target="_blank" rel="noopener">Open Jira</a>
+  </div>
+  <div class="meta">
+    <span class="badge status">New</span>
+    <span class="badge type">Bug</span>
+    <span class="badge assignee">Unassigned</span>
+    <span class="badge component">AI Saas</span>
+  </div>
+  <details open>
+    <summary>Description</summary>
+    <div class="desc">h2. Draft PRD: User password - regenerate password for user not working<br><br>h3. Problem<br>The current behavior described by &quot;user password - regenerate password for user not working&quot; creates a broken or confusing experience in AI Saas. The failure should be reproduced, narrowed to the root cause, and fixed without changing unrelated workflows.<br><br>h3. Goal<br>Restore the expected AI Saas behavior and provide clear feedback for any valid blocked state.<br><br>h3. Target Users<br>* Users working in AI Saas<br>* Internal product, support, QA, or operations teams validating this workflow<br><br>h3. Scope<br>* Reproduce the issue with exact steps, account/context, and affected screen or API path.<br>* Identify whether the cause is frontend state, backend validation, permissions, integration data, stale cache, or rendering logic.<br>* Fix the confirmed root cause while preserving existing successful behavior.<br>* Add clear user-facing feedback for legitimate blocked or invalid states.<br>* Preserve authentication, authorization, and privacy rules; do not expose internal identifiers unnecessarily.<br><br>h3. Acceptance Criteria<br>* The original reported issue can be reproduced before the fix and no longer reproduces after the fix.<br>* Valid users can complete the affected workflow successfully.<br>* Invalid or blocked states show actionable error messaging instead of a confusing failure.<br>* Existing adjacent workflows remain unchanged.<br>* Unauthorized users cannot access or modify protected data.<br><br>h3. Open Questions<br>* What are the exact reproduction steps and affected account/environment?<br>* Are there approved designs, copy, event names, or integration specs to follow?<br>* What is explicitly out of scope for the first implementation pass?<br></div>
+  </details>
+</section>
+<section class="ticket" id="YOBO-1492" data-batch="New 50">
+  <div class="ticket-head">
+    <div>
+      <div class="kicker">56 · New 50</div>
+      <h2><a href="https://jira.jetdevs.com/browse/YOBO-1492" target="_blank" rel="noopener">YOBO-1492</a> CRM Webhook for the Lifecycle</h2>
+    </div>
+    <a class="open" href="https://jira.jetdevs.com/browse/YOBO-1492" target="_blank" rel="noopener">Open Jira</a>
+  </div>
+  <div class="meta">
+    <span class="badge status">New</span>
+    <span class="badge type">Task</span>
+    <span class="badge assignee">Unassigned</span>
+    <span class="badge component">CRM</span>
+  </div>
+  <details open>
+    <summary>Description</summary>
+    <div class="desc">h2. Draft PRD: CRM Webhook for the Lifecycle<br><br>h3. Problem<br>The ticket requests &quot;CRM Webhook for the Lifecycle&quot; in CRM, but the expected workflow and success criteria were not documented. A PRD-style description is needed so implementation and QA can align on scope.<br><br>h3. Goal<br>Deliver a clear, usable first version of CRM Webhook for the Lifecycle for the relevant users in CRM.<br><br>h3. Target Users<br>* Users working in CRM<br>* Internal product, support, QA, or operations teams validating this workflow<br><br>h3. Scope<br>* Define the user entry point and expected end-to-end workflow.<br>* Implement the smallest complete version that satisfies the requested behavior.<br>* Handle loading, empty, error, permission, and unavailable states consistently with the existing product.<br>* Preserve existing behavior outside the stated scope.<br><br>h3. Acceptance Criteria<br>* Eligible users can access and complete the intended workflow from the agreed product surface.<br>* The experience clearly communicates success, failure, and unavailable states.<br>* The implementation respects existing permissions and product conventions.<br>* Existing adjacent workflows continue to work as before.<br><br>h3. Open Questions<br>* Which exact screen, flow, account, or example should QA use for validation?<br>* Are there approved designs, copy, event names, or integration specs to follow?<br>* What is explicitly out of scope for the first implementation pass?<br></div>
+  </details>
+</section>
+<section class="ticket" id="YOBO-1596" data-batch="New 50">
+  <div class="ticket-head">
+    <div>
+      <div class="kicker">57 · New 50</div>
+      <h2><a href="https://jira.jetdevs.com/browse/YOBO-1596" target="_blank" rel="noopener">YOBO-1596</a> GTM max allowed OTP send per onboarding link per 24 hours</h2>
+    </div>
+    <a class="open" href="https://jira.jetdevs.com/browse/YOBO-1596" target="_blank" rel="noopener">Open Jira</a>
+  </div>
+  <div class="meta">
+    <span class="badge status">New</span>
+    <span class="badge type">Task</span>
+    <span class="badge assignee">Unassigned</span>
+    <span class="badge component">Merchant Portal</span>
+  </div>
+  <details open>
+    <summary>Description</summary>
+    <div class="desc">h2. Draft PRD: GTM max allowed OTP send per onboarding link per 24 hours<br><br>h3. Problem<br>The ticket requests &quot;GTM max allowed OTP send per onboarding link per 24 hours&quot; in Merchant Portal, but the expected workflow and success criteria were not documented. A PRD-style description is needed so implementation and QA can align on scope.<br><br>h3. Goal<br>Deliver a clear, usable first version of GTM max allowed OTP send per onboarding link per 24 hours for the relevant users in Merchant Portal.<br><br>h3. Target Users<br>* Users working in Merchant Portal<br>* Internal product, support, QA, or operations teams validating this workflow<br><br>h3. Scope<br>* Define the user entry point and expected end-to-end workflow.<br>* Implement the smallest complete version that satisfies the requested behavior.<br>* Handle loading, empty, error, permission, and unavailable states consistently with the existing product.<br>* Preserve existing behavior outside the stated scope.<br>* Add or update GTM/analytics events for the agreed impressions, clicks, success states, and failure states.<br>* Exclude sensitive customer, payment, and message content from analytics payloads.<br><br>h3. Acceptance Criteria<br>* Eligible users can access and complete the intended workflow from the agreed product surface.<br>* The experience clearly communicates success, failure, and unavailable states.<br>* The implementation respects existing permissions and product conventions.<br>* Existing adjacent workflows continue to work as before.<br>* GTM/analytics events fire once per intended action or outcome with approved metadata.<br><br>h3. Open Questions<br>* Which exact screen, flow, account, or example should QA use for validation?<br>* Are there approved designs, copy, event names, or integration specs to follow?<br>* What is explicitly out of scope for the first implementation pass?<br></div>
+  </details>
+</section>
+<section class="ticket" id="YOBO-2660" data-batch="New 50">
+  <div class="ticket-head">
+    <div>
+      <div class="kicker">58 · New 50</div>
+      <h2><a href="https://jira.jetdevs.com/browse/YOBO-2660" target="_blank" rel="noopener">YOBO-2660</a> Send invoice to email/whatsapp for paid users monthly</h2>
+    </div>
+    <a class="open" href="https://jira.jetdevs.com/browse/YOBO-2660" target="_blank" rel="noopener">Open Jira</a>
+  </div>
+  <div class="meta">
+    <span class="badge status">New</span>
+    <span class="badge type">Task</span>
+    <span class="badge assignee">Unassigned</span>
+    <span class="badge component">Merchant Portal</span>
+  </div>
+  <details open>
+    <summary>Description</summary>
+    <div class="desc">h2. Draft PRD: Send invoice to email/whatsapp for paid users monthly<br><br>h3. Problem<br>The ticket requests &quot;Send invoice to email/whatsapp for paid users monthly&quot; in Merchant Portal, but the expected workflow and success criteria were not documented. A PRD-style description is needed so implementation and QA can align on scope.<br><br>h3. Goal<br>Deliver a clear, usable first version of Send invoice to email/whatsapp for paid users monthly for the relevant users in Merchant Portal.<br><br>h3. Target Users<br>* Users working in Merchant Portal<br>* Internal product, support, QA, or operations teams validating this workflow<br><br>h3. Scope<br>* Define the user entry point and expected end-to-end workflow.<br>* Implement the smallest complete version that satisfies the requested behavior.<br>* Handle loading, empty, error, permission, and unavailable states consistently with the existing product.<br>* Preserve existing behavior outside the stated scope.<br>* Preserve authentication, authorization, and privacy rules; do not expose internal identifiers unnecessarily.<br>* Respect WhatsApp account, template, opt-in, and provider constraints and surface provider errors clearly.<br><br>h3. Acceptance Criteria<br>* Eligible users can access and complete the intended workflow from the agreed product surface.<br>* The experience clearly communicates success, failure, and unavailable states.<br>* The implementation respects existing permissions and product conventions.<br>* Existing adjacent workflows continue to work as before.<br>* Unauthorized users cannot access or modify protected data.<br>* WhatsApp-specific blocked states are shown with clear next steps.<br><br>h3. Open Questions<br>* Which exact screen, flow, account, or example should QA use for validation?<br>* Are there approved designs, copy, event names, or integration specs to follow?<br>* What is explicitly out of scope for the first implementation pass?<br></div>
+  </details>
+</section>
+<section class="ticket" id="YOBO-2069" data-batch="New 50">
+  <div class="ticket-head">
+    <div>
+      <div class="kicker">59 · New 50</div>
+      <h2><a href="https://jira.jetdevs.com/browse/YOBO-2069" target="_blank" rel="noopener">YOBO-2069</a> Do not re submit images for WA message for rate limit issue GTM</h2>
+    </div>
+    <a class="open" href="https://jira.jetdevs.com/browse/YOBO-2069" target="_blank" rel="noopener">Open Jira</a>
+  </div>
+  <div class="meta">
+    <span class="badge status">New</span>
+    <span class="badge type">Task</span>
+    <span class="badge assignee">Unassigned</span>
+    <span class="badge component">Merchant Portal</span> <span class="badge component">Whatsapp Message Service</span>
+  </div>
+  <details open>
+    <summary>Description</summary>
+    <div class="desc">h2. Draft PRD: Do not re submit images for WA message for rate limit issue GTM<br><br>h3. Problem<br>The current behavior described by &quot;Do not re submit images for WA message for rate limit issue GTM&quot; creates a broken or confusing experience in Merchant Portal, Whatsapp Message Service. The failure should be reproduced, narrowed to the root cause, and fixed without changing unrelated workflows.<br><br>h3. Goal<br>Restore the expected Merchant Portal, Whatsapp Message Service behavior and provide clear feedback for any valid blocked state.<br><br>h3. Target Users<br>* Users working in Merchant Portal, Whatsapp Message Service<br>* Internal product, support, QA, or operations teams validating this workflow<br><br>h3. Scope<br>* Reproduce the issue with exact steps, account/context, and affected screen or API path.<br>* Identify whether the cause is frontend state, backend validation, permissions, integration data, stale cache, or rendering logic.<br>* Fix the confirmed root cause while preserving existing successful behavior.<br>* Add clear user-facing feedback for legitimate blocked or invalid states.<br>* Add or update GTM/analytics events for the agreed impressions, clicks, success states, and failure states.<br>* Exclude sensitive customer, payment, and message content from analytics payloads.<br>* Confirm billing, credit, and limit rules are enforced server-side and reflected clearly in the UI.<br>* Validate behavior across list, detail, creation, and follow-up navigation where applicable.<br><br>h3. Acceptance Criteria<br>* The original reported issue can be reproduced before the fix and no longer reproduces after the fix.<br>* Valid users can complete the affected workflow successfully.<br>* Invalid or blocked states show actionable error messaging instead of a confusing failure.<br>* Existing adjacent workflows remain unchanged.<br>* GTM/analytics events fire once per intended action or outcome with approved metadata.<br>* Credit, payment, and limit states cannot be bypassed from the client.<br>* Created or updated campaign/plan/offer/message data remains consistent across list and detail views.<br>* WhatsApp-specific blocked states are shown with clear next steps.<br><br>h3. Open Questions<br>* What are the exact reproduction steps and affected account/environment?<br>* Are there approved designs, copy, event names, or integration specs to follow?<br>* What is explicitly out of scope for the first implementation pass?<br></div>
+  </details>
+</section>
+<section class="ticket" id="YOBO-2979" data-batch="New 50">
+  <div class="ticket-head">
+    <div>
+      <div class="kicker">60 · New 50</div>
+      <h2><a href="https://jira.jetdevs.com/browse/YOBO-2979" target="_blank" rel="noopener">YOBO-2979</a> hero section - the images jumps when the image scrolls to the end</h2>
+    </div>
+    <a class="open" href="https://jira.jetdevs.com/browse/YOBO-2979" target="_blank" rel="noopener">Open Jira</a>
+  </div>
+  <div class="meta">
+    <span class="badge status">New</span>
+    <span class="badge type">Bug</span>
+    <span class="badge assignee">Unassigned</span>
+    <span class="badge component">Global Site</span>
+  </div>
+  <details open>
+    <summary>Description</summary>
+    <div class="desc">h2. Draft PRD: Hero section - the images jumps when the image scrolls to the end<br><br>h3. Problem<br>The current behavior described by &quot;hero section - the images jumps when the image scrolls to the end&quot; creates a broken or confusing experience in Global Site. The failure should be reproduced, narrowed to the root cause, and fixed without changing unrelated workflows.<br><br>h3. Goal<br>Restore the expected Global Site behavior and provide clear feedback for any valid blocked state.<br><br>h3. Target Users<br>* Users working in Global Site<br>* Internal product, support, QA, or operations teams validating this workflow<br><br>h3. Scope<br>* Reproduce the issue with exact steps, account/context, and affected screen or API path.<br>* Identify whether the cause is frontend state, backend validation, permissions, integration data, stale cache, or rendering logic.<br>* Fix the confirmed root cause while preserving existing successful behavior.<br>* Add clear user-facing feedback for legitimate blocked or invalid states.<br><br>h3. Acceptance Criteria<br>* The original reported issue can be reproduced before the fix and no longer reproduces after the fix.<br>* Valid users can complete the affected workflow successfully.<br>* Invalid or blocked states show actionable error messaging instead of a confusing failure.<br>* Existing adjacent workflows remain unchanged.<br><br>h3. Open Questions<br>* What are the exact reproduction steps and affected account/environment?<br>* Are there approved designs, copy, event names, or integration specs to follow?<br>* What is explicitly out of scope for the first implementation pass?<br></div>
+  </details>
+</section>
+<section class="ticket" id="YOBO-2322" data-batch="New 50">
+  <div class="ticket-head">
+    <div>
+      <div class="kicker">61 · New 50</div>
+      <h2><a href="https://jira.jetdevs.com/browse/YOBO-2322" target="_blank" rel="noopener">YOBO-2322</a> Follow Branding color</h2>
+    </div>
+    <a class="open" href="https://jira.jetdevs.com/browse/YOBO-2322" target="_blank" rel="noopener">Open Jira</a>
+  </div>
+  <div class="meta">
+    <span class="badge status">New</span>
+    <span class="badge type">Task</span>
+    <span class="badge assignee">Unassigned</span>
+    <span class="badge component">Global Site</span> <span class="badge component">Merchant Portal</span>
+  </div>
+  <details open>
+    <summary>Description</summary>
+    <div class="desc">h2. Draft PRD: Follow Branding color<br><br>h3. Problem<br>The ticket requests &quot;Follow Branding color&quot; in Global Site, Merchant Portal, but the expected workflow and success criteria were not documented. A PRD-style description is needed so implementation and QA can align on scope.<br><br>h3. Goal<br>Deliver a clear, usable first version of Follow Branding color for the relevant users in Global Site, Merchant Portal.<br><br>h3. Target Users<br>* Users working in Global Site, Merchant Portal<br>* Internal product, support, QA, or operations teams validating this workflow<br><br>h3. Scope<br>* Define the user entry point and expected end-to-end workflow.<br>* Implement the smallest complete version that satisfies the requested behavior.<br>* Handle loading, empty, error, permission, and unavailable states consistently with the existing product.<br>* Preserve existing behavior outside the stated scope.<br><br>h3. Acceptance Criteria<br>* Eligible users can access and complete the intended workflow from the agreed product surface.<br>* The experience clearly communicates success, failure, and unavailable states.<br>* The implementation respects existing permissions and product conventions.<br>* Existing adjacent workflows continue to work as before.<br><br>h3. Open Questions<br>* Which exact screen, flow, account, or example should QA use for validation?<br>* Are there approved designs, copy, event names, or integration specs to follow?<br>* What is explicitly out of scope for the first implementation pass?<br></div>
+  </details>
+</section>
+<section class="ticket" id="YOBO-1355" data-batch="New 50">
+  <div class="ticket-head">
+    <div>
+      <div class="kicker">62 · New 50</div>
+      <h2><a href="https://jira.jetdevs.com/browse/YOBO-1355" target="_blank" rel="noopener">YOBO-1355</a> executions list add workflow id</h2>
+    </div>
+    <a class="open" href="https://jira.jetdevs.com/browse/YOBO-1355" target="_blank" rel="noopener">Open Jira</a>
+  </div>
+  <div class="meta">
+    <span class="badge status">New</span>
+    <span class="badge type">Task</span>
+    <span class="badge assignee">Unassigned</span>
+    <span class="badge component">Merchant Portal</span>
+  </div>
+  <details open>
+    <summary>Description</summary>
+    <div class="desc">h2. Draft PRD: Executions list add workflow id<br><br>h3. Problem<br>The ticket requests &quot;executions list add workflow id&quot; in Merchant Portal, but the expected workflow and success criteria were not documented. A PRD-style description is needed so implementation and QA can align on scope.<br><br>h3. Goal<br>Deliver a clear, usable first version of Executions list add workflow id for the relevant users in Merchant Portal.<br><br>h3. Target Users<br>* Users working in Merchant Portal<br>* Internal product, support, QA, or operations teams validating this workflow<br><br>h3. Scope<br>* Define the user entry point and expected end-to-end workflow.<br>* Implement the smallest complete version that satisfies the requested behavior.<br>* Handle loading, empty, error, permission, and unavailable states consistently with the existing product.<br>* Preserve existing behavior outside the stated scope.<br><br>h3. Acceptance Criteria<br>* Eligible users can access and complete the intended workflow from the agreed product surface.<br>* The experience clearly communicates success, failure, and unavailable states.<br>* The implementation respects existing permissions and product conventions.<br>* Existing adjacent workflows continue to work as before.<br><br>h3. Open Questions<br>* Which exact screen, flow, account, or example should QA use for validation?<br>* Are there approved designs, copy, event names, or integration specs to follow?<br>* What is explicitly out of scope for the first implementation pass?<br></div>
+  </details>
+</section>
+<section class="ticket" id="YOBO-1193" data-batch="New 50">
+  <div class="ticket-head">
+    <div>
+      <div class="kicker">63 · New 50</div>
+      <h2><a href="https://jira.jetdevs.com/browse/YOBO-1193" target="_blank" rel="noopener">YOBO-1193</a> Allow whatsapp number set up from the merchant side</h2>
+    </div>
+    <a class="open" href="https://jira.jetdevs.com/browse/YOBO-1193" target="_blank" rel="noopener">Open Jira</a>
+  </div>
+  <div class="meta">
+    <span class="badge status">New</span>
+    <span class="badge type">Task</span>
+    <span class="badge assignee">Unassigned</span>
+    <span class="badge component">Merchant Portal</span>
+  </div>
+  <details open>
+    <summary>Description</summary>
+    <div class="desc">h2. Draft PRD: Allow whatsapp number set up from the merchant side<br><br>h3. Problem<br>The ticket requests &quot;Allow whatsapp number set up from the merchant side&quot; in Merchant Portal, but the expected workflow and success criteria were not documented. A PRD-style description is needed so implementation and QA can align on scope.<br><br>h3. Goal<br>Deliver a clear, usable first version of Allow whatsapp number set up from the merchant side for the relevant users in Merchant Portal.<br><br>h3. Target Users<br>* Users working in Merchant Portal<br>* Internal product, support, QA, or operations teams validating this workflow<br><br>h3. Scope<br>* Define the user entry point and expected end-to-end workflow.<br>* Implement the smallest complete version that satisfies the requested behavior.<br>* Handle loading, empty, error, permission, and unavailable states consistently with the existing product.<br>* Preserve existing behavior outside the stated scope.<br>* Respect WhatsApp account, template, opt-in, and provider constraints and surface provider errors clearly.<br><br>h3. Acceptance Criteria<br>* Eligible users can access and complete the intended workflow from the agreed product surface.<br>* The experience clearly communicates success, failure, and unavailable states.<br>* The implementation respects existing permissions and product conventions.<br>* Existing adjacent workflows continue to work as before.<br>* WhatsApp-specific blocked states are shown with clear next steps.<br><br>h3. Open Questions<br>* Which exact screen, flow, account, or example should QA use for validation?<br>* Are there approved designs, copy, event names, or integration specs to follow?<br>* What is explicitly out of scope for the first implementation pass?<br></div>
+  </details>
+</section>
+<section class="ticket" id="YOBO-851" data-batch="New 50">
+  <div class="ticket-head">
+    <div>
+      <div class="kicker">64 · New 50</div>
+      <h2><a href="https://jira.jetdevs.com/browse/YOBO-851" target="_blank" rel="noopener">YOBO-851</a> Timezone for timestamp</h2>
+    </div>
+    <a class="open" href="https://jira.jetdevs.com/browse/YOBO-851" target="_blank" rel="noopener">Open Jira</a>
+  </div>
+  <div class="meta">
+    <span class="badge status">New</span>
+    <span class="badge type">Task</span>
+    <span class="badge assignee">Unassigned</span>
+    <span class="badge component">Merchant Portal</span>
+  </div>
+  <details open>
+    <summary>Description</summary>
+    <div class="desc">h2. Draft PRD: Timezone for timestamp<br><br>h3. Problem<br>The ticket requests &quot;Timezone for timestamp&quot; in Merchant Portal, but the expected workflow and success criteria were not documented. A PRD-style description is needed so implementation and QA can align on scope.<br><br>h3. Goal<br>Deliver a clear, usable first version of Timezone for timestamp for the relevant users in Merchant Portal.<br><br>h3. Target Users<br>* Users working in Merchant Portal<br>* Internal product, support, QA, or operations teams validating this workflow<br><br>h3. Scope<br>* Define the user entry point and expected end-to-end workflow.<br>* Implement the smallest complete version that satisfies the requested behavior.<br>* Handle loading, empty, error, permission, and unavailable states consistently with the existing product.<br>* Preserve existing behavior outside the stated scope.<br><br>h3. Acceptance Criteria<br>* Eligible users can access and complete the intended workflow from the agreed product surface.<br>* The experience clearly communicates success, failure, and unavailable states.<br>* The implementation respects existing permissions and product conventions.<br>* Existing adjacent workflows continue to work as before.<br><br>h3. Open Questions<br>* Which exact screen, flow, account, or example should QA use for validation?<br>* Are there approved designs, copy, event names, or integration specs to follow?<br>* What is explicitly out of scope for the first implementation pass?<br></div>
+  </details>
+</section>
+<section class="ticket" id="YOBO-1844" data-batch="New 50">
+  <div class="ticket-head">
+    <div>
+      <div class="kicker">65 · New 50</div>
+      <h2><a href="https://jira.jetdevs.com/browse/YOBO-1844" target="_blank" rel="noopener">YOBO-1844</a> BO Message send report for all platforms used</h2>
+    </div>
+    <a class="open" href="https://jira.jetdevs.com/browse/YOBO-1844" target="_blank" rel="noopener">Open Jira</a>
+  </div>
+  <div class="meta">
+    <span class="badge status">New</span>
+    <span class="badge type">Task</span>
+    <span class="badge assignee">Unassigned</span>
+    <span class="badge component">Merchant Portal</span>
+  </div>
+  <details open>
+    <summary>Description</summary>
+    <div class="desc">h2. Draft PRD: BO Message send report for all platforms used<br><br>h3. Problem<br>The ticket requests &quot;BO Message send report for all platforms used&quot; in Merchant Portal, but the expected workflow and success criteria were not documented. A PRD-style description is needed so implementation and QA can align on scope.<br><br>h3. Goal<br>Deliver a clear, usable first version of BO Message send report for all platforms used for the relevant users in Merchant Portal.<br><br>h3. Target Users<br>* Users working in Merchant Portal<br>* Internal product, support, QA, or operations teams validating this workflow<br><br>h3. Scope<br>* Define the user entry point and expected end-to-end workflow.<br>* Implement the smallest complete version that satisfies the requested behavior.<br>* Handle loading, empty, error, permission, and unavailable states consistently with the existing product.<br>* Preserve existing behavior outside the stated scope.<br>* Validate behavior across list, detail, creation, and follow-up navigation where applicable.<br><br>h3. Acceptance Criteria<br>* Eligible users can access and complete the intended workflow from the agreed product surface.<br>* The experience clearly communicates success, failure, and unavailable states.<br>* The implementation respects existing permissions and product conventions.<br>* Existing adjacent workflows continue to work as before.<br>* Created or updated campaign/plan/offer/message data remains consistent across list and detail views.<br><br>h3. Open Questions<br>* Which exact screen, flow, account, or example should QA use for validation?<br>* Are there approved designs, copy, event names, or integration specs to follow?<br>* What is explicitly out of scope for the first implementation pass?<br></div>
+  </details>
+</section>
+<section class="ticket" id="YOBO-1429" data-batch="New 50">
+  <div class="ticket-head">
+    <div>
+      <div class="kicker">66 · New 50</div>
+      <h2><a href="https://jira.jetdevs.com/browse/YOBO-1429" target="_blank" rel="noopener">YOBO-1429</a> import customer and auto create segment for them</h2>
+    </div>
+    <a class="open" href="https://jira.jetdevs.com/browse/YOBO-1429" target="_blank" rel="noopener">Open Jira</a>
+  </div>
+  <div class="meta">
+    <span class="badge status">New</span>
+    <span class="badge type">Task</span>
+    <span class="badge assignee">Unassigned</span>
+    <span class="badge component">Merchant Portal</span>
+  </div>
+  <details open>
+    <summary>Description</summary>
+    <div class="desc">h2. Draft PRD: Import customer and auto create segment for them<br><br>h3. Problem<br>The ticket requests &quot;import customer and auto create segment for them&quot; in Merchant Portal, but the expected workflow and success criteria were not documented. A PRD-style description is needed so implementation and QA can align on scope.<br><br>h3. Goal<br>Deliver a clear, usable first version of Import customer and auto create segment for them for the relevant users in Merchant Portal.<br><br>h3. Target Users<br>* Users working in Merchant Portal<br>* Internal product, support, QA, or operations teams validating this workflow<br><br>h3. Scope<br>* Define the user entry point and expected end-to-end workflow.<br>* Implement the smallest complete version that satisfies the requested behavior.<br>* Handle loading, empty, error, permission, and unavailable states consistently with the existing product.<br>* Preserve existing behavior outside the stated scope.<br><br>h3. Acceptance Criteria<br>* Eligible users can access and complete the intended workflow from the agreed product surface.<br>* The experience clearly communicates success, failure, and unavailable states.<br>* The implementation respects existing permissions and product conventions.<br>* Existing adjacent workflows continue to work as before.<br><br>h3. Open Questions<br>* Which exact screen, flow, account, or example should QA use for validation?<br>* Are there approved designs, copy, event names, or integration specs to follow?<br>* What is explicitly out of scope for the first implementation pass?<br></div>
+  </details>
+</section>
+<section class="ticket" id="YOBO-1369" data-batch="New 50">
+  <div class="ticket-head">
+    <div>
+      <div class="kicker">67 · New 50</div>
+      <h2><a href="https://jira.jetdevs.com/browse/YOBO-1369" target="_blank" rel="noopener">YOBO-1369</a> when switch pages, the agent is stopped</h2>
+    </div>
+    <a class="open" href="https://jira.jetdevs.com/browse/YOBO-1369" target="_blank" rel="noopener">Open Jira</a>
+  </div>
+  <div class="meta">
+    <span class="badge status">New</span>
+    <span class="badge type">Task</span>
+    <span class="badge assignee">Unassigned</span>
+    <span class="badge component">Merchant Portal</span>
+  </div>
+  <details open>
+    <summary>Description</summary>
+    <div class="desc">h2. Draft PRD: When switch pages, the agent is stopped<br><br>h3. Problem<br>The ticket requests &quot;when switch pages, the agent is stopped&quot; in Merchant Portal, but the expected workflow and success criteria were not documented. A PRD-style description is needed so implementation and QA can align on scope.<br><br>h3. Goal<br>Deliver a clear, usable first version of When switch pages, the agent is stopped for the relevant users in Merchant Portal.<br><br>h3. Target Users<br>* Users working in Merchant Portal<br>* Internal product, support, QA, or operations teams validating this workflow<br><br>h3. Scope<br>* Define the user entry point and expected end-to-end workflow.<br>* Implement the smallest complete version that satisfies the requested behavior.<br>* Handle loading, empty, error, permission, and unavailable states consistently with the existing product.<br>* Preserve existing behavior outside the stated scope.<br>* Improve layout, copy, hierarchy, interaction states, and responsive behavior where relevant.<br><br>h3. Acceptance Criteria<br>* Eligible users can access and complete the intended workflow from the agreed product surface.<br>* The experience clearly communicates success, failure, and unavailable states.<br>* The implementation respects existing permissions and product conventions.<br>* Existing adjacent workflows continue to work as before.<br>* The updated UI is readable, clickable, and stable across supported desktop and mobile widths.<br><br>h3. Open Questions<br>* Which exact screen, flow, account, or example should QA use for validation?<br>* Are there approved designs, copy, event names, or integration specs to follow?<br>* What is explicitly out of scope for the first implementation pass?<br></div>
+  </details>
+</section>
+<section class="ticket" id="YOBO-891" data-batch="New 50">
+  <div class="ticket-head">
+    <div>
+      <div class="kicker">68 · New 50</div>
+      <h2><a href="https://jira.jetdevs.com/browse/YOBO-891" target="_blank" rel="noopener">YOBO-891</a> [Bug] Tech - The TypeScript check is showing errors, but they are pre-existing errors in other files (workflows, admin customers)</h2>
+    </div>
+    <a class="open" href="https://jira.jetdevs.com/browse/YOBO-891" target="_blank" rel="noopener">Open Jira</a>
+  </div>
+  <div class="meta">
+    <span class="badge status">New</span>
+    <span class="badge type">Bug</span>
+    <span class="badge assignee">Unassigned</span>
+    <span class="badge component">Merchant Portal</span>
+  </div>
+  <details open>
+    <summary>Description</summary>
+    <div class="desc">h2. Draft PRD: Tech - The TypeScript check is showing errors, but they are pre-existing errors in other files (workflows, admin customers)<br><br>h3. Problem<br>The current behavior described by &quot;[Bug] Tech - The TypeScript check is showing errors, but they are pre-existing errors in other files (workflows, admin customers)&quot; creates a broken or confusing experience in Merchant Portal. The failure should be reproduced, narrowed to the root cause, and fixed without changing unrelated workflows.<br><br>h3. Goal<br>Restore the expected Merchant Portal behavior and provide clear feedback for any valid blocked state.<br><br>h3. Target Users<br>* Users working in Merchant Portal<br>* Internal product, support, QA, or operations teams validating this workflow<br><br>h3. Scope<br>* Reproduce the issue with exact steps, account/context, and affected screen or API path.<br>* Identify whether the cause is frontend state, backend validation, permissions, integration data, stale cache, or rendering logic.<br>* Fix the confirmed root cause while preserving existing successful behavior.<br>* Add clear user-facing feedback for legitimate blocked or invalid states.<br>* Verify downloaded or exported output matches the current in-product content.<br><br>h3. Acceptance Criteria<br>* The original reported issue can be reproduced before the fix and no longer reproduces after the fix.<br>* Valid users can complete the affected workflow successfully.<br>* Invalid or blocked states show actionable error messaging instead of a confusing failure.<br>* Existing adjacent workflows remain unchanged.<br>* Downloaded output is complete, correctly formatted, and matches the source content.<br><br>h3. Open Questions<br>* What are the exact reproduction steps and affected account/environment?<br>* Are there approved designs, copy, event names, or integration specs to follow?<br>* What is explicitly out of scope for the first implementation pass?<br></div>
+  </details>
+</section>
+<section class="ticket" id="YOBO-2668" data-batch="New 50">
+  <div class="ticket-head">
+    <div>
+      <div class="kicker">69 · New 50</div>
+      <h2><a href="https://jira.jetdevs.com/browse/YOBO-2668" target="_blank" rel="noopener">YOBO-2668</a> entity name update - email templates</h2>
+    </div>
+    <a class="open" href="https://jira.jetdevs.com/browse/YOBO-2668" target="_blank" rel="noopener">Open Jira</a>
+  </div>
+  <div class="meta">
+    <span class="badge status">New</span>
+    <span class="badge type">Story</span>
+    <span class="badge assignee">Unassigned</span>
+    <span class="badge component">Mailgun</span>
+  </div>
+  <details open>
+    <summary>Description</summary>
+    <div class="desc">h2. Draft PRD: Entity name update - email templates<br><br>h3. Problem<br>The ticket requests &quot;entity name update - email templates&quot; in Mailgun, but the expected workflow and success criteria were not documented. A PRD-style description is needed so implementation and QA can align on scope.<br><br>h3. Goal<br>Deliver a clear, usable first version of Entity name update - email templates for the relevant users in Mailgun.<br><br>h3. Target Users<br>* Users working in Mailgun<br>* Internal product, support, QA, or operations teams validating this workflow<br><br>h3. Scope<br>* Define the user entry point and expected end-to-end workflow.<br>* Implement the smallest complete version that satisfies the requested behavior.<br>* Handle loading, empty, error, permission, and unavailable states consistently with the existing product.<br>* Preserve existing behavior outside the stated scope.<br><br>h3. Acceptance Criteria<br>* Eligible users can access and complete the intended workflow from the agreed product surface.<br>* The experience clearly communicates success, failure, and unavailable states.<br>* The implementation respects existing permissions and product conventions.<br>* Existing adjacent workflows continue to work as before.<br><br>h3. Open Questions<br>* Which exact screen, flow, account, or example should QA use for validation?<br>* Are there approved designs, copy, event names, or integration specs to follow?<br>* What is explicitly out of scope for the first implementation pass?<br></div>
+  </details>
+</section>
+<section class="ticket" id="YOBO-1093" data-batch="New 50">
+  <div class="ticket-head">
+    <div>
+      <div class="kicker">70 · New 50</div>
+      <h2><a href="https://jira.jetdevs.com/browse/YOBO-1093" target="_blank" rel="noopener">YOBO-1093</a> Sync promotion from integrated platforms</h2>
+    </div>
+    <a class="open" href="https://jira.jetdevs.com/browse/YOBO-1093" target="_blank" rel="noopener">Open Jira</a>
+  </div>
+  <div class="meta">
+    <span class="badge status">New</span>
+    <span class="badge type">Task</span>
+    <span class="badge assignee">Unassigned</span>
+    <span class="badge component">Merchant Portal</span>
+  </div>
+  <details open>
+    <summary>Description</summary>
+    <div class="desc">h2. Draft PRD: Sync promotion from integrated platforms<br><br>h3. Problem<br>The ticket requests &quot;Sync promotion from integrated platforms&quot; in Merchant Portal, but the expected workflow and success criteria were not documented. A PRD-style description is needed so implementation and QA can align on scope.<br><br>h3. Goal<br>Deliver a clear, usable first version of Sync promotion from integrated platforms for the relevant users in Merchant Portal.<br><br>h3. Target Users<br>* Users working in Merchant Portal<br>* Internal product, support, QA, or operations teams validating this workflow<br><br>h3. Scope<br>* Define the user entry point and expected end-to-end workflow.<br>* Implement the smallest complete version that satisfies the requested behavior.<br>* Handle loading, empty, error, permission, and unavailable states consistently with the existing product.<br>* Preserve existing behavior outside the stated scope.<br>* Validate integration/API behavior including authentication, retries, stale data, and partial failure handling.<br><br>h3. Acceptance Criteria<br>* Eligible users can access and complete the intended workflow from the agreed product surface.<br>* The experience clearly communicates success, failure, and unavailable states.<br>* The implementation respects existing permissions and product conventions.<br>* Existing adjacent workflows continue to work as before.<br>* Integration failures are handled gracefully and do not create misleading or partial user-visible data.<br><br>h3. Open Questions<br>* Which exact screen, flow, account, or example should QA use for validation?<br>* Are there approved designs, copy, event names, or integration specs to follow?<br>* What is explicitly out of scope for the first implementation pass?<br></div>
+  </details>
+</section></main>
+</div>
+</body>
+</html>

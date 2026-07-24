@@ -91,6 +91,26 @@ async def set_description(request: Request):
     return _respond(result)
 
 
+@router.post("/api/status-aging")
+async def status_aging(request: Request):
+    try:
+        payload = json.loads(await request.body() or b"{}")
+        result = jc.status_aging(payload)
+    except requests.exceptions.HTTPError as e:
+        result = {"ok": False, "status": e.response.status_code, "error": e.response.text[:300]}
+    except Exception as e:
+        result = {"ok": False, "error": str(e)}
+    return _respond(result)
+
+
+@router.get("/api/ticket-suggest")
+async def ticket_suggest(q: str = ""):
+    try:
+        return JSONResponse(content={"ok": True, "results": jc.ticket_suggest(q)}, status_code=200)
+    except Exception as e:
+        return JSONResponse(content={"ok": False, "error": str(e), "results": []}, status_code=200)
+
+
 @router.post("/api/summary-lookup")
 async def summary_lookup(request: Request):
     try:
@@ -115,11 +135,67 @@ async def transition(request: Request):
     return _respond(result)
 
 
+@router.post("/api/priority")
+async def set_priority(request: Request):
+    try:
+        payload = json.loads(await request.body() or b"{}")
+        result = jc.do_set_priority(payload)
+    except requests.exceptions.HTTPError as e:
+        result = {"ok": False, "status": e.response.status_code, "error": e.response.text[:300]}
+    except Exception as e:
+        result = {"ok": False, "error": str(e)}
+    return _respond(result)
+
+
 @router.post("/api/issuetype")
 async def set_issuetype(request: Request):
     try:
         payload = json.loads(await request.body() or b"{}")
         result = jc.do_set_type(payload)
+    except requests.exceptions.HTTPError as e:
+        result = {"ok": False, "status": e.response.status_code, "error": e.response.text[:300]}
+    except Exception as e:
+        result = {"ok": False, "error": str(e)}
+    return _respond(result)
+
+
+@router.post("/api/components")
+async def set_components(request: Request):
+    try:
+        payload = json.loads(await request.body() or b"{}")
+        result = jc.do_set_components(payload)
+    except requests.exceptions.HTTPError as e:
+        result = {"ok": False, "status": e.response.status_code, "error": e.response.text[:300]}
+    except Exception as e:
+        result = {"ok": False, "error": str(e)}
+    return _respond(result)
+
+
+@router.get("/api/link-types")
+async def link_types():
+    try:
+        return JSONResponse(content={"ok": True, "types": jc.link_types()}, status_code=200)
+    except Exception as e:
+        return JSONResponse(content={"ok": False, "error": str(e)}, status_code=200)
+
+
+@router.post("/api/link-issue")
+async def link_issue(request: Request):
+    try:
+        payload = json.loads(await request.body() or b"{}")
+        result = jc.do_link_issue(payload)
+    except requests.exceptions.HTTPError as e:
+        result = {"ok": False, "status": e.response.status_code, "error": e.response.text[:300]}
+    except Exception as e:
+        result = {"ok": False, "error": str(e)}
+    return _respond(result)
+
+
+@router.post("/api/unlink-issue")
+async def unlink_issue(request: Request):
+    try:
+        payload = json.loads(await request.body() or b"{}")
+        result = jc.do_unlink_issue(payload)
     except requests.exceptions.HTTPError as e:
         result = {"ok": False, "status": e.response.status_code, "error": e.response.text[:300]}
     except Exception as e:
@@ -185,6 +261,18 @@ async def attachment(att_id: str):
         return Response(content=b"", status_code=502)
 
 
+@router.post("/api/delete-attachment")
+async def delete_attachment(request: Request):
+    try:
+        payload = json.loads(await request.body() or b"{}")
+        result = jc.do_delete_attachment(payload)
+    except requests.exceptions.HTTPError as e:
+        result = {"ok": False, "status": e.response.status_code, "error": e.response.text[:300]}
+    except Exception as e:
+        result = {"ok": False, "error": str(e)}
+    return _respond(result)
+
+
 @router.get("/api/versions")
 async def list_versions():
     try:
@@ -218,9 +306,9 @@ async def update_version(request: Request):
 
 
 @router.get("/api/version-stats/{vid}")
-async def version_stats(vid: str):
+async def version_stats(vid: str, name: str = ""):
     try:
-        return JSONResponse(content=jc.version_stats(vid), status_code=200)
+        return JSONResponse(content=jc.version_stats(vid, name or None), status_code=200)
     except Exception as e:
         return JSONResponse(content={"ok": False, "error": str(e)}, status_code=200)
 

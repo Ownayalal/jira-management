@@ -15,12 +15,13 @@
     <select id="vprod" class="favsel" onchange="filterVersions()"><option value="">All products</option>
       {% for g in groups %}<option value="{{ g.product }}">{{ g.product }}</option>{% endfor %}
     </select>
+    <select id="vstatus" class="favsel" onchange="filterVersions()"><option value="">Any status</option><option value="unreleased">Unreleased</option><option value="released">Released</option></select>
     <label class="vp-chk"><input type="checkbox" id="vshowarch" onchange="filterVersions()"> show archived</label>
     <a class="savebtn" href="/release-notes" style="margin-left:auto"><i data-lucide="sparkles"></i>Notes prompt</a>
     <a class="savebtn" href="/workload"><i data-lucide="users"></i>Workload</a>
     <button type="button" class="newbtn" onclick="openCreate()"><i data-lucide="plus"></i>New version</button>
   </div>
-  <div class="vp-reorder-hint"><i data-lucide="move"></i> Drag cards within a product to reorder its versions — the new order saves to Jira.</div>
+  <div class="vp-reorder-hint"><i data-lucide="move"></i> Drag cards to reorder versions (saves to Jira) · click a product header to collapse it, drag its header to reorder groups.</div>
 </header>
 
 <div class="vp-wrap">
@@ -29,7 +30,7 @@
 {% endif %}
 {% for g in groups %}
   <section class="vp-group" data-product="{{ g.product }}">
-    <div class="vp-group-h"><i data-lucide="folder"></i> {{ g.product }} <span class="vp-group-n">{{ g.versions|length }}</span></div>
+    <div class="vp-group-h" draggable="true"><i data-lucide="chevron-down" class="vp-chev"></i><i data-lucide="folder"></i> {{ g.product }} <span class="vp-group-n">{{ g.versions|length }}</span><i data-lucide="grip-vertical" class="vp-grip"></i></div>
     <div class="vp-cards">
     {% for v in g.versions %}
       <div class="vp-card{% if v.archived %} arch{% endif %}{% if v.released %} rel{% endif %}" data-id="{{ v.id }}" data-name="{{ v.name }}"
