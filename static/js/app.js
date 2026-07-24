@@ -177,19 +177,22 @@ async function bulkComponents(){
 }
 // ── description view popup ───────────────────────────────────────────────
 function renderDescCell(td){
-  const d=td._desc||{key:'',text:''};td.innerHTML='';
-  if(d.text.trim()){const h=document.createElement('span');h.className='desc-hidden';h.textContent=d.text;td.appendChild(h);}  // keep text for client-side search
+  const d=td._desc||{key:'',text:'',known:false};td.innerHTML='';
+  const text=(d.text||'').trim(),known=!!d.known;
+  if(text){const h=document.createElement('span');h.className='desc-hidden';h.textContent=d.text;td.appendChild(h);}  // keep text for client-side search after this row has loaded it
   const b=document.createElement('button');b.type='button';b.className='desc-view';b.setAttribute('onclick','openDesc(this)');
-  const i=document.createElement('i');i.setAttribute('data-lucide',d.text.trim()?'eye':'plus');b.appendChild(i);b.appendChild(document.createTextNode(d.text.trim()?' View':' Add'));
+  const emptyKnown=known&&!text;
+  const i=document.createElement('i');i.setAttribute('data-lucide',emptyKnown?'plus':'eye');b.appendChild(i);b.appendChild(document.createTextNode(emptyKnown?' Add':' Details'));
   td.appendChild(b);
 }
 function addDescViewers(){
   document.querySelectorAll('#t tbody td.desc').forEach(td=>{
     if(td._descDone)return;td._descDone=true;
-    const det=td.querySelector('details');let text='';
+    const det=td.querySelector('details');let text='',known=false;
     if(det){const pre=det.querySelector('pre');text=pre?pre.textContent:'';}
+    known=!!det;
     const rc=td.closest('tr').querySelector('.rowsel');const key=rc?rc.dataset.key:'';
-    td._desc={key:key,text:text};renderDescCell(td);
+    td._desc={key:key,text:text,known:known};renderDescCell(td);
   });
 }
 let _descCur=null;
@@ -243,7 +246,10 @@ async function loadIssueDetail(key){
     const attMap={};(d.attachments||[]).forEach(a=>{attMap[a.filename]=a.id;});
     _descCur.att=attMap;_descCur.attachments=d.attachments||[];_descCur.comments=d.comments||[];_descCur.links=d.links||[];
     _descCur.fields=d.fields||{};
-    if(typeof d.description==='string')_descCur.text=d.description;   // authoritative copy
+    if(typeof d.description==='string'){
+      _descCur.text=d.description;   // authoritative copy
+      if(_descCur.td){_descCur.td._desc.text=d.description;_descCur.td._desc.known=true;renderDescCell(_descCur.td);}
+    }
     if(typeof d.summary==='string'){_descCur.summary=d.summary;if(_dg('desc-sum-input').style.display==='none')_dg('desc-sum-view').textContent=d.summary;}
     if(!_descEditing())_dg('desc-body').innerHTML=renderJiraMarkup(_descCur.text,attMap);
     renderDetailFields(_descCur.fields);
@@ -613,7 +619,7 @@ async function descSave(){
     }
     const r=await fetch('/api/description',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key:key,description:val})});
     const d=await r.json();
-    if(d.ok){_descCur.text=val;if(_descCur.td){_descCur.td._desc.text=val;renderDescCell(_descCur.td);}descViewMode();if(files.length)loadIssueDetail(key);if(window.lucide)lucide.createIcons();toast(key+' updated ('+('description'+sumMsg)+')'+(files.length?'  ·  '+(files.length-afail)+'/'+files.length+' file(s)':'')+(afail?' ('+afail+' failed)':'')+'  ✓',afail===0);}
+    if(d.ok){_descCur.text=val;if(_descCur.td){_descCur.td._desc.text=val;_descCur.td._desc.known=true;renderDescCell(_descCur.td);}descViewMode();if(files.length)loadIssueDetail(key);if(window.lucide)lucide.createIcons();toast(key+' updated ('+('description'+sumMsg)+')'+(files.length?'  ·  '+(files.length-afail)+'/'+files.length+' file(s)':'')+(afail?' ('+afail+' failed)':'')+'  ✓',afail===0);}
     else{toast(key+' description failed: '+(d.error||d.status),false);save.disabled=false;}
   }catch(e){toast('Error: '+e,false);save.disabled=false;}
   save.disabled=false;
@@ -707,12 +713,17 @@ function openSummaryLookup(){
   if(window.lucide)lucide.createIcons();
 }
 function closeSummaryLookup(){const m=document.getElementById('summaryLookupModal');if(m)m.classList.remove('on');}
+function _lookupCopyButtons(){return ['sl-copy','sl-copy-footer'].map(id=>document.getElementById(id)).filter(Boolean);}
+function setLookupCopy(label,show){
+  _lookupCopyButtons().forEach(b=>{b.style.display=show?'':'none';b.innerHTML='<i data-lucide="copy"></i>'+label;});
+  if(window.lucide)lucide.createIcons();
+}
 function clearSummaryLookup(){
   const ta=document.getElementById('sl-input');if(ta)ta.value='';
   const sum=document.getElementById('sl-summary');if(sum)sum.textContent='Paste one summary per line, then click Lookup.';
   const box=document.getElementById('sl-results');
   if(box)box.innerHTML='<div class="lookup-empty">Results will appear here after lookup.</div>';
-  const cp=document.getElementById('sl-copy');if(cp)cp.style.display='none';
+  setLookupCopy('Copy report',false);_lookupCopyText='';
   if(ta)ta.focus();
 }
 function _lookupEsc(s){return _esc(String(s||''));}
@@ -778,6 +789,7 @@ async function runSummaryLookup(){
   const raw=(ta.value||'').trim();
   if(!raw){notify('Paste one or more summaries first.','warning');ta.focus();return;}
   btn.disabled=true;const orig=btn.innerHTML;btn.innerHTML='<span class="spin" style="border-color:rgba(255,255,255,.5);border-top-color:#fff"></span> Looking up…';
+  setLookupCopy('Copy report',false);_lookupCopyText='';
   box.innerHTML='<div class="lookup-loading">Looking up Jira statuses…</div>';
   try{
     const r=await fetch('/api/summary-lookup',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:raw})});
@@ -789,8 +801,72 @@ async function runSummaryLookup(){
   }
   btn.disabled=false;btn.innerHTML=orig;
 }
+// ── progress share report: group pasted tickets by Jira workflow status while preserving pasted order ──
+let _lookupCopyText='';
+function _statusOrderIndex(st){
+  const order=Object.keys(APP.statusColors||{}),idx=order.indexOf(st);
+  return idx<0?999:idx;
+}
+function _statusHeading(st){
+  const s=String(st||'').trim();
+  return s?s.charAt(0).toUpperCase()+s.slice(1).toLowerCase():'Unknown';
+}
+function _groupResolvedByStatus(rows){
+  const by={};
+  (rows||[]).forEach(r=>{if(r&&r.resolved&&r.status){(by[r.status]=by[r.status]||[]).push(r);}});
+  return Object.keys(by).sort((a,b)=>{
+    const oa=_statusOrderIndex(a),ob=_statusOrderIndex(b);
+    if(oa!==ob)return oa-ob;
+    return a.localeCompare(b);
+  }).map(status=>({status:status,rows:by[status]}));
+}
+function renderProgressList(data){
+  const box=document.getElementById('sl-results'),sum=document.getElementById('sl-summary'),rows=(data&&data.rows)||[];
+  if(!box||!sum)return;
+  const groups=_groupResolvedByStatus(rows),unresolved=rows.filter(r=>r&&!r.resolved);
+  const resolvedCount=groups.reduce((n,g)=>n+g.rows.length,0);
+  sum.innerHTML='<span>Progress list</span><span class="lookup-stats"><span class="lookup-chip">Tickets <b>'+resolvedCount+'</b></span>'+((unresolved.length)?'<span class="lookup-chip">Unresolved <b>'+unresolved.length+'</b></span>':'')+'</span>';
+  if(!resolvedCount){
+    box.innerHTML='<div class="lookup-empty">No tickets resolved from the pasted lines.</div>';
+    setLookupCopy('Copy progress list',false);_lookupCopyText='';
+    return;
+  }
+  const cols=APP.statusColors||{};
+  let html='<div class="progress-report">',txt=[];
+  groups.forEach(g=>{
+    const heading=_statusHeading(g.status);
+    html+='<div class="progress-status"><span class="age-badge" style="background:'+(cols[g.status]||'#42526e')+'">'+_lookupEsc(heading)+'</span><b>'+g.rows.length+'</b></div><ul class="progress-list">';
+    txt.push(heading);
+    g.rows.forEach(r=>{
+      html+='<li><a class="lookup-link" href="'+_lookupEsc(r.url||JIRA_BASE+'/browse/'+r.key)+'" target="_blank" rel="noopener">'+_lookupEsc(r.summary||r.input||r.key)+'</a></li>';
+      txt.push('• '+(r.summary||r.input||r.key||''));
+    });
+    html+='</ul>';
+    txt.push('');
+  });
+  if(unresolved.length){
+    html+='<div class="lookup-empty progress-unresolved">'+unresolved.length+' pasted line'+(unresolved.length===1?' was':'s were')+' unresolved or ambiguous and not included in the copied report.</div>';
+  }
+  html+='</div>';
+  box.innerHTML=html;_lookupCopyText=txt.join('\n').trim();
+  setLookupCopy('Copy progress list',true);
+}
+async function runProgressList(){
+  const ta=document.getElementById('sl-input'),btn=document.getElementById('sl-progress'),box=document.getElementById('sl-results');
+  if(!ta||!btn||!box)return;
+  const raw=(ta.value||'').trim();
+  if(!raw){notify('Paste one or more summaries first.','warning');ta.focus();return;}
+  btn.disabled=true;const orig=btn.innerHTML;btn.innerHTML='<span class="spin"></span> Grouping…';
+  setLookupCopy('Copy progress list',false);_lookupCopyText='';
+  box.innerHTML='<div class="lookup-loading">Resolving tickets and grouping by workflow status…</div>';
+  try{
+    const r=await fetch('/api/summary-lookup',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:raw})});
+    const d=await r.json();
+    if(d.ok)renderProgressList(d);else box.innerHTML='<div class="lookup-empty">Failed: '+_lookupEsc(d.error||d.status||'error')+'</div>';
+  }catch(e){box.innerHTML='<div class="lookup-empty">Error: '+_lookupEsc(e)+'</div>';}
+  btn.disabled=false;btn.innerHTML=orig;
+}
 // ── time-in-status report: days each ticket has sat in its current status, grouped by status → assignee ──
-let _agingText='';
 const _AGE_ALERT=7;
 async function runStatusAging(){
   const ta=document.getElementById('sl-input'),btn=document.getElementById('sl-aging'),box=document.getElementById('sl-results');
@@ -798,7 +874,7 @@ async function runStatusAging(){
   const raw=(ta.value||'').trim();
   if(!raw){notify('Paste one or more summaries first.','warning');ta.focus();return;}
   btn.disabled=true;const orig=btn.innerHTML;btn.innerHTML='<span class="spin"></span> Computing…';
-  document.getElementById('sl-copy').style.display='none';
+  setLookupCopy('Copy report',false);
   box.innerHTML='<div class="lookup-loading">Reading changelogs…</div>';
   try{
     const r=await fetch('/api/status-aging',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:raw})});
@@ -827,10 +903,21 @@ function renderAging(d){
     });
   });
   if(!rows.length)html='<div class="lookup-empty">No tickets resolved from the pasted lines.</div>';
-  box.innerHTML=html;_agingText=txt.trim();
-  document.getElementById('sl-copy').style.display=rows.length?'':'none';
+  box.innerHTML=html;_lookupCopyText=txt.trim();
+  setLookupCopy('Copy report',!!rows.length);
 }
-function copyAging(){const b=document.getElementById('sl-copy'),ta=document.createElement('textarea');ta.value=_agingText;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');b.innerHTML='✓ Copied report';setTimeout(()=>{b.innerHTML='<i data-lucide="copy"></i> Copy report';if(window.lucide)lucide.createIcons();},1800);}catch(e){toast('Copy failed',false);}ta.remove();}
+function copyLookupReport(){
+  if(!_lookupCopyText){toast('Nothing to copy yet.',false);return;}
+  const buttons=_lookupCopyButtons(),label=(buttons[0]&&buttons[0].textContent)||'Copy report',ta=document.createElement('textarea');
+  ta.value=_lookupCopyText;document.body.appendChild(ta);ta.select();
+  try{
+    document.execCommand('copy');
+    buttons.forEach(b=>{b.innerHTML='✓ Copied';});
+    setTimeout(()=>setLookupCopy(label,true),1800);
+  }catch(e){toast('Copy failed',false);}
+  ta.remove();
+}
+function copyAging(){copyLookupReport();}
 document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(document.getElementById('confirmModal').classList.contains('on'))confirmResolve(false);else if(document.getElementById('summaryLookupModal').classList.contains('on'))closeSummaryLookup();else if(document.getElementById('descModal').classList.contains('on')){if(!_descEditing())closeDesc();}else if(document.getElementById('createdModal').classList.contains('on'))closeCreated();else if(document.getElementById('versionsModal').classList.contains('on'))closeVersions();else if(document.getElementById('newModal').classList.contains('on'))closeNew();});
 async function submitNew(){
   const g=id=>document.getElementById(id);
@@ -990,6 +1077,48 @@ async function createVersion(){
 applyColOrder();loadViews();initOpenOnly();updSel();addSummaryButtons();addKeyCopyButtons();addDescViewers();addStatusEditors();addAssigneeEditors();addTypeEditors();addComponentEditors();addPriorityEditors();setupColDrag();
 try{if(window.lucide)lucide.createIcons();}catch(e){}
 function mkTS(el,opts){if(!window.TomSelect||el.tomselect)return null;const ph=(el.options[0]&&el.options[0].value==='')?el.options[0].text:'';return new TomSelect(el,Object.assign({allowEmptyOption:true,maxOptions:null,placeholder:ph},opts||{}));}
+function _selectValue(el){return el?(el.tomselect?el.tomselect.getValue():el.value):'';}
+function _replaceSelectOptions(el,html,value,init){
+  if(!el)return null;
+  if(el.tomselect)el.tomselect.destroy();
+  el.innerHTML=html;
+  if(value&&[...el.options].some(o=>o.value===value))el.value=value;else el.value='';
+  return init?init(el):null;
+}
+async function syncVersionOptions(){
+  const btn=document.getElementById('syncVersionsBtn'),fixfilter=document.getElementById('fixfilter');
+  if(btn){btn.disabled=true;btn.classList.add('is-syncing');btn.innerHTML='<i data-lucide="refresh-cw"></i>Syncing…';if(window.lucide)lucide.createIcons();}
+  const selected=_selectValue(fixfilter);
+  try{
+    const r=await fetch('/api/version-options?fresh=1&selected='+encodeURIComponent(selected||''));const d=await r.json();
+    if(!d.ok)throw new Error(d.error||'failed');
+    const rowHtml='<option value="">⤳ change…</option>'+d.changeOptions;
+    const bulkHtml='<option value="">⤳ set fix version to…</option>'+d.changeOptions;
+    const filterHtml='<option value="">Fix version…</option>'+d.filterOptions;
+    const createHtml='<option value="">— none —</option>'+d.createOptions;
+    const hidden=document.getElementById('fixOptions');if(hidden)hidden.innerHTML=d.changeOptions;
+    const bulk=document.getElementById('bulkver'),bulkVal=_selectValue(bulk);
+    _replaceSelectOptions(bulk,bulkHtml,bulkVal,el=>mkTS(el,{dropdownParent:'body'}));
+    const nt=document.getElementById('nt-fix'),ntVal=_selectValue(nt);
+    _replaceSelectOptions(nt,createHtml,ntVal,el=>mkTS(el,{dropdownParent:'body'}));
+    _replaceSelectOptions(fixfilter,filterHtml,selected,el=>{
+      const ts=mkTS(el,{plugins:['clear_button']});
+      if(ts){const upd=()=>ts.wrapper.classList.toggle('ts-has-val',!!ts.getValue());upd();ts.on('change',upd);}
+      return ts;
+    });
+    const fs=document.querySelectorAll('.fixsel');
+    fs.forEach(el=>_replaceSelectOptions(el,rowHtml,'',e=>{
+      if(fs.length>300)return null;
+      const ts=mkTS(e,{dropdownParent:'body'});if(ts)ts.wrapper.classList.add('fixsel-ts');return ts;
+    }));
+    if(btn){btn.classList.remove('is-syncing');btn.classList.add('is-synced');btn.innerHTML='<i data-lucide="check"></i>Synced';if(window.lucide)lucide.createIcons();setTimeout(()=>{btn.classList.remove('is-synced');btn.innerHTML='<i data-lucide="refresh-cw"></i>Sync versions';if(window.lucide)lucide.createIcons();},1600);}
+    toast('Version options synced  ✓',true);
+  }catch(e){
+    toast('Version sync failed: '+e,false);
+    if(btn){btn.classList.remove('is-syncing');btn.innerHTML='<i data-lucide="refresh-cw"></i>Sync versions';if(window.lucide)lucide.createIcons();}
+  }
+  if(btn)btn.disabled=false;
+}
 function showLoading(){const o=document.getElementById('loadingOverlay');if(o)o.classList.add('on');}
 // ── optional auto-refresh (off by default; skips while a dialog is open or editing) ──
 let _autoTimer=null,_autoSnoozeUntil=0;

@@ -13,6 +13,7 @@ Run:  .venv/bin/python -m pytest -q
 """
 import os
 import sys
+import urllib.parse
 
 import pytest
 from fastapi.testclient import TestClient
@@ -81,7 +82,7 @@ def fake_api_get(path):
 
 
 def _clear_caches(mod):
-    for name in ("_VCACHE", "_AVCACHE", "_CCACHE", "_UCACHE", "_TCACHE", "_AUCACHE", "_FCACHE"):
+    for name in ("_VCACHE", "_AVCACHE", "_AVMCACHE", "_AVOCACHE", "_CCACHE", "_UCACHE", "_TCACHE", "_AUCACHE", "_FCACHE"):
         c = getattr(mod, name, None)
         if c is not None:
             c["t"] = 0.0
@@ -175,6 +176,10 @@ def test_homepage_renders():
     assert 'id="desc-copy-summary"' in body
     assert 'Copy summary + link' in body
     assert 'Hide done/cancelled' in body
+    assert 'desc-placeholder' in body
+    assert 'Progress list' in body
+    assert 'id="sl-copy-footer"' in body
+    assert 'Sync versions' in body
 
 
 def test_max_is_clamped():
@@ -197,6 +202,59 @@ def test_static_js_served():
     assert "noteDescModalClosed" in r.text
     assert "visibleCheckedRows" in r.text
     assert "initBulkSelects" in r.text
+    assert "runProgressList" in r.text
+    assert "_groupResolvedByStatus" in r.text
+    assert "setLookupCopy" in r.text
+    assert "syncVersionOptions" in r.text
+
+
+def test_hot_api_routes_offload_blocking_jira_calls():
+    with open(os.path.join(ROOT, "app", "routes", "api.py"), encoding="utf-8") as f:
+        src = f.read()
+    assert "run_in_threadpool" in src
+    assert "await _jira(jc.do_set_fixversion" in src
+    assert "await _jira(jc.do_transition" in src
+    assert "await _jira(jc.issue_detail" in src
+
+
+def test_jira_search_uses_lightweight_list_fields(monkeypatch):
+    seen = {}
+
+    def capture_api_get(path):
+        seen["path"] = path
+        return {"issues": []}
+
+    monkeypatch.setattr(jc, "api_get", capture_api_get)
+
+    jc.jira_search("project = YOBO ORDER BY updated DESC", 200)
+
+    query = urllib.parse.urlsplit(seen["path"]).query
+    fields = urllib.parse.parse_qs(query)["fields"][0].split(",")
+    assert "summary" in fields
+    assert "status" in fields
+    assert "description" not in fields
+    assert "versions" not in fields
+
+
+def test_version_options_endpoint_returns_fresh_dropdown_options():
+    r = client.get("/api/version-options?fresh=1&selected=Merchant%20Portal%201.25")
+    assert r.status_code == 200
+    data = r.json()
+    assert data["ok"] is True
+    assert "Merchant Portal 1.25" in data["changeOptions"]
+    assert 'value="Merchant Portal 1.25" selected' in data["filterOptions"]
+
+
+def test_version_cache_invalidation_clears_stored_values():
+    jc._AVOCACHE["t"] = 123.0
+    jc._AVOCACHE["html"] = "<option>stale</option>"
+    jc._AVMCACHE["t"] = 123.0
+    jc._AVMCACHE["list"] = [("stale", False)]
+
+    jc.invalidate_version_caches()
+
+    assert jc._AVOCACHE["html"] is None
+    assert jc._AVMCACHE["list"] is None
 
 
 def test_unknown_path_404():

@@ -151,6 +151,9 @@ th[data-a="1"]::after{content:"▲";opacity:.95}th[data-a="0"]::after{content:"�
 .filtertoggle:hover{background:var(--pink-soft)!important;border-color:var(--pink)!important;transform:translateY(-1px)}
 .filtertoggle.on{background:var(--pink-soft)!important;color:var(--pink-ink)!important;border-color:var(--pink)!important;box-shadow:0 0 0 2px var(--ring)!important}
 .filtertoggle svg{width:14px;height:14px}
+.syncbtn{height:34px;padding:0 12px!important;background:var(--surface)!important;color:var(--pink-ink)!important;border:1px solid var(--line-2)!important;box-shadow:none!important;font-size:12px;font-weight:700;white-space:nowrap}
+.syncbtn:hover{background:var(--pink-soft)!important;border-color:var(--pink)!important;transform:translateY(-1px)}
+.syncbtn svg{width:14px;height:14px}.syncbtn.is-syncing svg{animation:spin .8s linear infinite}.syncbtn.is-synced{border-color:var(--pink)!important;background:var(--pink-soft)!important}
 .clearbtn{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px;border-radius:9px;background:transparent;color:var(--ink-soft);font-size:12px;font-weight:600;text-decoration:none;border:1px solid transparent;transition:background .12s,color .12s,border-color .12s}
 .clearbtn:hover{background:#fff;color:var(--pink-deep);border-color:var(--line-2)}.clearbtn svg{width:14px;height:14px}
 .searchline{margin-top:7px;display:flex;align-items:center;gap:8px}
@@ -189,6 +192,8 @@ th[data-a="1"]::after{content:"▲";opacity:.95}th[data-a="0"]::after{content:"�
 .fld-row{display:flex;gap:14px}.fld-row .fld{flex:1;min-width:0}
 .modal-f{display:flex;justify-content:flex-end;gap:10px;padding:15px 22px;border-top:1px solid var(--line);background:var(--pink-softer);border-radius:0 0 18px 18px}
 .btn-ghost{background:var(--surface)!important;color:var(--ink-soft)!important;border:1px solid var(--line-2)!important;box-shadow:none!important;font-weight:600}.btn-ghost:hover{background:#fff!important;border-color:var(--pink)!important}
+.lookup-copy-footer{background:var(--pink)!important;color:#fff!important;border-color:var(--pink)!important}
+.lookup-copy-footer:hover{filter:brightness(.98);color:#fff!important}
 .modal-sm{max-width:430px}#cf-body{gap:0;font-size:14px;color:var(--ink);line-height:1.6}
 .modal-lg{max-width:1060px}
 /* create-success modal */
@@ -361,6 +366,13 @@ td.linked{min-width:130px;max-width:210px}
 .age-row.age-alert .age-days{color:#c0173e}.age-row.age-alert{background:#fdf1f4}
 .age-sum{color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0}
 .lookup-note{color:var(--ink-soft);font-size:11px;line-height:1.45}
+.progress-report{display:flex;flex-direction:column;gap:8px;border:1px solid var(--line-2);border-radius:12px;background:var(--surface);padding:12px}
+.progress-status{display:flex;align-items:center;gap:8px;margin-top:4px}
+.progress-status:first-child{margin-top:0}
+.progress-status b{color:var(--ink-soft);font-size:12px}
+.progress-list{margin:0 0 8px 20px;padding:0;color:var(--ink)}
+.progress-list li{padding:3px 0;line-height:1.35}
+.progress-unresolved{margin-top:4px;text-align:left}
 /* ── AI Status filter (multi, client-side) ── */
 .ts-wrapper.aifilter{min-width:150px;max-width:260px;flex:0 0 auto}
 .aifilter .ts-control{flex-wrap:nowrap!important;overflow-x:auto!important;overflow-y:hidden!important}

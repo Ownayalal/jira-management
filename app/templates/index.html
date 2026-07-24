@@ -59,6 +59,7 @@
   <button type="button" class="filtertoggle" id="openOnlyToggle" onclick="toggleOpenOnly()" title="Hide rows whose status is Done or Cancelled"><i data-lucide="eye-off"></i>Hide done/cancelled</button>
   <select id="typefilter" class="typefilter" multiple>{{ type_filter_opts|safe }}</select>
   <select id="fixfilter" class="favsel" onchange="applyFilters()"><option value="">Fix version…</option>{{ vfopts|safe }}</select>
+  <button type="button" class="syncbtn" id="syncVersionsBtn" onclick="syncVersionOptions()" title="Fetch latest Jira versions and update every fix-version dropdown"><i data-lucide="refresh-cw"></i>Sync versions</button>
   <select id="asgfilter" class="favsel" onchange="applyFilters()"><option value="">Assignee…</option>{{ asg_filter_opts|safe }}</select>
   <select id="compfilter" class="compfilter" multiple>{{ comp_filter_opts|safe }}</select>
   <select id="aifilter" class="aifilter" multiple>{{ ai_filter_opts|safe }}</select>
@@ -158,15 +159,19 @@ Export CSV shows broken encoding"></textarea>
       </label>
       <div class="lookup-actions">
         <button type="button" class="btn-ghost" onclick="clearSummaryLookup()"><i data-lucide="eraser"></i>Clear</button>
+        <button type="button" class="btn-ghost" id="sl-progress" onclick="runProgressList()"><i data-lucide="list-tree"></i>Progress list</button>
         <button type="button" class="btn-ghost" id="sl-aging" onclick="runStatusAging()"><i data-lucide="clock"></i>Time in status</button>
-        <button type="button" class="btn-ghost" id="sl-copy" onclick="copyAging()" style="display:none"><i data-lucide="copy"></i>Copy report</button>
+        <button type="button" class="btn-ghost" id="sl-copy" onclick="copyLookupReport()" style="display:none"><i data-lucide="copy"></i>Copy report</button>
         <button type="button" id="sl-run" onclick="runSummaryLookup()"><i data-lucide="search"></i>Lookup statuses</button>
       </div>
       <div id="sl-results" class="lookup-results">
         <div class="lookup-empty">Results will appear here after lookup.</div>
       </div>
     </div>
-    <div class="modal-f"><button type="button" class="btn-ghost" onclick="closeSummaryLookup()">Close</button></div>
+    <div class="modal-f">
+      <button type="button" class="btn-ghost lookup-copy-footer" id="sl-copy-footer" onclick="copyLookupReport()" style="display:none"><i data-lucide="copy"></i>Copy report</button>
+      <button type="button" class="btn-ghost" onclick="closeSummaryLookup()">Close</button>
+    </div>
   </div>
 </div>
 <div id="versionsModal" class="modal-bg" onclick="if(event.target===this)closeVersions()">

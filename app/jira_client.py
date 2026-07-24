@@ -29,7 +29,9 @@ if Retry:
     SESSION.mount("https://", _adapter); SESSION.mount("http://", _adapter)
 
 AI_STATUS_FIELD = "customfield_10606"   # "AI Status" (free-text) — used for the AI-triage tab
-FIELDS = "summary,description,status,assignee,reporter,priority,issuetype,fixVersions,versions,components,labels,issuelinks,created,updated,duedate,resolution," + AI_STATUS_FIELD
+LIST_FIELDS = "summary,status,assignee,reporter,priority,issuetype,fixVersions,components,labels,issuelinks,created,updated,duedate,resolution," + AI_STATUS_FIELD
+DETAIL_FIELDS = "description,attachment,comment,summary,issuelinks,status,priority,issuetype,assignee,fixVersions,components"
+FIELDS = LIST_FIELDS
 STATUS_COLORS = {"New":"#42526e","Assigned":"#5243aa","In Progress":"#0052cc","Ready for Code Review":"#0747a6",
     "Ready for Test":"#6554c0","Under Testing":"#ff8b00","Ready for Deploy":"#00857a","Pending Verification":"#008da6",
     "Done":"#006644","Cancelled":"#97a0af"}
@@ -50,7 +52,7 @@ def api_put(path, body):
 
 
 def jira_search(jql, maxr=200):
-    q = urllib.parse.urlencode({"jql": jql, "maxResults": maxr, "fields": FIELDS})
+    q = urllib.parse.urlencode({"jql": jql, "maxResults": maxr, "fields": LIST_FIELDS})
     return api_get(f"/rest/api/2/search?{q}")
 
 
@@ -484,9 +486,7 @@ def issue_detail(key):
     (inline images, comments). Attachments carry the id our /api/attachment proxy needs."""
     if not key:
         return {"ok": False, "error": "missing issue key"}
-    detail_fields = ("description,attachment,comment,summary,issuelinks,status,priority,"
-                     "issuetype,assignee,fixVersions,components")
-    data = api_get(f"/rest/api/2/issue/{key}?fields={detail_fields}")
+    data = api_get(f"/rest/api/2/issue/{key}?fields={DETAIL_FIELDS}")
     f = data.get("fields", {})
     atts = [{"id": a.get("id"), "filename": a.get("filename"), "mime": a.get("mimeType") or "",
              "size": a.get("size")} for a in (f.get("attachment") or [])]
@@ -975,7 +975,7 @@ def do_move_version(payload):
     r = SESSION.post(f"{JIRA_URL}/rest/api/2/version/{vid}/move", json=body, timeout=60)
     if r.status_code >= 300:
         return {"ok": False, "status": r.status_code, "error": r.text[:400]}
-    _invalidate_version_caches()
+    invalidate_version_caches()
     return {"ok": True}
 
 
@@ -1023,16 +1023,44 @@ def do_delete_version(payload):
     r = SESSION.delete(f"{JIRA_URL}/rest/api/2/version/{vid}{q}", timeout=60)
     if r.status_code >= 300:
         return {"ok": False, "status": r.status_code, "error": r.text[:400]}
-    _invalidate_version_caches()
+    invalidate_version_caches()
     with open(EDIT_LOG, "a") as f:
         ts = datetime.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ")
         f.write(f"{ts}\t{vid}\tDELETE_VERSION\t\tmove_to={move_to or '-'}\n")
     return {"ok": True}
 
 
-def _invalidate_version_caches():
+def invalidate_version_caches():
     for c in (_VCACHE, _AVCACHE, _AVMCACHE, _AVOCACHE, _AUCACHE):
         c["t"] = 0.0
+        for k in ("html", "list"):
+            if k in c:
+                c[k] = None
+
+
+def fix_version_filter_options(selected=""):
+    buckets = {}
+    for n, rel in all_versions_meta():
+        prod = re.sub(r"\s+[0-9].*$", "", n) or "Other"
+        buckets.setdefault((rel, prod), []).append(n)
+    out = f'<option value="__NONE__"{" selected" if selected == "__NONE__" else ""}>— No fix version —</option>'
+    for released in (False, True):
+        for prod in sorted(p for (r, p) in buckets if r == released):
+            label = ("Released · " if released else "Unreleased · ") + prod
+            out += f'<optgroup label="{esc(label)}">'
+            for n in sorted(buckets[(released, prod)], key=_vkey):
+                out += f'<option value="{esc(n)}"{" selected" if n == selected else ""}>{esc(n)}</option>'
+            out += "</optgroup>"
+    return out
+
+
+def version_options_payload(fresh=False, selected=""):
+    """Freshable option fragments for all fix-version controls on the list page."""
+    if fresh:
+        invalidate_version_caches()
+    grouped = all_version_options_grouped()
+    return {"ok": True, "changeOptions": '<option value="__NONE__">— No fix version —</option>' + grouped,
+            "createOptions": grouped, "filterOptions": fix_version_filter_options(selected)}
 
 
 def do_create_version(payload):
@@ -1047,7 +1075,7 @@ def do_create_version(payload):
     r = SESSION.post(f"{JIRA_URL}/rest/api/2/version", json=body, timeout=60)
     if r.status_code >= 300:
         return {"ok": False, "status": r.status_code, "error": r.text[:400]}
-    _invalidate_version_caches()
+    invalidate_version_caches()
     with open(EDIT_LOG, "a") as f:
         ts = datetime.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ")
         f.write(f"{ts}\t-\tCREATE_VERSION\t\t{name}\n")
@@ -1069,7 +1097,7 @@ def do_update_version(payload):
     r = SESSION.put(f"{JIRA_URL}/rest/api/2/version/{vid}", json=body, timeout=60)
     if r.status_code >= 300:
         return {"ok": False, "status": r.status_code, "error": r.text[:400]}
-    _invalidate_version_caches()
+    invalidate_version_caches()
     with open(EDIT_LOG, "a") as f:
         ts = datetime.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ")
         f.write(f"{ts}\t{vid}\tUPDATE_VERSION\t\t{body}\n")

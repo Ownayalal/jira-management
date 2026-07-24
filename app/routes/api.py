@@ -7,6 +7,7 @@ import json
 import urllib.parse
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse, Response
+from starlette.concurrency import run_in_threadpool
 import requests
 
 from .. import jira_client as jc
@@ -19,11 +20,15 @@ def _respond(result):
     return JSONResponse(content=result, status_code=200 if result.get("ok") else 500)
 
 
+async def _jira(fn, *args, **kwargs):
+    return await run_in_threadpool(fn, *args, **kwargs)
+
+
 @router.post("/api/fixversion")
 async def fixversion(request: Request):
     try:
         payload = json.loads(await request.body() or b"{}")
-        result = jc.do_set_fixversion(payload)
+        result = await _jira(jc.do_set_fixversion, payload)
     except requests.exceptions.HTTPError as e:
         result = {"ok": False, "status": e.response.status_code, "error": e.response.text[:300]}
     except Exception as e:
@@ -35,7 +40,7 @@ async def fixversion(request: Request):
 async def fixversion_bulk(request: Request):
     try:
         payload = json.loads(await request.body() or b"{}")
-        result = jc.do_set_fixversion_bulk(payload)
+        result = await _jira(jc.do_set_fixversion_bulk, payload)
     except requests.exceptions.HTTPError as e:
         result = {"ok": False, "status": e.response.status_code, "error": e.response.text[:300]}
     except Exception as e:
@@ -47,7 +52,7 @@ async def fixversion_bulk(request: Request):
 async def create_issue(request: Request):
     try:
         payload = json.loads(await request.body() or b"{}")
-        result = jc.do_create_issue(payload)
+        result = await _jira(jc.do_create_issue, payload)
     except requests.exceptions.HTTPError as e:
         result = {"ok": False, "status": e.response.status_code, "error": e.response.text[:300]}
     except Exception as e:
@@ -59,7 +64,7 @@ async def create_issue(request: Request):
 async def duplicate_issue(request: Request):
     try:
         payload = json.loads(await request.body() or b"{}")
-        result = jc.do_duplicate_issue(payload)
+        result = await _jira(jc.do_duplicate_issue, payload)
     except requests.exceptions.HTTPError as e:
         result = {"ok": False, "status": e.response.status_code, "error": e.response.text[:300]}
     except Exception as e:
@@ -71,7 +76,7 @@ async def duplicate_issue(request: Request):
 async def set_summary(request: Request):
     try:
         payload = json.loads(await request.body() or b"{}")
-        result = jc.do_set_summary(payload)
+        result = await _jira(jc.do_set_summary, payload)
     except requests.exceptions.HTTPError as e:
         result = {"ok": False, "status": e.response.status_code, "error": e.response.text[:300]}
     except Exception as e:
@@ -83,7 +88,7 @@ async def set_summary(request: Request):
 async def set_description(request: Request):
     try:
         payload = json.loads(await request.body() or b"{}")
-        result = jc.do_set_description(payload)
+        result = await _jira(jc.do_set_description, payload)
     except requests.exceptions.HTTPError as e:
         result = {"ok": False, "status": e.response.status_code, "error": e.response.text[:300]}
     except Exception as e:
@@ -95,7 +100,7 @@ async def set_description(request: Request):
 async def status_aging(request: Request):
     try:
         payload = json.loads(await request.body() or b"{}")
-        result = jc.status_aging(payload)
+        result = await _jira(jc.status_aging, payload)
     except requests.exceptions.HTTPError as e:
         result = {"ok": False, "status": e.response.status_code, "error": e.response.text[:300]}
     except Exception as e:
@@ -106,7 +111,8 @@ async def status_aging(request: Request):
 @router.get("/api/ticket-suggest")
 async def ticket_suggest(q: str = ""):
     try:
-        return JSONResponse(content={"ok": True, "results": jc.ticket_suggest(q)}, status_code=200)
+        results = await _jira(jc.ticket_suggest, q)
+        return JSONResponse(content={"ok": True, "results": results}, status_code=200)
     except Exception as e:
         return JSONResponse(content={"ok": False, "error": str(e), "results": []}, status_code=200)
 
@@ -115,7 +121,7 @@ async def ticket_suggest(q: str = ""):
 async def summary_lookup(request: Request):
     try:
         payload = json.loads(await request.body() or b"{}")
-        result = jc.lookup_summary_statuses(payload)
+        result = await _jira(jc.lookup_summary_statuses, payload)
     except requests.exceptions.HTTPError as e:
         result = {"ok": False, "status": e.response.status_code, "error": e.response.text[:300]}
     except Exception as e:
@@ -127,7 +133,7 @@ async def summary_lookup(request: Request):
 async def transition(request: Request):
     try:
         payload = json.loads(await request.body() or b"{}")
-        result = jc.do_transition(payload)
+        result = await _jira(jc.do_transition, payload)
     except requests.exceptions.HTTPError as e:
         result = {"ok": False, "status": e.response.status_code, "error": e.response.text[:300]}
     except Exception as e:
@@ -139,7 +145,7 @@ async def transition(request: Request):
 async def set_priority(request: Request):
     try:
         payload = json.loads(await request.body() or b"{}")
-        result = jc.do_set_priority(payload)
+        result = await _jira(jc.do_set_priority, payload)
     except requests.exceptions.HTTPError as e:
         result = {"ok": False, "status": e.response.status_code, "error": e.response.text[:300]}
     except Exception as e:
@@ -151,7 +157,7 @@ async def set_priority(request: Request):
 async def set_issuetype(request: Request):
     try:
         payload = json.loads(await request.body() or b"{}")
-        result = jc.do_set_type(payload)
+        result = await _jira(jc.do_set_type, payload)
     except requests.exceptions.HTTPError as e:
         result = {"ok": False, "status": e.response.status_code, "error": e.response.text[:300]}
     except Exception as e:
@@ -163,7 +169,7 @@ async def set_issuetype(request: Request):
 async def set_components(request: Request):
     try:
         payload = json.loads(await request.body() or b"{}")
-        result = jc.do_set_components(payload)
+        result = await _jira(jc.do_set_components, payload)
     except requests.exceptions.HTTPError as e:
         result = {"ok": False, "status": e.response.status_code, "error": e.response.text[:300]}
     except Exception as e:
@@ -174,7 +180,8 @@ async def set_components(request: Request):
 @router.get("/api/link-types")
 async def link_types():
     try:
-        return JSONResponse(content={"ok": True, "types": jc.link_types()}, status_code=200)
+        types = await _jira(jc.link_types)
+        return JSONResponse(content={"ok": True, "types": types}, status_code=200)
     except Exception as e:
         return JSONResponse(content={"ok": False, "error": str(e)}, status_code=200)
 
@@ -183,7 +190,7 @@ async def link_types():
 async def link_issue(request: Request):
     try:
         payload = json.loads(await request.body() or b"{}")
-        result = jc.do_link_issue(payload)
+        result = await _jira(jc.do_link_issue, payload)
     except requests.exceptions.HTTPError as e:
         result = {"ok": False, "status": e.response.status_code, "error": e.response.text[:300]}
     except Exception as e:
@@ -195,7 +202,7 @@ async def link_issue(request: Request):
 async def unlink_issue(request: Request):
     try:
         payload = json.loads(await request.body() or b"{}")
-        result = jc.do_unlink_issue(payload)
+        result = await _jira(jc.do_unlink_issue, payload)
     except requests.exceptions.HTTPError as e:
         result = {"ok": False, "status": e.response.status_code, "error": e.response.text[:300]}
     except Exception as e:
@@ -207,7 +214,7 @@ async def unlink_issue(request: Request):
 async def set_assignee(request: Request):
     try:
         payload = json.loads(await request.body() or b"{}")
-        result = jc.do_set_assignee(payload)
+        result = await _jira(jc.do_set_assignee, payload)
     except requests.exceptions.HTTPError as e:
         result = {"ok": False, "status": e.response.status_code, "error": e.response.text[:300]}
     except Exception as e:
@@ -219,7 +226,8 @@ async def set_assignee(request: Request):
 async def issue_exists(key: str):
     # Any failure → treat as "not exists" so the caller safely falls back to a summary search.
     try:
-        return JSONResponse(content={"ok": True, "exists": jc.issue_exists(key)}, status_code=200)
+        exists = await _jira(jc.issue_exists, key)
+        return JSONResponse(content={"ok": True, "exists": exists}, status_code=200)
     except Exception:
         return JSONResponse(content={"ok": True, "exists": False}, status_code=200)
 
@@ -227,7 +235,7 @@ async def issue_exists(key: str):
 @router.get("/api/issue/{key}")
 async def issue_detail(key: str):
     try:
-        result = jc.issue_detail(key)
+        result = await _jira(jc.issue_detail, key)
     except requests.exceptions.HTTPError as e:
         result = {"ok": False, "status": e.response.status_code, "error": e.response.text[:300]}
     except Exception as e:
@@ -239,7 +247,7 @@ async def issue_detail(key: str):
 async def add_comment(request: Request):
     try:
         payload = json.loads(await request.body() or b"{}")
-        result = jc.add_comment(payload)
+        result = await _jira(jc.add_comment, payload)
     except requests.exceptions.HTTPError as e:
         result = {"ok": False, "status": e.response.status_code, "error": e.response.text[:300]}
     except Exception as e:
@@ -251,7 +259,7 @@ async def add_comment(request: Request):
 async def attachment(att_id: str):
     # Proxy a Jira-protected attachment through our authenticated session so the browser can render it.
     try:
-        got = jc.attachment_bytes(att_id)
+        got = await _jira(jc.attachment_bytes, att_id)
         if not got:
             return Response(content=b"", status_code=404)
         data, ctype = got
@@ -265,7 +273,7 @@ async def attachment(att_id: str):
 async def delete_attachment(request: Request):
     try:
         payload = json.loads(await request.body() or b"{}")
-        result = jc.do_delete_attachment(payload)
+        result = await _jira(jc.do_delete_attachment, payload)
     except requests.exceptions.HTTPError as e:
         result = {"ok": False, "status": e.response.status_code, "error": e.response.text[:300]}
     except Exception as e:
@@ -276,7 +284,17 @@ async def delete_attachment(request: Request):
 @router.get("/api/versions")
 async def list_versions():
     try:
-        return JSONResponse(content={"ok": True, "versions": jc.list_versions_full()}, status_code=200)
+        versions = await _jira(jc.list_versions_full)
+        return JSONResponse(content={"ok": True, "versions": versions}, status_code=200)
+    except Exception as e:
+        return JSONResponse(content={"ok": False, "error": str(e)}, status_code=500)
+
+
+@router.get("/api/version-options")
+async def version_options(fresh: str = "0", selected: str = ""):
+    try:
+        result = await _jira(jc.version_options_payload, fresh in ("1", "true", "yes"), selected)
+        return JSONResponse(content=result, status_code=200)
     except Exception as e:
         return JSONResponse(content={"ok": False, "error": str(e)}, status_code=500)
 
@@ -285,7 +303,7 @@ async def list_versions():
 async def create_version(request: Request):
     try:
         payload = json.loads(await request.body() or b"{}")
-        result = jc.do_create_version(payload)
+        result = await _jira(jc.do_create_version, payload)
     except requests.exceptions.HTTPError as e:
         result = {"ok": False, "status": e.response.status_code, "error": e.response.text[:300]}
     except Exception as e:
@@ -297,7 +315,7 @@ async def create_version(request: Request):
 async def update_version(request: Request):
     try:
         payload = json.loads(await request.body() or b"{}")
-        result = jc.do_update_version(payload)
+        result = await _jira(jc.do_update_version, payload)
     except requests.exceptions.HTTPError as e:
         result = {"ok": False, "status": e.response.status_code, "error": e.response.text[:300]}
     except Exception as e:
@@ -308,7 +326,8 @@ async def update_version(request: Request):
 @router.get("/api/version-stats/{vid}")
 async def version_stats(vid: str, name: str = ""):
     try:
-        return JSONResponse(content=jc.version_stats(vid, name or None), status_code=200)
+        result = await _jira(jc.version_stats, vid, name or None)
+        return JSONResponse(content=result, status_code=200)
     except Exception as e:
         return JSONResponse(content={"ok": False, "error": str(e)}, status_code=200)
 
@@ -316,7 +335,8 @@ async def version_stats(vid: str, name: str = ""):
 @router.get("/api/version-ready-count")
 async def version_ready_count(name: str = ""):
     try:
-        return JSONResponse(content=jc.version_ready_count(name), status_code=200)
+        result = await _jira(jc.version_ready_count, name)
+        return JSONResponse(content=result, status_code=200)
     except Exception as e:
         return JSONResponse(content={"ok": False, "error": str(e)}, status_code=200)
 
@@ -325,7 +345,7 @@ async def version_ready_count(name: str = ""):
 async def version_release_preview(request: Request):
     try:
         payload = json.loads(await request.body() or b"{}")
-        result = jc.version_release_preview(payload)
+        result = await _jira(jc.version_release_preview, payload)
     except requests.exceptions.HTTPError as e:
         result = {"ok": False, "status": e.response.status_code, "error": e.response.text[:300]}
     except Exception as e:
@@ -337,7 +357,7 @@ async def version_release_preview(request: Request):
 async def version_rfd_to_pv(request: Request):
     try:
         payload = json.loads(await request.body() or b"{}")
-        result = jc.do_version_rfd_to_pv(payload)
+        result = await _jira(jc.do_version_rfd_to_pv, payload)
     except requests.exceptions.HTTPError as e:
         result = {"ok": False, "status": e.response.status_code, "error": e.response.text[:300]}
     except Exception as e:
@@ -402,7 +422,7 @@ async def save_release_note(request: Request):
 async def move_version(request: Request):
     try:
         payload = json.loads(await request.body() or b"{}")
-        result = jc.do_move_version(payload)
+        result = await _jira(jc.do_move_version, payload)
     except requests.exceptions.HTTPError as e:
         result = {"ok": False, "status": e.response.status_code, "error": e.response.text[:300]}
     except Exception as e:
@@ -414,7 +434,7 @@ async def move_version(request: Request):
 async def delete_version(request: Request):
     try:
         payload = json.loads(await request.body() or b"{}")
-        result = jc.do_delete_version(payload)
+        result = await _jira(jc.do_delete_version, payload)
     except requests.exceptions.HTTPError as e:
         result = {"ok": False, "status": e.response.status_code, "error": e.response.text[:300]}
     except Exception as e:
@@ -429,7 +449,7 @@ async def attach(request: Request):
         key = request.query_params.get("key", "")
         fn = urllib.parse.unquote(request.headers.get("X-Filename", "upload.bin"))
         data = await request.body()
-        result = jc.do_attach(key, fn, data)
+        result = await _jira(jc.do_attach, key, fn, data)
     except requests.exceptions.HTTPError as e:
         result = {"ok": False, "status": e.response.status_code, "error": e.response.text[:300]}
     except Exception as e:

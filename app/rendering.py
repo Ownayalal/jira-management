@@ -126,8 +126,7 @@ def build_context(jql, maxr):
         f = it["fields"]; k = it["key"]; st = f["status"]["name"]
         tname = (f.get("issuetype") or {}).get("name", "")
         pri = (f.get("priority") or {}).get("name","")
-        desc = f.get("description") or ""
-        desc_cell = f'<details><summary>view</summary><pre>{esc(desc)}</pre></details>' if desc else '<span class="muted">—</span>'
+        desc_cell = '<span class="desc-placeholder" data-desc-loaded="0"></span>'
         curfix = names(f.get("fixVersions"))
         fixcell = (f'<span class="curfix">{esc(curfix) or "<span class=muted>—</span>"}</span>'
                    f'<select class="fixsel" data-key="{esc(k)}" data-cur="{esc(curfix)}" onchange="changeFix(this)">'
@@ -163,19 +162,7 @@ def build_context(jql, maxr):
     _mfv = re.search(r'fixVersion\s*=\s*"([^"]+)"', jql, re.I)
     cur_fv = _mfv.group(1) if _mfv else ("__NONE__" if re.search(r'fixVersion\s+is\s+EMPTY', jql, re.I) else "")
     try:
-        # group by released/unreleased first, then product — matching the change dropdown
-        buckets = {}
-        for n, rel in jc.all_versions_meta():
-            prod = re.sub(r"\s+[0-9].*$", "", n) or "Other"
-            buckets.setdefault((rel, prod), []).append(n)
-        vfopts = f'<option value="__NONE__"{" selected" if cur_fv == "__NONE__" else ""}>— No fix version —</option>'
-        for released in (False, True):
-            for prod in sorted(p for (r, p) in buckets if r == released):
-                label = ("Released · " if released else "Unreleased · ") + prod
-                vfopts += f'<optgroup label="{esc(label)}">'
-                for n in sorted(buckets[(released, prod)], key=jc._vkey):
-                    vfopts += f'<option value="{esc(n)}"{" selected" if n == cur_fv else ""}>{esc(n)}</option>'
-                vfopts += "</optgroup>"
+        vfopts = jc.fix_version_filter_options(cur_fv)
     except Exception:
         vfopts = ""
     # "Clear filters" CTA — only when a fix-version or component filter is currently applied.
