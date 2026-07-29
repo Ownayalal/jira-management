@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Generate a unified review page for the 80 PRD-description tickets."""
+"""Generate a unified review page for the PRD-description tickets."""
 import csv
 import html
+import urllib.parse
 from pathlib import Path
 
-from app.jira_client import issue_detail
+from app.jira_client import api_get
 
 
 KEYS = [
@@ -26,8 +27,8 @@ KEYS = [
     "YOBO-3078", "YOBO-2698", "YOBO-2471", "YOBO-2537", "YOBO-2936",
 ]
 
-REWRITTEN_CODE_BASED = {"YOBO-2208", "YOBO-1921", "YOBO-3000", "YOBO-2979", "YOBO-1170"}
 NEW_CODE_BASED = {"YOBO-3078", "YOBO-2698", "YOBO-2471", "YOBO-2537", "YOBO-2936"}
+REWRITTEN_CODE_BASED = set(KEYS) - NEW_CODE_BASED
 
 
 def batch_label(key):
@@ -39,20 +40,34 @@ def batch_label(key):
 
 
 def main():
+    jql = f"key in ({', '.join(KEYS)})"
+    fields = "summary,status,assignee,issuetype,components,attachment,description"
+    data = api_get(
+        "/rest/api/2/search?"
+        + urllib.parse.urlencode({"jql": jql, "maxResults": len(KEYS), "fields": fields})
+    )
+    issues_by_key = {issue["key"]: issue for issue in data.get("issues", [])}
+
     rows = []
+    removed = []
     for index, key in enumerate(KEYS, 1):
-        detail = issue_detail(key)
-        fields = detail.get("fields", {}) if detail.get("ok") else {}
+        issue = issues_by_key.get(key)
+        fields = issue.get("fields", {}) if issue else {}
+        status = ((fields.get("status") or {}).get("name") or "")
+        if status == "Cancelled":
+            removed.append(key)
+            continue
+        assignee = fields.get("assignee") or {}
         rows.append({
-            "No": index,
+            "No": len(rows) + 1,
             "Key": key,
-            "Summary": detail.get("summary", "") if detail.get("ok") else "(fetch failed)",
-            "Status": fields.get("status", ""),
-            "Type": fields.get("type", ""),
-            "Assignee": (fields.get("assignee") or {}).get("display") or "unassigned",
-            "Components": ", ".join(fields.get("components") or []),
-            "Attachments": len(detail.get("attachments") or []),
-            "Description chars": len(detail.get("description") or ""),
+            "Summary": fields.get("summary", "") if issue else "(fetch failed)",
+            "Status": status,
+            "Type": ((fields.get("issuetype") or {}).get("name") or ""),
+            "Assignee": assignee.get("displayName") or "unassigned",
+            "Components": ", ".join(c.get("name", "") for c in (fields.get("components") or [])),
+            "Attachments": len(fields.get("attachment") or []),
+            "Description chars": len(fields.get("description") or ""),
             "Batch": batch_label(key),
         })
 
@@ -74,7 +89,7 @@ def main():
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>80 Jira PRD Description Updates</title>
+<title>Active Jira PRD Description Updates</title>
 <style>
 body {{ font-family: Arial, sans-serif; margin: 32px; color: #172b4d; }}
 table {{ border-collapse: collapse; width: 100%; font-size: 13px; }}
@@ -85,8 +100,8 @@ tr:nth-child(even) {{ background: #fafbfc; }}
 </style>
 </head>
 <body>
-<h1>80 Jira PRD Description Updates</h1>
-<p class="meta">Unified list of the 80 unique tickets whose descriptions were updated in this PRD cleanup run.</p>
+<h1>Active Jira PRD Description Updates</h1>
+<p class="meta">Unified list of PRD cleanup tickets excluding tickets currently marked Cancelled in Jira.</p>
 <table>
 <thead><tr>{headers}</tr></thead>
 <tbody>
@@ -99,6 +114,7 @@ tr:nth-child(even) {{ background: #fafbfc; }}
         encoding="utf-8",
     )
     print(f"COUNT {len(rows)}")
+    print(f"REMOVED_CANCELLED {', '.join(removed) if removed else '(none)'}")
     print(f"HTML {html_path.resolve()}")
     print(f"CSV {csv_path.resolve()}")
 

@@ -133,6 +133,20 @@ def component_options(selected=()):
                    for n in component_names())
 
 
+def invalidate_component_caches():
+    _CCACHE["t"] = 0.0
+    _CCACHE["list"] = None
+
+
+def component_options_payload(fresh=False, selected=()):
+    """Freshable option fragments for all component controls on the list page."""
+    if fresh:
+        invalidate_component_caches()
+    selected = selected or []
+    opts = component_options()
+    return {"ok": True, "options": opts, "filterOptions": component_options(selected)}
+
+
 _UCACHE = {"t": 0.0, "list": None}
 def assignable_user_pairs():
     """[(username, displayName)] for users assignable on this project, sorted by name (600s cache)."""
@@ -350,17 +364,19 @@ def do_duplicate_issue(payload):
     return {"ok": True, "key": newkey, "summary": summary, "source": key}
 
 
-def do_attach(key, filename, data):
+def do_attach(key, filename, data, size=None):
     # Own request (not SESSION): must NOT send the session's application/json header;
     # requests sets the multipart Content-Type itself when files= is used.
     if not key:
         return {"ok": False, "error": "missing issue key"}
+    if hasattr(data, "seek"):
+        data.seek(0)
     headers = {"Authorization": f"Bearer {TOKEN}", "X-Atlassian-Token": "no-check", "Accept": "application/json"}
     r = requests.post(f"{JIRA_URL}/rest/api/2/issue/{key}/attachments", headers=headers,
-                      files={"file": (filename or "upload.bin", data)}, timeout=120)
+                      files={"file": (filename or "upload.bin", data)}, timeout=300)
     if r.status_code >= 300:
-        return {"ok": False, "status": r.status_code, "error": r.text[:300]}
-    return {"ok": True}
+        return {"ok": False, "status": r.status_code, "error": r.text[:800], "size": size}
+    return {"ok": True, "size": size}
 
 
 def do_delete_attachment(payload):

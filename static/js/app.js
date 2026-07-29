@@ -14,7 +14,8 @@ function setOpenOnly(on){
 function toggleOpenOnly(){setOpenOnly(!_openOnly);}
 function initOpenOnly(){let v='0';try{v=localStorage.getItem('jiraOpenOnly')||'0';}catch(_){}setOpenOnly(v==='1');}
 document.querySelectorAll('#t th').forEach(th=>th.onclick=()=>{const i=[...th.parentNode.children].indexOf(th);if(i===0)return;const tb=document.querySelector('#t tbody'),a=th.dataset.a!=='1';th.dataset.a=a?'1':'0';[...tb.querySelectorAll('tr')].sort((x,y)=>{const p=x.children[i].innerText.trim(),r=y.children[i].innerText.trim();return a?p.localeCompare(r,0,{numeric:true}):r.localeCompare(p,0,{numeric:true})}).forEach(r=>tb.appendChild(r))});
-function toast(msg,ok){const d=document.createElement('div');d.className='t '+(ok?'ok':'err');d.textContent=msg;document.getElementById('toast').appendChild(d);setTimeout(()=>d.remove(),4000)}
+function toastHost(){let h=document.getElementById('toast');if(!h){h=document.createElement('div');h.id='toast';}if(h.parentNode!==document.body)document.body.appendChild(h);return h;}
+function toast(msg,ok){const d=document.createElement('div');d.className='t '+(ok?'ok':'err');d.textContent=msg;toastHost().appendChild(d);setTimeout(()=>d.remove(),4000)}
 let _confirmCb=null;
 function confirmResolve(v){const m=document.getElementById('confirmModal');if(m)m.classList.remove('on');const cb=_confirmCb;_confirmCb=null;if(cb)cb(v);}
 function confirmDialog(o){
@@ -766,8 +767,8 @@ function renderSummaryLookupResults(data){
     '<span class="lookup-chip">Errors <b>'+(stats.errors||0)+'</b></span></span>';
   if(!rows.length){box.innerHTML='<div class="lookup-empty">No non-empty lines were found in the pasted text.</div>';return;}
   const cols=APP.statusColors||{};
-  let html='<div class="lookup-table-wrap"><table class="lookup-table"><thead><tr>'+
-    '<th>#</th><th>Input</th><th>Match</th><th>Key</th><th>Summary</th><th>Status</th><th>Fix Version</th><th>Assignee</th><th>Note</th>'+
+  let html='<div class="lookup-table-wrap"><table class="lookup-table summary-lookup-table"><thead><tr>'+
+    '<th class="lookup-col-line">#</th><th class="lookup-col-input">Input</th><th class="lookup-col-match">Match</th><th class="lookup-col-key">Key</th><th class="lookup-col-status">Status</th><th class="lookup-col-fixv">Fix Version</th><th class="lookup-col-assignee">Assignee</th><th class="lookup-col-note">Note</th><th class="lookup-col-summary">Summary</th>'+
     '</tr></thead><tbody>';
   rows.forEach(r=>{
     const mt=r.matchType||'';
@@ -778,7 +779,7 @@ function renderSummaryLookupResults(data){
     const fixv=r.fixVersion?'<span class="lookup-fixv">'+_lookupEsc(r.fixVersion)+'</span>':'<span class="muted">—</span>';
     const assignee=r.assignee?'<span class="lookup-input">'+_lookupEsc(r.assignee)+'</span>':'<span class="muted">—</span>';
     const note=_lookupNote(r)||'<span class="muted">—</span>';
-    html+='<tr><td class="lookup-line">'+(r.lineNo||'')+'</td><td class="lookup-input">'+_lookupEsc(r.input||r.query||'')+'</td><td><span class="lookup-match '+badgeClass+'">'+_lookupEsc(_lookupMatchLabel(r))+'</span></td><td>'+key+'</td><td>'+summary+'</td><td>'+status+'</td><td>'+fixv+'</td><td>'+assignee+'</td><td><div class="lookup-note">'+note+'</div></td></tr>';
+    html+='<tr><td class="lookup-line lookup-col-line">'+(r.lineNo||'')+'</td><td class="lookup-input lookup-col-input">'+_lookupEsc(r.input||r.query||'')+'</td><td class="lookup-col-match"><span class="lookup-match '+badgeClass+'">'+_lookupEsc(_lookupMatchLabel(r))+'</span></td><td class="lookup-col-key">'+key+'</td><td class="lookup-col-status">'+status+'</td><td class="lookup-col-fixv">'+fixv+'</td><td class="lookup-col-assignee">'+assignee+'</td><td class="lookup-col-note"><div class="lookup-note">'+note+'</div></td><td class="lookup-col-summary">'+summary+'</td></tr>';
   });
   html+='</tbody></table></div>';
   box.innerHTML=html;
@@ -930,12 +931,19 @@ async function submitNew(){
     const r=await fetch('/api/create-issue',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
     const d=await r.json();
     if(!d.ok){toast('Create failed: '+(d.error||d.status),false);btn.disabled=false;btn.innerHTML=orig;return;}
-    const key=d.key,files=g('nt-file').files;let aok=0,afail=0;
+    const key=d.key,files=g('nt-file').files;let aok=0,afail=0,uploadErrors=[];
     for(const f of files){
-      try{const ar=await fetch('/api/attach?key='+encodeURIComponent(key),{method:'POST',headers:{'X-Filename':encodeURIComponent(f.name)},body:f});const ad=await ar.json();ad.ok?aok++:afail++;}catch(e){afail++;}
+      btn.innerHTML='<span class="spin" style="border-color:rgba(255,255,255,.5);border-top-color:#fff"></span> Uploading '+(aok+afail+1)+'/'+files.length+'…';
+      try{
+        const ar=await fetch('/api/attach?key='+encodeURIComponent(key),{method:'POST',headers:{'X-Filename':encodeURIComponent(f.name)},body:f});
+        const ad=await ar.json();
+        if(ad.ok)aok++;
+        else{afail++;uploadErrors.push(f.name+': '+(ad.error||ad.status||'upload failed'));}
+      }catch(e){afail++;uploadErrors.push(f.name+': '+e);}
     }
     closeNew();
-    const amsg=files.length?(aok+' / '+files.length+' file(s) attached'+(afail?' · '+afail+' failed':'')):'';
+    let amsg=files.length?(aok+' / '+files.length+' file(s) attached'+(afail?' · '+afail+' failed':'')):'';
+    if(uploadErrors.length)amsg+=' · '+uploadErrors.slice(0,2).join(' · ')+(uploadErrors.length>2?' · …':'');
     showCreated(key,amsg,sum);
   }catch(e){toast('Create error: '+e,false);btn.disabled=false;btn.innerHTML=orig;}
 }
@@ -1082,7 +1090,10 @@ function _replaceSelectOptions(el,html,value,init){
   if(!el)return null;
   if(el.tomselect)el.tomselect.destroy();
   el.innerHTML=html;
-  if(value&&[...el.options].some(o=>o.value===value))el.value=value;else el.value='';
+  if(Array.isArray(value)){
+    const vals=new Set(value);
+    [...el.options].forEach(o=>{o.selected=vals.has(o.value);});
+  }else if(value&&[...el.options].some(o=>o.value===value))el.value=value;else el.value='';
   return init?init(el):null;
 }
 async function syncVersionOptions(){
@@ -1116,6 +1127,33 @@ async function syncVersionOptions(){
   }catch(e){
     toast('Version sync failed: '+e,false);
     if(btn){btn.classList.remove('is-syncing');btn.innerHTML='<i data-lucide="refresh-cw"></i>Sync versions';if(window.lucide)lucide.createIcons();}
+  }
+  if(btn)btn.disabled=false;
+}
+function _multiSelectValue(el){
+  if(!el)return [];
+  const vals=el.tomselect?el.tomselect.getValue():[...el.selectedOptions].map(o=>o.value);
+  return Array.isArray(vals)?vals:(vals?[vals]:[]);
+}
+async function syncComponentOptions(){
+  const btn=document.getElementById('syncComponentsBtn'),compfilter=document.getElementById('compfilter');
+  const selected=_multiSelectValue(compfilter);
+  if(btn){btn.disabled=true;btn.classList.add('is-syncing');btn.innerHTML='<i data-lucide="refresh-cw"></i>Syncing…';if(window.lucide)lucide.createIcons();}
+  try{
+    const r=await fetch('/api/component-options?fresh=1&selected='+encodeURIComponent(selected.join('|')));const d=await r.json();
+    if(!d.ok)throw new Error(d.error||'failed');
+    const hidden=document.getElementById('compOptions');if(hidden)hidden.innerHTML=d.options;
+    const bulk=document.getElementById('bulkcomp'),bulkVal=_multiSelectValue(bulk);
+    _replaceSelectOptions(bulk,d.options,bulkVal,el=>new TomSelect(el,{plugins:['remove_button'],dropdownParent:'body',maxOptions:null,hideSelected:true,placeholder:'⤳ set components to…'}));
+    const nt=document.getElementById('nt-comp'),ntVal=_multiSelectValue(nt);
+    _replaceSelectOptions(nt,d.options,ntVal,el=>new TomSelect(el,{plugins:['remove_button'],dropdownParent:'body',maxOptions:null,hideSelected:true,placeholder:'— none —'}));
+    _replaceSelectOptions(compfilter,d.filterOptions,selected,el=>initMultiFilter('compfilter','Component…'));
+    if(_descCur&&_descCur.key&&_descCur.fields)renderDetailFields(_descCur.fields);
+    if(btn){btn.classList.remove('is-syncing');btn.classList.add('is-synced');btn.innerHTML='<i data-lucide="check"></i>Synced';if(window.lucide)lucide.createIcons();setTimeout(()=>{btn.classList.remove('is-synced');btn.innerHTML='<i data-lucide="refresh-cw"></i>Sync components';if(window.lucide)lucide.createIcons();},1600);}
+    toast('Component options synced  ✓',true);
+  }catch(e){
+    toast('Component sync failed: '+e,false);
+    if(btn){btn.classList.remove('is-syncing');btn.innerHTML='<i data-lucide="refresh-cw"></i>Sync components';if(window.lucide)lucide.createIcons();}
   }
   if(btn)btn.disabled=false;
 }

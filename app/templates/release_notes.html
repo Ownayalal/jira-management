@@ -44,7 +44,8 @@
 <script>
 const DEFAULT_PROMPT={{ default_prompt|tojson }};
 function _g(id){return document.getElementById(id);}
-function toast(m,ok){const d=document.createElement('div');d.className='t '+(ok?'ok':'err');d.textContent=m;_g('toast').appendChild(d);setTimeout(()=>d.remove(),4000);}
+function toastHost(){let h=_g('toast');if(!h){h=document.createElement('div');h.id='toast';}if(h.parentNode!==document.body)document.body.appendChild(h);return h;}
+function toast(m,ok){const d=document.createElement('div');d.className='t '+(ok?'ok':'err');d.textContent=m;toastHost().appendChild(d);setTimeout(()=>d.remove(),4000);}
 async function savePrompt(){
   const p=_g('rn-prompt').value.trim();if(!p){toast('Prompt cannot be empty.',false);return;}
   const b=_g('rn-save');b.disabled=true;_g('rn-status').textContent='Saving…';

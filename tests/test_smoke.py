@@ -180,6 +180,7 @@ def test_homepage_renders():
     assert 'Progress list' in body
     assert 'id="sl-copy-footer"' in body
     assert 'Sync versions' in body
+    assert 'Sync components' in body
 
 
 def test_max_is_clamped():
@@ -193,6 +194,7 @@ def test_static_css_served():
     assert r.status_code == 200
     assert "text/css" in r.headers["content-type"]
     assert ":root" in r.text
+    assert "#toast" in r.text and "z-index:1000" in r.text
 
 
 def test_static_js_served():
@@ -206,7 +208,26 @@ def test_static_js_served():
     assert "_groupResolvedByStatus" in r.text
     assert "setLookupCopy" in r.text
     assert "syncVersionOptions" in r.text
+    assert "syncComponentOptions" in r.text
+    assert "summary-lookup-table" in r.text
 
+
+def test_versions_page_selects_use_tomselect():
+    r = client.get("/versions")
+    assert r.status_code == 200
+    body = r.text
+    assert "/static/vendor/tom-select.complete.min.js" in body
+    assert 'id="vprod"' in body
+    assert 'id="vstatus"' in body
+
+
+def test_versions_js_initializes_tomselect_dropdowns():
+    r = client.get("/static/js/versions.js")
+    assert r.status_code == 200
+    assert "function initVersionSelects" in r.text
+    assert "new TomSelect" in r.text
+    assert "function initMoveSelect" in r.text
+    assert "function selectVal" in r.text
 
 def test_hot_api_routes_offload_blocking_jira_calls():
     with open(os.path.join(ROOT, "app", "routes", "api.py"), encoding="utf-8") as f:
@@ -243,6 +264,15 @@ def test_version_options_endpoint_returns_fresh_dropdown_options():
     assert data["ok"] is True
     assert "Merchant Portal 1.25" in data["changeOptions"]
     assert 'value="Merchant Portal 1.25" selected' in data["filterOptions"]
+
+
+def test_component_options_endpoint_returns_fresh_dropdown_options():
+    r = client.get("/api/component-options?fresh=1&selected=API")
+    assert r.status_code == 200
+    data = r.json()
+    assert data["ok"] is True
+    assert 'value="API" selected' in data["filterOptions"]
+    assert 'value="UI"' in data["options"]
 
 
 def test_version_cache_invalidation_clears_stored_values():
@@ -458,8 +488,8 @@ def test_version_rfd_to_pv_moves_only_ready(monkeypatch):
 
 def test_attach_endpoint_wiring(monkeypatch):
     seen = {}
-    def fake_attach(key, filename, data):
-        seen.update(key=key, filename=filename, n=len(data))
+    def fake_attach(key, filename, data, size=None):
+        seen.update(key=key, filename=filename, n=len(data.read()), size=size)
         return {"ok": True}
     monkeypatch.setattr(jc, "do_attach", fake_attach)
     r = client.post("/api/attach?key=YOBO-1", content=b"filebytes",
@@ -468,6 +498,7 @@ def test_attach_endpoint_wiring(monkeypatch):
     assert seen["key"] == "YOBO-1"
     assert seen["filename"] == "report final.pdf"  # URL-decoded
     assert seen["n"] == len(b"filebytes")
+    assert seen["size"] == len(b"filebytes")
 
 
 def test_delete_attachment_client_calls_jira(monkeypatch):

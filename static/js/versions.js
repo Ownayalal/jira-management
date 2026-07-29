@@ -1,5 +1,6 @@
 // Dedicated Fix Versions page: lazy ticket counts + progress, filtering, and full management.
-function toast(msg,ok){const d=document.createElement('div');d.className='t '+(ok?'ok':'err');d.textContent=msg;document.getElementById('toast').appendChild(d);setTimeout(()=>d.remove(),4000);}
+function toastHost(){let h=document.getElementById('toast');if(!h){h=document.createElement('div');h.id='toast';}if(h.parentNode!==document.body)document.body.appendChild(h);return h;}
+function toast(msg,ok){const d=document.createElement('div');d.className='t '+(ok?'ok':'err');d.textContent=msg;toastHost().appendChild(d);setTimeout(()=>d.remove(),4000);}
 function _g(id){return document.getElementById(id);}
 const CARDS=[...document.querySelectorAll('.vp-card')];
 let _vrfdCard=null,_vrfdPreview=null;
@@ -37,8 +38,9 @@ async function loadStats(){
 }
 
 // ── filtering (name search + product + archived toggle) ───────────────────
+function selectVal(id){const el=_g(id);return el?(el.tomselect?el.tomselect.getValue():el.value):'';}
 function filterVersions(){
-  const q=(_g('vsearch').value||'').toLowerCase().trim(),prod=_g('vprod').value,showArch=_g('vshowarch').checked,vst=_g('vstatus')?_g('vstatus').value:'';
+  const q=(_g('vsearch').value||'').toLowerCase().trim(),prod=selectVal('vprod'),showArch=_g('vshowarch').checked,vst=selectVal('vstatus');
   document.querySelectorAll('.vp-group').forEach(sec=>{
     let shown=0;
     sec.querySelectorAll('.vp-card').forEach(card=>{
@@ -50,6 +52,25 @@ function filterVersions(){
     });
     sec.style.display=shown?'':'none';
   });
+}
+function initVersionSelects(){
+  if(!window.TomSelect)return;
+  ['vprod','vstatus'].forEach(id=>{
+    const el=_g(id);
+    if(!el||el.tomselect)return;
+    const ph=(el.options[0]&&el.options[0].value==='')?el.options[0].text:'';
+    const ts=new TomSelect(el,{allowEmptyOption:true,maxOptions:null,plugins:['clear_button'],placeholder:ph,dropdownParent:'body'});
+    const upd=()=>ts.wrapper.classList.toggle('ts-has-val',!!ts.getValue());
+    ts.on('change',()=>{upd();filterVersions();});
+    upd();
+  });
+  initMoveSelect();
+}
+function initMoveSelect(){
+  const el=_g('vdel-move');
+  if(!el||!window.TomSelect||el.tomselect)return;
+  const ph=(el.options[0]&&el.options[0].value==='')?el.options[0].text:'';
+  new TomSelect(el,{allowEmptyOption:true,maxOptions:null,placeholder:ph,dropdownParent:'body'});
 }
 // ── product groups: collapse/expand + drag-to-reorder (persisted in localStorage) ──
 function _grpLS(k,d){try{return JSON.parse(localStorage.getItem(k)||d);}catch(_){return JSON.parse(d);}}
@@ -128,8 +149,10 @@ function deleteVersion(){
   const cnt=(total===undefined)?'':' It is currently the fix version on <b>'+total+'</b> ticket(s).';
   _g('vdel-msg').innerHTML='Delete <b style="color:var(--pink-ink)">'+name+'</b>?'+cnt+' This cannot be undone.';
   // populate "move to" with every OTHER version
-  const sel=_g('vdel-move');sel.innerHTML='<option value="">— just remove the version from those tickets —</option>';
+  const sel=_g('vdel-move');if(sel.tomselect)sel.tomselect.destroy();
+  sel.innerHTML='<option value="">— just remove the version from those tickets —</option>';
   CARDS.filter(c=>c.dataset.id!==id).forEach(c=>{const o=document.createElement('option');o.value=c.dataset.id;o.textContent=c.dataset.name;sel.appendChild(o);});
+  initMoveSelect();
   sel.dataset.delid=id;
   _g('vdelModal').classList.add('on');lucide.createIcons();
 }
@@ -334,6 +357,7 @@ async function persistOrder(card,sec){
 }
 
 try{if(window.lucide)lucide.createIcons();}catch(e){}
+initVersionSelects();
 applyGroupPrefs();
 setupGroups();
 setupReorder();

@@ -93,8 +93,8 @@ td.sel,th.selh{text-align:center;width:34px}.rowsel,#selall{cursor:pointer;width
 .spin{width:13px;height:13px;border:2px solid var(--pink-soft);border-top-color:var(--pink);border-radius:50%;display:inline-block;animation:spin .7s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}button:disabled{opacity:.5;cursor:not-allowed;transform:none;box-shadow:none}
 .fixsel:disabled{opacity:.5}td.wait{position:relative}
-#toast{position:fixed;bottom:22px;right:22px;z-index:50;display:flex;flex-direction:column;gap:9px}
-.t{padding:11px 16px;border-radius:10px;color:#fff;font-size:13px;font-weight:500;box-shadow:0 12px 30px -10px rgba(44,31,39,.4)}.t.ok{background:linear-gradient(135deg,#12b981,var(--ok))}.t.err{background:linear-gradient(135deg,#f0517a,var(--pink-deep))}
+#toast{position:fixed;bottom:22px;right:22px;z-index:1000;display:flex;flex-direction:column;gap:9px;pointer-events:none}
+.t{padding:11px 16px;border-radius:10px;color:#fff;font-size:13px;font-weight:500;box-shadow:0 12px 30px -10px rgba(44,31,39,.4);pointer-events:auto}.t.ok{background:linear-gradient(135deg,#12b981,var(--ok))}.t.err{background:linear-gradient(135deg,#f0517a,var(--pink-deep))}
 .navrow{margin-top:7px;display:flex;align-items:center;justify-content:space-between;gap:10px}
 .qvrow{display:flex;flex:1 1 auto;min-width:0;flex-wrap:wrap;gap:6px;align-items:center}.qvrow .lbl{color:var(--ink-soft);font-size:11px;font-weight:800;margin-right:1px;text-transform:uppercase;letter-spacing:.04em}
 .toolsrow{display:flex;flex:0 0 auto;flex-wrap:wrap;gap:6px;align-items:center}
@@ -340,6 +340,16 @@ td.linked{min-width:130px;max-width:210px}
 .lookup-chip b{color:var(--pink-ink)}
 .lookup-table-wrap{border:1px solid var(--line-2);border-radius:12px;overflow:auto;background:var(--surface)}
 .lookup-table{width:100%;border-collapse:separate;border-spacing:0;min-width:860px;margin:0;box-shadow:none;border:0;border-radius:0}
+.summary-lookup-table{table-layout:fixed;min-width:1320px}
+.summary-lookup-table .lookup-col-line{width:42px}
+.summary-lookup-table .lookup-col-input{width:320px}
+.summary-lookup-table .lookup-col-match{width:90px}
+.summary-lookup-table .lookup-col-key{width:90px}
+.summary-lookup-table .lookup-col-summary{width:320px}
+.summary-lookup-table .lookup-col-status{width:150px}
+.summary-lookup-table .lookup-col-fixv{width:150px}
+.summary-lookup-table .lookup-col-assignee{width:120px}
+.summary-lookup-table .lookup-col-note{width:210px}
 .lookup-table th,.lookup-table td{padding:10px 11px;border-bottom:1px solid var(--line)}
 .lookup-table th{position:sticky;top:0;z-index:1;background:var(--pink-softer);font-size:10px;text-transform:uppercase;letter-spacing:.05em;color:var(--pink-ink)}
 .lookup-table tbody tr:nth-child(even) td{background:var(--pink-softer)}

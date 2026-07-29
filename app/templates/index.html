@@ -62,6 +62,7 @@
   <button type="button" class="syncbtn" id="syncVersionsBtn" onclick="syncVersionOptions()" title="Fetch latest Jira versions and update every fix-version dropdown"><i data-lucide="refresh-cw"></i>Sync versions</button>
   <select id="asgfilter" class="favsel" onchange="applyFilters()"><option value="">Assignee…</option>{{ asg_filter_opts|safe }}</select>
   <select id="compfilter" class="compfilter" multiple>{{ comp_filter_opts|safe }}</select>
+  <button type="button" class="syncbtn" id="syncComponentsBtn" onclick="syncComponentOptions()" title="Fetch latest Jira components and update every component dropdown"><i data-lucide="refresh-cw"></i>Sync components</button>
   <select id="aifilter" class="aifilter" multiple>{{ ai_filter_opts|safe }}</select>
   <button type="button" class="applybtn" onclick="applyFilters()"><i data-lucide="filter"></i>Filter</button>
   {{ clear_cta|safe }}

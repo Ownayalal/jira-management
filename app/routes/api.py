@@ -4,6 +4,7 @@ Behaviour matches the monolith: JSON in / JSON out, HTTP 200 on ok else 500,
 errors captured into {"ok": False, ...} rather than raising to the client.
 """
 import json
+import tempfile
 import urllib.parse
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse, Response
@@ -14,6 +15,7 @@ from .. import jira_client as jc
 from .. import release_notes as rn
 
 router = APIRouter()
+UPLOAD_SPOOL_MAX = 8 * 1024 * 1024
 
 
 def _respond(result):
@@ -22,6 +24,16 @@ def _respond(result):
 
 async def _jira(fn, *args, **kwargs):
     return await run_in_threadpool(fn, *args, **kwargs)
+
+
+async def _upload_to_tempfile(request: Request):
+    tmp = tempfile.SpooledTemporaryFile(max_size=UPLOAD_SPOOL_MAX, mode="w+b")
+    size = 0
+    async for chunk in request.stream():
+        size += len(chunk)
+        tmp.write(chunk)
+    tmp.seek(0)
+    return tmp, size
 
 
 @router.post("/api/fixversion")
@@ -299,6 +311,16 @@ async def version_options(fresh: str = "0", selected: str = ""):
         return JSONResponse(content={"ok": False, "error": str(e)}, status_code=500)
 
 
+@router.get("/api/component-options")
+async def component_options(fresh: str = "0", selected: str = ""):
+    try:
+        selected_vals = [s for s in selected.split("|") if s]
+        result = await _jira(jc.component_options_payload, fresh in ("1", "true", "yes"), selected_vals)
+        return JSONResponse(content=result, status_code=200)
+    except Exception as e:
+        return JSONResponse(content={"ok": False, "error": str(e)}, status_code=500)
+
+
 @router.post("/api/create-version")
 async def create_version(request: Request):
     try:
@@ -448,8 +470,11 @@ async def attach(request: Request):
     try:
         key = request.query_params.get("key", "")
         fn = urllib.parse.unquote(request.headers.get("X-Filename", "upload.bin"))
-        data = await request.body()
-        result = await _jira(jc.do_attach, key, fn, data)
+        data, size = await _upload_to_tempfile(request)
+        try:
+            result = await _jira(jc.do_attach, key, fn, data, size)
+        finally:
+            data.close()
     except requests.exceptions.HTTPError as e:
         result = {"ok": False, "status": e.response.status_code, "error": e.response.text[:300]}
     except Exception as e:
