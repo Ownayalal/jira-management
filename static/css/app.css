@@ -464,6 +464,27 @@ td.assignee.asg-edit:hover{color:var(--pink-deep);text-decoration:underline dott
 .modal{display:flex;flex-direction:column;max-height:calc(100vh - 64px);overflow:hidden}
 .modal-h,.modal-f{flex:none}
 .modal-b{flex:1 1 auto;min-height:0;overflow:auto}
+/* standalone ticket edit page */
+.ticket-edit-page{min-height:100vh;padding-bottom:82px}
+.ticket-edit-header{position:sticky}
+.te-shell{max-width:1080px;margin:0 auto;padding:22px 20px 34px}
+.te-panel{display:flex;flex-direction:column;gap:16px;background:rgba(255,255,255,.78);border:1px solid var(--line);border-radius:14px;padding:20px;box-shadow:var(--shadow)}
+.te-status{min-height:34px;display:flex;align-items:center;padding:8px 11px;border:1px solid var(--line-2);border-radius:10px;background:var(--pink-softer);color:var(--ink-soft);font-size:12px;font-weight:600}
+.te-status.ok{background:#eefaf5;border-color:#d2f1e3;color:#0f8a5f}
+.te-status.err{background:#fdecef;border-color:#f7c6d3;color:#a3123e}
+.te-summary-field input{font-size:18px!important;font-weight:800;line-height:1.35;padding:13px 15px!important}
+.te-meta-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.te-meta-grid>div{min-width:0;border:1px solid var(--line-2);border-radius:10px;background:var(--pink-softer);padding:9px 11px}
+.te-meta-grid span{display:block;margin-bottom:4px;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:var(--pink-ink)}
+.te-meta-grid b{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--ink);font-size:12px;font-weight:700;white-space:nowrap}
+.te-desc{min-height:48vh!important;font:13px/1.55 ui-monospace,Menlo,monospace!important;resize:vertical!important;border-top-left-radius:0!important;border-top-right-radius:0!important}
+.te-drop{min-height:54px}
+.te-footer{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;justify-content:flex-end;gap:10px;padding:12px 20px;background:rgba(255,248,251,.92);border-top:1px solid var(--line);backdrop-filter:blur(8px)}
+@media(max-width:760px){
+  .te-shell{padding:14px 12px 96px}.te-panel{padding:14px}
+  .te-meta-grid{grid-template-columns:1fr}
+  .te-footer{justify-content:stretch}.te-footer button{flex:1;justify-content:center}
+}
 @media(max-width:560px){.fld-row{flex-direction:column;gap:15px}}
 @media(max-width:980px){
   header{padding:8px 14px}

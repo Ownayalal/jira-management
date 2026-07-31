@@ -24,6 +24,13 @@ def index(request: Request):
     return templates.TemplateResponse(request, "index.html", ctx)
 
 
+@router.get("/ticket/{key}/edit", response_class=HTMLResponse)
+def ticket_edit_page(request: Request, key: str):
+    clean_key = (key or "").strip().upper()
+    ctx = {"key": clean_key, "jira_url": JIRA_URL, "project": PROJECT}
+    return templates.TemplateResponse(request, "ticket_edit.html", ctx)
+
+
 @router.get("/versions", response_class=HTMLResponse)
 def versions_page(request: Request):
     try:

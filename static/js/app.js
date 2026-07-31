@@ -446,6 +446,7 @@ function descViewMode(){
   _dg('desc-sum-view').style.display='';_dg('desc-sum-view').textContent=_descCur?_descCur.summary:'';
   _dg('desc-copy-summary').style.display=(_descCur&&_descCur.key)?'':'none';
   _dg('desc-copy-summary-footer').style.display=(_descCur&&_descCur.key)?'':'none';
+  const ot=_dg('desc-open-tab');if(ot)ot.style.display=(_descCur&&_descCur.key)?'':'none';
   _dg('desc-sum-input').style.display='none';
   renderDetailFields(_descCur?_descCur.fields:null);
   _dg('desc-body').style.display='';_dg('desc-body').innerHTML=renderJiraMarkup(_descCur?_descCur.text:'',_descCur?_descCur.att:{});
@@ -1003,6 +1004,18 @@ function copyDescSummary(){
   const done=()=>{toast('Copied summary + link  ✓',true);if(b)b.innerHTML='<i data-lucide="check"></i>';if(fb)fb.innerHTML='<i data-lucide="check"></i>Copied';if(window.lucide)lucide.createIcons();setTimeout(()=>{if(b)b.innerHTML=orig;if(fb)fb.innerHTML=forig;if(window.lucide)lucide.createIcons();},1400);};
   if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(text).then(done).catch(()=>_copyFallback(text,done));}
   else _copyFallback(text,done);
+}
+function openDescEditTab(){
+  if(!_descCur||!_descCur.key){toast('No ticket selected.',false);return;}
+  try{
+    sessionStorage.setItem('ticketEdit:'+_descCur.key,JSON.stringify({
+      key:_descCur.key,
+      summary:_descCur.summary||'',
+      description:_descCur.text||'',
+      ts:Date.now()
+    }));
+  }catch(_){}
+  window.open('/ticket/'+encodeURIComponent(_descCur.key)+'/edit','_blank','noopener');
 }
 function editSummary(btn){
   const td=btn.closest('td.summary');if(td.classList.contains('editing'))return;

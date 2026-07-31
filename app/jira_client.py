@@ -12,7 +12,7 @@ try:
 except Exception:
     Retry = None
 
-from .config import JIRA_URL, TOKEN, PROJECT, EDIT_LOG
+from .config import JIRA_URL, TOKEN, PROJECT, EDIT_LOG, env_val
 
 warnings.filterwarnings("ignore")
 
@@ -29,6 +29,7 @@ if Retry:
     SESSION.mount("https://", _adapter); SESSION.mount("http://", _adapter)
 
 AI_STATUS_FIELD = "customfield_10606"   # "AI Status" (free-text) — used for the AI-triage tab
+EPIC_NAME_FIELD = env_val("JIRA_EPIC_NAME_FIELD", "customfield_10103")
 LIST_FIELDS = "summary,status,assignee,reporter,priority,issuetype,fixVersions,components,labels,issuelinks,created,updated,duedate,resolution," + AI_STATUS_FIELD
 DETAIL_FIELDS = "description,attachment,comment,summary,issuelinks,status,priority,issuetype,assignee,fixVersions,components"
 FIELDS = LIST_FIELDS
@@ -309,8 +310,11 @@ def do_create_issue(payload):
     summary = (payload.get("summary") or "").strip()
     if not summary:
         return {"ok": False, "error": "Summary is required."}
+    issue_type = payload.get("issuetype") or "Task"
     fields = {"project": {"key": PROJECT}, "summary": summary,
-              "issuetype": {"name": payload.get("issuetype") or "Task"}}
+              "issuetype": {"name": issue_type}}
+    if str(issue_type).lower() == "epic" and EPIC_NAME_FIELD:
+        fields[EPIC_NAME_FIELD] = (payload.get("epicName") or summary).strip()
     desc = (payload.get("description") or "").strip()
     if desc:
         fields["description"] = desc

@@ -1,0 +1,69 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{ key }} — Edit ticket</title>
+<script>try{var _th=localStorage.getItem('jiraTheme');if(_th&&_th!=='pink')document.documentElement.setAttribute('data-theme',_th);}catch(e){}</script>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='88'>🍰</text></svg>">
+<link rel="stylesheet" href="/static/css/app.css">
+</head><body class="ticket-edit-page">
+<header class="ticket-edit-header">
+  <div class="headtop">
+    <div class="brandblock">
+      <h1>{{ key }} — Edit ticket <span class="live">DESCRIPTION</span></h1>
+      <div class="meta">Edits write straight to Jira · <a id="te-jira-meta" href="{{ jira_url }}/browse/{{ key }}" target="_blank" rel="noopener">{{ jira_url }}/browse/{{ key }}</a></div>
+    </div>
+    <div class="headactions">
+      <a class="savebtn" href="/"><i data-lucide="arrow-left"></i>Tickets</a>
+      <a class="savebtn" id="te-jira" href="{{ jira_url }}/browse/{{ key }}" target="_blank" rel="noopener"><i data-lucide="external-link"></i>Jira</a>
+    </div>
+  </div>
+</header>
+<main class="te-shell">
+  <section class="te-panel">
+    <div class="te-status" id="te-status-msg">Loading ticket…</div>
+    <label class="fld te-summary-field">
+      <span>Summary <em>*</em></span>
+      <input id="te-summary" type="text" maxlength="255" placeholder="Ticket summary">
+    </label>
+    <div class="te-meta-grid" id="te-meta">
+      <div><span>Status</span><b id="te-status">—</b></div>
+      <div><span>Fix version</span><b id="te-fix">—</b></div>
+      <div><span>Type</span><b id="te-type">—</b></div>
+      <div><span>Priority</span><b id="te-priority">—</b></div>
+      <div><span>Assignee</span><b id="te-assignee">—</b></div>
+      <div><span>Components</span><b id="te-components">—</b></div>
+    </div>
+    <label class="fld te-description-field">
+      <span>Description <em class="fld-hint">— Jira markup</em></span>
+      <div class="fmt-bar">
+        <button type="button" class="fmt-b" title="Bold" onclick="teFmtWrap('*','*')"><b>B</b></button>
+        <button type="button" class="fmt-b" title="Italic" onclick="teFmtWrap('_','_')"><i>I</i></button>
+        <button type="button" class="fmt-b" title="Monospace" onclick="teFmtWrap('{{','}}')"><span style="font-family:ui-monospace,monospace">M</span></button>
+        <span class="fmt-sep"></span>
+        <button type="button" class="fmt-b" title="Bullet list" onclick="teFmtLine('* ')"><i data-lucide="list"></i></button>
+        <button type="button" class="fmt-b" title="Numbered list" onclick="teFmtLine('# ')"><i data-lucide="list-ordered"></i></button>
+        <button type="button" class="fmt-b" title="Heading" onclick="teFmtLine('h3. ')"><i data-lucide="heading"></i></button>
+        <span class="fmt-sep"></span>
+        <button type="button" class="fmt-b" title="Code block" onclick="teFmtBlock('{code}','{code}')"><i data-lucide="code"></i></button>
+        <button type="button" class="fmt-b" title="Link" onclick="teFmtLink()"><i data-lucide="link"></i></button>
+      </div>
+      <textarea id="te-desc" class="te-desc" placeholder="Write the ticket description here. Paste screenshots to attach and embed them."></textarea>
+    </label>
+    <label class="fld">
+      <span>Attachments</span>
+      <div class="dropzone dropzone-sm te-drop" id="te-drop" onclick="if(event.target===this||event.target.classList.contains('dz-text')||event.target.tagName==='I'||event.target.tagName==='B')document.getElementById('te-file').click()">
+        <i data-lucide="image-plus"></i>
+        <span class="dz-text">Paste a screenshot, drag &amp; drop, or <b>click to add files</b></span>
+        <input id="te-file" type="file" multiple style="display:none">
+      </div>
+      <div id="te-filelist" class="dz-list"></div>
+    </label>
+  </section>
+</main>
+<footer class="te-footer">
+  <button type="button" class="btn-ghost" onclick="teCancel()">Cancel</button>
+  <button type="button" id="te-save" onclick="saveTicketEdit()"><i data-lucide="check"></i>Save</button>
+</footer>
+<div id="toast"></div>
+<script src="/static/vendor/lucide.min.js"></script>
+<script>window.TICKET_EDIT={key: {{ key|tojson }}, jiraBase: {{ jira_url|tojson }}};</script>
+<script src="/static/js/ticket_edit.js"></script>
+</body></html>

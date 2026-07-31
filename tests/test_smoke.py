@@ -181,6 +181,7 @@ def test_homepage_renders():
     assert 'id="sl-copy-footer"' in body
     assert 'Sync versions' in body
     assert 'Sync components' in body
+    assert 'id="desc-open-tab"' in body
 
 
 def test_max_is_clamped():
@@ -210,6 +211,30 @@ def test_static_js_served():
     assert "syncVersionOptions" in r.text
     assert "syncComponentOptions" in r.text
     assert "summary-lookup-table" in r.text
+    assert "openDescEditTab" in r.text
+    assert "ticketEdit:" in r.text
+
+
+def test_ticket_edit_page_renders():
+    r = client.get("/ticket/yobo-1/edit")
+    assert r.status_code == 200
+    body = r.text
+    assert "YOBO-1" in body
+    assert "/static/css/app.css" in body
+    assert "/static/js/ticket_edit.js" in body
+    assert 'id="te-summary"' in body
+    assert 'id="te-desc"' in body
+
+
+def test_ticket_edit_js_served():
+    r = client.get("/static/js/ticket_edit.js")
+    assert r.status_code == 200
+    assert "loadTicketEdit" in r.text
+    assert "/api/description" in r.text
+    assert "/api/summary" in r.text
+    assert "/api/attach" in r.text
+    assert "teLoadCached" in r.text
+    assert "Jira returned an empty description" in r.text
 
 
 def test_versions_page_selects_use_tomselect():
@@ -315,6 +340,27 @@ def test_create_issue_endpoint_wiring(monkeypatch):
     r = client.post("/api/create-issue", json={"summary": "hi"})
     assert r.status_code == 200
     assert r.json()["key"] == "YOBO-9"
+
+
+def test_create_epic_sends_epic_name_field(monkeypatch):
+    seen = {}
+
+    class Resp:
+        status_code = 201
+
+        def json(self):
+            return {"key": "YOBO-10"}
+
+    def fake_post(url, json=None, timeout=0):
+        seen.update(url=url, body=json, timeout=timeout)
+        return Resp()
+
+    monkeypatch.setattr(jc.SESSION, "post", fake_post)
+
+    result = jc.do_create_issue({"summary": "Daily insight message", "issuetype": "Epic"})
+
+    assert result == {"ok": True, "key": "YOBO-10"}
+    assert seen["body"]["fields"]["customfield_10103"] == "Daily insight message"
 
 
 def test_summary_lookup_endpoint_wiring(monkeypatch):
