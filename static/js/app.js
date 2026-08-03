@@ -639,14 +639,20 @@ async function saveView(){const jql=document.querySelector('input[name=jql]').va
   else{name=prompt('Name this saved view:');}
   if(!name)return;
   const arr=JSON.parse(localStorage.getItem('jiraViews')||'[]');arr.push({name:name,jql:jql});localStorage.setItem('jiraViews',JSON.stringify(arr));loadViews();}
-let modalTSinit=false;
+function initModalSelect(selector,opts){
+  const el=document.querySelector(selector);
+  if(!el||!window.TomSelect)return null;
+  if(el.tomselect)return el.tomselect;
+  try{return new TomSelect(el,opts);}
+  catch(e){console.warn('Could not initialize '+selector,e);return null;}
+}
 function initModalTS(){
-  if(modalTSinit||!window.TomSelect)return;modalTSinit=true;
+  if(!window.TomSelect)return;
   const inst={};
-  ['#nt-type','#nt-fix','#nt-comp','#nt-asg'].forEach(s=>{const el=document.querySelector(s);if(!el)return;
-    const opts={allowEmptyOption:true,maxOptions:null,dropdownParent:'body'};
-    if(s==='#nt-comp')opts.plugins=['remove_button'];   // components: multi-select
-    inst[s]=new TomSelect(el,opts);});
+  inst['#nt-type']=initModalSelect('#nt-type',{allowEmptyOption:true,maxOptions:null,dropdownParent:'body'});
+  inst['#nt-fix']=initModalSelect('#nt-fix',{allowEmptyOption:true,maxOptions:null,dropdownParent:'body'});
+  inst['#nt-comp']=initModalSelect('#nt-comp',{allowEmptyOption:true,maxOptions:null,dropdownParent:'body',plugins:['remove_button'],hideSelected:true});
+  inst['#nt-asg']=initModalSelect('#nt-asg',{allowEmptyOption:true,maxOptions:null,dropdownParent:'body'});
   // Auto-match component from the chosen fix version's product (e.g. "Merchant Portal 1.25" → component "Merchant Portal").
   const fx=inst['#nt-fix'],cp=inst['#nt-comp'];
   if(fx&&cp){

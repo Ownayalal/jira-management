@@ -213,6 +213,8 @@ def test_static_js_served():
     assert "summary-lookup-table" in r.text
     assert "openDescEditTab" in r.text
     assert "ticketEdit:" in r.text
+    assert "function initModalSelect" in r.text
+    assert "modalTSinit" not in r.text
 
 
 def test_ticket_edit_page_renders():
