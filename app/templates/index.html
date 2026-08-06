@@ -28,6 +28,7 @@
     <span id="savedviews"></span>
     <button type="button" class="savebtn" onclick="saveView()"><i data-lucide="plus"></i>Save view</button></div>
   <div class="toolsrow">
+    <a class="savebtn" href="/tempo"><i data-lucide="calendar-days"></i>Tempo</a>
     <a class="savebtn" href="/workload"><i data-lucide="users"></i>Workload</a>
     <a class="savebtn" href="/versions"><i data-lucide="tag"></i>Versions</a>
     <button type="button" class="savebtn" onclick="openSummaryLookup()"><i data-lucide="clipboard-list"></i>Paste list</button>
@@ -119,6 +120,17 @@
         <label class="fld"><span>Component</span><select id="nt-comp" multiple placeholder="— none —">{{ comp_opts|safe }}</select></label>
         <label class="fld"><span>Assignee</span><select id="nt-asg"><option value="">— unassigned —</option>{{ user_opts|safe }}</select></label>
       </div>
+      <label class="fld"><span>Linked issues</span>
+        <div class="lnk-add nt-link-add">
+          <select id="nt-link-type" class="lnk-type"></select>
+          <div class="lnk-typeahead">
+            <input id="nt-link-target" type="text" class="lnk-target" placeholder="Search a ticket by key or summary…">
+            <div id="nt-link-suggest" class="lnk-suggest" style="display:none"></div>
+          </div>
+          <button type="button" class="lnk-addbtn" onclick="addNewLink()"><i data-lucide="link"></i>Add</button>
+        </div>
+        <div id="nt-link-list" class="nt-link-list"></div>
+      </label>
       <label class="fld"><span>Attachments</span>
         <div class="dropzone" id="nt-drop" onclick="if(event.target===this||event.target.classList.contains('dz-text')||event.target.tagName==='I'||event.target.tagName==='B')document.getElementById('nt-file').click()">
           <i data-lucide="upload-cloud"></i>

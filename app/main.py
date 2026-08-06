@@ -23,14 +23,16 @@ app.include_router(api.router)
 def _cache_refresher():
     # Refresh in the background every 240s (< the 600s TTL) so caches are always warm.
     while True:
-        jc.warm_caches(force=True)
+        try:
+            jc.warm_caches(force=True)
+        except Exception:
+            pass
         time.sleep(240)
 
 
 @app.on_event("startup")
 def _startup():
     db.init_db()
-    jc.warm_caches()
     threading.Thread(target=_cache_refresher, daemon=True).start()
 
 

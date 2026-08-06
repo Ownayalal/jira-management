@@ -6,7 +6,7 @@ errors captured into {"ok": False, ...} rather than raising to the client.
 import json
 import tempfile
 import urllib.parse
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Request, Query
 from fastapi.responses import JSONResponse, Response
 from starlette.concurrency import run_in_threadpool
 import requests
@@ -319,6 +319,39 @@ async def component_options(fresh: str = "0", selected: str = ""):
         return JSONResponse(content=result, status_code=200)
     except Exception as e:
         return JSONResponse(content={"ok": False, "error": str(e)}, status_code=500)
+
+
+@router.get("/api/tempo-worklogs")
+async def tempo_worklogs(date_from: str = Query(..., alias="from"), date_to: str = Query(..., alias="to"), offsetDays: int = -7):
+    try:
+        result = await _jira(jc.tempo_worklogs_payload, date_from, date_to, offsetDays)
+        return JSONResponse(content=result, status_code=200)
+    except Exception as e:
+        return JSONResponse(content={"ok": False, "error": str(e)}, status_code=500)
+
+
+@router.post("/api/tempo-move")
+async def tempo_move(request: Request):
+    try:
+        payload = json.loads(await request.body() or b"{}")
+        result = await _jira(jc.do_tempo_move, payload)
+    except requests.exceptions.HTTPError as e:
+        result = {"ok": False, "status": e.response.status_code, "error": e.response.text[:300]}
+    except Exception as e:
+        result = {"ok": False, "error": str(e)}
+    return _respond(result)
+
+
+@router.post("/api/tempo-worklog")
+async def add_tempo_worklog(request: Request):
+    try:
+        payload = json.loads(await request.body() or b"{}")
+        result = await _jira(jc.do_add_tempo_worklog, payload)
+    except requests.exceptions.HTTPError as e:
+        result = {"ok": False, "status": e.response.status_code, "error": e.response.text[:300]}
+    except Exception as e:
+        result = {"ok": False, "error": str(e)}
+    return _respond(result)
 
 
 @router.post("/api/create-version")

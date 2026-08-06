@@ -43,7 +43,12 @@ SESSION = requests.Session()   # connection pool -> keep-alive (no per-call TLS 
 SESSION.headers.update({"Authorization": f"Bearer {TOKEN}", "Accept": "application/json",
                         "Content-Type": "application/json", "Accept-Encoding": "gzip"})
 if Retry:
-    _retry = Retry(total=5, backoff_factor=0.5, status_forcelist=[500, 502, 503, 504], allowed_methods=None)
+    _retry = Retry(
+        total=5,
+        backoff_factor=0.5,
+        status_forcelist=[500, 502, 503, 504],
+        allowed_methods=frozenset(["HEAD", "GET", "PUT", "DELETE", "OPTIONS"]),
+    )
     _adapter = HTTPAdapter(max_retries=_retry, pool_connections=20, pool_maxsize=20)
     SESSION.mount("https://", _adapter); SESSION.mount("http://", _adapter)
 

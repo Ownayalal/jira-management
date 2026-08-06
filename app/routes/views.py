@@ -76,3 +76,9 @@ def workload_page(request: Request):
            "status_colors": STATUS_COLORS, "total_tickets": total_tickets,
            "nassignees": assigned, "include_closed": include_closed}
     return templates.TemplateResponse(request, "workload.html", ctx)
+
+
+@router.get("/tempo", response_class=HTMLResponse)
+def tempo_page(request: Request):
+    ctx = {"jira_url": JIRA_URL, "project": PROJECT}
+    return templates.TemplateResponse(request, "tempo.html", ctx)

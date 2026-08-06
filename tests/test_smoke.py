@@ -25,6 +25,7 @@ if ROOT not in sys.path:
 from app import jira_client as jc
 from app import rendering, db
 from app.main import app
+import app.main as app_main
 
 PROJECT = jc.PROJECT
 
@@ -182,6 +183,9 @@ def test_homepage_renders():
     assert 'Sync versions' in body
     assert 'Sync components' in body
     assert 'id="desc-open-tab"' in body
+    assert 'id="nt-link-type"' in body
+    assert 'id="nt-link-target"' in body
+    assert 'id="nt-link-list"' in body
 
 
 def test_max_is_clamped():
@@ -196,6 +200,8 @@ def test_static_css_served():
     assert "text/css" in r.headers["content-type"]
     assert ":root" in r.text
     assert "#toast" in r.text and "z-index:1000" in r.text
+    assert "select.lnk-type" in r.text
+    assert ".ts-wrapper.lnk-type" in r.text
 
 
 def test_static_js_served():
@@ -215,6 +221,10 @@ def test_static_js_served():
     assert "ticketEdit:" in r.text
     assert "function initModalSelect" in r.text
     assert "modalTSinit" not in r.text
+    assert "function setupNewLinks" in r.text
+    assert "function addNewLink" in r.text
+    assert "/api/link-issue" in r.text
+    assert "link(s) created" in r.text
 
 
 def test_ticket_edit_page_renders():
@@ -256,6 +266,149 @@ def test_versions_js_initializes_tomselect_dropdowns():
     assert "function initMoveSelect" in r.text
     assert "function selectVal" in r.text
 
+
+def test_tempo_page_renders_without_fetching_jira():
+    r = client.get("/tempo")
+    assert r.status_code == 200
+    body = r.text
+    assert "Tempo" in body
+    assert 'id="tempo-from"' in body
+    assert 'id="tempo-add-issue"' in body
+    assert 'id="tempo-issue-suggest"' in body
+    assert 'id="tempo-issue-status"' in body
+    assert 'id="tempo-add-hours"' in body
+    assert 'id="tempo-add-minutes"' in body
+    assert 'id="tempo-results"' in body
+    assert "/static/js/tempo.js" in body
+    assert "Move Selected Date Range" not in body
+    assert 'id="tempo-move-btn"' not in body
+
+
+def test_tempo_js_served():
+    r = client.get("/static/js/tempo.js")
+    assert r.status_code == 200
+    assert "loadTempo" in r.text
+    assert "addTempo" in r.text
+    assert "minutes" in r.text
+    assert "validateTempoIssue" in r.text
+    assert "/api/tempo-worklogs" in r.text
+    assert "/api/tempo-worklog" in r.text
+    assert "/api/issue-exists/" in r.text
+    assert "/api/ticket-suggest" in r.text
+    assert "selectTempoIssue" in r.text
+    assert "Search by key or summary" in r.text
+    assert "Issue key was not found" in r.text
+    assert "/api/tempo-move" not in r.text
+    assert "MOVE_TEMPO_DATES" not in r.text
+
+
+def test_tempo_worklogs_endpoint_wiring(monkeypatch):
+    monkeypatch.setattr(jc, "tempo_worklogs_payload", lambda date_from, date_to, offset_days=-7: {
+        "ok": True,
+        "user": {"name": "lynn.li", "displayName": "Lynn Li"},
+        "totals": {"hours": 2.5, "count": 2},
+        "daily": [{"date": "2026-07-20", "hours": 2.5, "count": 2}],
+        "worklogs": [{"issue": "YOBO-1", "id": "1", "hours": 2.5}],
+        "offsetDays": offset_days,
+    }, raising=False)
+
+    r = client.get("/api/tempo-worklogs?from=2026-07-20&to=2026-07-20&offsetDays=0")
+
+    assert r.status_code == 200
+    data = r.json()
+    assert data["ok"] is True
+    assert data["daily"][0]["hours"] == 2.5
+    assert data["offsetDays"] == 0
+
+
+def test_tempo_move_endpoint_requires_confirmation():
+    r = client.post("/api/tempo-move", json={
+        "from": "2026-07-20",
+        "to": "2026-07-20",
+        "offsetDays": -7,
+    })
+
+    assert r.status_code == 500
+    assert r.json()["ok"] is False
+    assert "confirmation" in r.json()["error"].lower()
+
+
+def test_tempo_move_endpoint_wiring(monkeypatch):
+    seen = {}
+
+    def fake_move(payload):
+        seen["payload"] = payload
+        return {"ok": True, "updated": 1, "hours": 1.0, "backup": "/tmp/tempo.json"}
+
+    monkeypatch.setattr(jc, "do_tempo_move", fake_move, raising=False)
+
+    r = client.post("/api/tempo-move", json={
+        "from": "2026-07-20",
+        "to": "2026-07-20",
+        "offsetDays": -7,
+        "confirm": "MOVE_TEMPO_DATES",
+    })
+
+    assert r.status_code == 200
+    assert r.json()["updated"] == 1
+    assert seen["payload"]["from"] == "2026-07-20"
+
+
+def test_tempo_add_worklog_endpoint_wiring(monkeypatch):
+    seen = {}
+
+    def fake_add(payload):
+        seen["payload"] = payload
+        return {"ok": True, "issue": "YOBO-127", "id": "60001", "hours": 1.5}
+
+    monkeypatch.setattr(jc, "do_add_tempo_worklog", fake_add, raising=False)
+
+    r = client.post("/api/tempo-worklog", json={
+        "issue": "YOBO-127",
+        "date": "2026-08-05",
+        "time": "09:30",
+        "hours": 1.5,
+        "minutes": 15,
+        "comment": "Planning",
+    })
+
+    assert r.status_code == 200
+    assert r.json()["id"] == "60001"
+    assert seen["payload"]["issue"] == "YOBO-127"
+    assert seen["payload"]["minutes"] == 15
+
+
+def test_add_tempo_worklog_accepts_minutes_without_hours(monkeypatch):
+    seen = {}
+
+    class Resp:
+        status_code = 201
+
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {"id": "60002", "started": "2026-08-05T09:30:00.000+0000"}
+
+    def fake_post(url, json=None, timeout=0):
+        seen.update(url=url, body=json, timeout=timeout)
+        return Resp()
+
+    monkeypatch.setattr(jc.SESSION, "post", fake_post)
+
+    result = jc.do_add_tempo_worklog({
+        "issue": "YOBO-127",
+        "date": "2026-08-05",
+        "time": "09:30",
+        "hours": 0,
+        "minutes": 15,
+        "comment": "Quick check",
+    })
+
+    assert result["ok"] is True
+    assert result["hours"] == 0.25
+    assert seen["body"]["timeSpentSeconds"] == 900
+
 def test_hot_api_routes_offload_blocking_jira_calls():
     with open(os.path.join(ROOT, "app", "routes", "api.py"), encoding="utf-8") as f:
         src = f.read()
@@ -263,6 +416,26 @@ def test_hot_api_routes_offload_blocking_jira_calls():
     assert "await _jira(jc.do_set_fixversion" in src
     assert "await _jira(jc.do_transition" in src
     assert "await _jira(jc.issue_detail" in src
+
+
+def test_startup_does_not_block_on_jira_cache_warmup(monkeypatch):
+    started = {"value": False}
+
+    class FakeThread:
+        def __init__(self, target=None, daemon=False):
+            self.target = target
+            self.daemon = daemon
+
+        def start(self):
+            started["value"] = True
+
+    monkeypatch.setattr(app_main.db, "init_db", lambda: None)
+    monkeypatch.setattr(app_main.jc, "warm_caches", lambda *a, **k: (_ for _ in ()).throw(AssertionError("inline warmup")))
+    monkeypatch.setattr(app_main.threading, "Thread", FakeThread)
+
+    app_main._startup()
+
+    assert started["value"] is True
 
 
 def test_jira_search_uses_lightweight_list_fields(monkeypatch):
@@ -282,6 +455,16 @@ def test_jira_search_uses_lightweight_list_fields(monkeypatch):
     assert "status" in fields
     assert "description" not in fields
     assert "versions" not in fields
+
+
+def test_jira_session_does_not_retry_non_idempotent_post_requests():
+    retry = getattr(jc._adapter, "max_retries", None)
+    if retry is None:
+        pytest.skip("urllib3 Retry is unavailable")
+
+    assert retry.allowed_methods is not None
+    assert "POST" not in retry.allowed_methods
+    assert "GET" in retry.allowed_methods
 
 
 def test_version_options_endpoint_returns_fresh_dropdown_options():

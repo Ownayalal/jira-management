@@ -1,0 +1,94 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tempo - YoboLabs Jira</title>
+<script>try{var t=localStorage.getItem('jiraTheme');if(t&&t!=='pink')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="/static/css/app.css">
+</head><body>
+<header>
+  <div class="headtop">
+    <div class="brandblock">
+      <h1><a href="/" class="backlink" title="Back to tickets"><i data-lucide="arrow-left"></i></a> Tempo <span class="live">WORKLOGS</span></h1>
+      <div class="meta">Read and add your Jira/Tempo worklogs &middot; <a href="{{ jira_url }}">{{ jira_url }}</a></div>
+    </div>
+    <div class="headactions">
+      <a class="savebtn" href="/workload"><i data-lucide="users"></i>Workload</a>
+      <a class="savebtn" href="/versions"><i data-lucide="tag"></i>Versions</a>
+      <a class="savebtn" href="/"><i data-lucide="list"></i>Tickets</a>
+    </div>
+  </div>
+  <div class="tempo-controls">
+    <label class="tempo-field"><span>From</span><input id="tempo-from" type="date" value="2026-07-20"></label>
+    <label class="tempo-field"><span>To</span><input id="tempo-to" type="date" value="2026-08-05"></label>
+    <button type="button" onclick="loadTempo()"><i data-lucide="refresh-cw"></i>Load</button>
+    <button type="button" class="btn-ghost" onclick="setTempoPreset('moved')"><i data-lucide="calendar-check"></i>Moved range</button>
+    <button type="button" class="btn-ghost" onclick="setTempoPreset('future')"><i data-lucide="calendar-x"></i>Check Aug 6-12</button>
+  </div>
+</header>
+
+<main class="tempo-page">
+  <section class="tempo-band">
+    <div class="tempo-stat">
+      <span>Total hours</span>
+      <b id="tempo-total-hours">--</b>
+    </div>
+    <div class="tempo-stat">
+      <span>Worklogs</span>
+      <b id="tempo-total-count">--</b>
+    </div>
+    <div class="tempo-stat">
+      <span>User</span>
+      <b id="tempo-user">--</b>
+    </div>
+    <div class="tempo-stat">
+      <span>Issues</span>
+      <b id="tempo-issues">--</b>
+    </div>
+  </section>
+
+  <section class="tempo-actions tempo-add">
+    <div class="tempo-add-title">
+      <h2>Add Worklog</h2>
+      <p>Creates a Jira/Tempo worklog and refreshes the visible range.</p>
+    </div>
+    <label class="tempo-field tempo-issue-field"><span>Issue</span>
+      <div class="tempo-issue-picker">
+        <input id="tempo-add-issue" type="text" placeholder="Search by key or summary" oninput="scheduleTempoIssueValidation()" onblur="tempoIssueBlur()">
+        <div id="tempo-issue-suggest" class="tempo-issue-suggest" style="display:none"></div>
+      </div>
+      <em id="tempo-issue-status">Enter a Jira key or search summary.</em>
+    </label>
+    <label class="tempo-field"><span>Date</span><input id="tempo-add-date" type="date" value="2026-08-05"></label>
+    <label class="tempo-field tempo-time"><span>Start</span><input id="tempo-add-time" type="time" value="09:00"></label>
+    <label class="tempo-field tempo-hours"><span>Hours</span><input id="tempo-add-hours" type="number" min="0.1" step="0.25" placeholder="1.5"></label>
+    <label class="tempo-field tempo-minutes"><span>Minutes</span><input id="tempo-add-minutes" type="number" min="0" max="59" step="1" placeholder="15"></label>
+    <label class="tempo-field tempo-add-comment"><span>Comment</span><input id="tempo-add-comment" type="text" placeholder="What did you work on?"></label>
+    <button type="button" id="tempo-add-btn" onclick="addTempo()"><i data-lucide="plus"></i>Add log</button>
+  </section>
+
+  <div id="tempo-message" class="tempo-message" style="display:none"></div>
+
+  <section class="tempo-grid">
+    <div class="tempo-panel">
+      <div class="tempo-panel-h">
+        <h2>Daily Totals</h2>
+        <span id="tempo-range-label"></span>
+      </div>
+      <div id="tempo-daily" class="tempo-daily"></div>
+    </div>
+    <div class="tempo-panel tempo-panel-wide">
+      <div class="tempo-panel-h">
+        <h2>Worklogs</h2>
+        <span id="tempo-results">Load a range to inspect worklogs.</span>
+      </div>
+      <div class="tempo-table-wrap">
+        <table class="tempo-table">
+          <thead><tr><th>Date</th><th>Started</th><th>Issue</th><th>Hours</th><th>Comment</th></tr></thead>
+          <tbody id="tempo-rows"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script src="/static/vendor/lucide.min.js"></script>
+<script src="/static/js/tempo.js"></script>
+</body></html>

@@ -3,7 +3,7 @@
 This is a straight extraction of the logic that used to live in live_server.py;
 behaviour is intentionally unchanged (same endpoints, same caches, same audit log).
 """
-import re, time, html, datetime, warnings, urllib.parse
+import re, time, html, datetime, warnings, urllib.parse, json, os
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import requests
 from requests.adapters import HTTPAdapter
@@ -12,7 +12,7 @@ try:
 except Exception:
     Retry = None
 
-from .config import JIRA_URL, TOKEN, PROJECT, EDIT_LOG, env_val
+from .config import JIRA_URL, TOKEN, PROJECT, EDIT_LOG, LOGS_DIR, env_val
 
 warnings.filterwarnings("ignore")
 
@@ -24,7 +24,12 @@ SESSION.trust_env = False
 SESSION.headers.update({"Authorization": f"Bearer {TOKEN}", "Accept": "application/json",
                         "Content-Type": "application/json", "Accept-Encoding": "gzip"})
 if Retry:
-    _retry = Retry(total=5, backoff_factor=0.5, status_forcelist=[500, 502, 503, 504], allowed_methods=None)
+    _retry = Retry(
+        total=5,
+        backoff_factor=0.5,
+        status_forcelist=[500, 502, 503, 504],
+        allowed_methods=frozenset(["HEAD", "GET", "PUT", "DELETE", "OPTIONS"]),
+    )
     _adapter = HTTPAdapter(max_retries=_retry, pool_connections=20, pool_maxsize=20)
     SESSION.mount("https://", _adapter); SESSION.mount("http://", _adapter)
 
@@ -37,6 +42,7 @@ STATUS_COLORS = {"New":"#42526e","Assigned":"#5243aa","In Progress":"#0052cc","R
     "Ready for Test":"#6554c0","Under Testing":"#ff8b00","Ready for Deploy":"#00857a","Pending Verification":"#008da6",
     "Done":"#006644","Cancelled":"#97a0af"}
 PRI_COLORS = {"1 - Highest":"#cd1317","2 - High":"#d04437","3 - Medium":"#e2900f","4 - Low":"#57a55a","5 - Lowest":"#7a869a"}
+TEMPO_CONFIRM = "MOVE_TEMPO_DATES"
 
 
 def api_get(path):
@@ -55,6 +61,245 @@ def api_put(path, body):
 def jira_search(jql, maxr=200):
     q = urllib.parse.urlencode({"jql": jql, "maxResults": maxr, "fields": LIST_FIELDS})
     return api_get(f"/rest/api/2/search?{q}")
+
+
+def _parse_day(value):
+    if isinstance(value, datetime.date):
+        return value
+    return datetime.date.fromisoformat(str(value))
+
+
+def _parse_worklog_started(value):
+    return datetime.datetime.strptime(value, "%Y-%m-%dT%H:%M:%S.%f%z")
+
+
+def _format_worklog_started(value):
+    return value.strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + value.strftime("%z")
+
+
+def _same_jira_user(author, myself):
+    candidates = {author.get("name"), author.get("key"), author.get("accountId"), author.get("emailAddress")}
+    expected = {myself.get("name"), myself.get("key"), myself.get("accountId"), myself.get("emailAddress")}
+    return bool((candidates - {None, ""}) & (expected - {None, ""}))
+
+
+def _tempo_search_issues(date_from, date_to):
+    jql = (
+        'worklogAuthor = currentUser() '
+        f'AND worklogDate >= "{date_from.isoformat()}" '
+        f'AND worklogDate <= "{date_to.isoformat()}" '
+        "ORDER BY key"
+    )
+    issues, start_at = [], 0
+    while True:
+        q = urllib.parse.urlencode({
+            "jql": jql,
+            "fields": "key,summary",
+            "startAt": start_at,
+            "maxResults": 100,
+        })
+        data = api_get(f"/rest/api/2/search?{q}")
+        issues.extend(data.get("issues", []))
+        start_at += data.get("maxResults", 0)
+        if start_at >= data.get("total", 0):
+            return issues
+
+
+def _tempo_issue_worklogs(issue_key):
+    worklogs, start_at = [], 0
+    while True:
+        data = api_get(f"/rest/api/2/issue/{issue_key}/worklog?startAt={start_at}&maxResults=1000")
+        worklogs.extend(data.get("worklogs", []))
+        start_at += data.get("maxResults", 0)
+        if start_at >= data.get("total", 0):
+            return worklogs
+
+
+def _tempo_collect_worklogs(date_from, date_to, offset_days=-7):
+    date_from = _parse_day(date_from)
+    date_to = _parse_day(date_to)
+    if date_to < date_from:
+        raise ValueError("to date must be on or after from date")
+    offset_days = int(offset_days)
+    myself = api_get("/rest/api/2/myself")
+    issues = _tempo_search_issues(date_from, date_to)
+    rows = []
+    for issue in issues:
+        key = issue["key"]
+        summary = (issue.get("fields") or {}).get("summary") or ""
+        for wl in _tempo_issue_worklogs(key):
+            started = wl.get("started")
+            if not started or not _same_jira_user(wl.get("author") or {}, myself):
+                continue
+            old_dt = _parse_worklog_started(started)
+            old_day = old_dt.date()
+            if date_from <= old_day <= date_to:
+                new_dt = old_dt + datetime.timedelta(days=offset_days)
+                seconds = wl.get("timeSpentSeconds") or 0
+                rows.append({
+                    "issue": key,
+                    "issueUrl": f"{JIRA_URL}/browse/{key}",
+                    "summary": summary,
+                    "id": str(wl["id"]),
+                    "oldStarted": started,
+                    "newStarted": _format_worklog_started(new_dt),
+                    "date": old_day.isoformat(),
+                    "targetDate": new_dt.date().isoformat(),
+                    "seconds": seconds,
+                    "hours": round(seconds / 3600, 2),
+                    "comment": wl.get("comment") or "",
+                    "visibility": wl.get("visibility"),
+                    "raw": wl,
+                })
+    rows.sort(key=lambda r: (r["oldStarted"], r["issue"], r["id"]))
+    return myself, issues, rows
+
+
+def _tempo_daily(rows):
+    days = {}
+    for row in rows:
+        day = days.setdefault(row["date"], {"date": row["date"], "count": 0, "seconds": 0, "hours": 0.0})
+        day["count"] += 1
+        day["seconds"] += row["seconds"]
+    out = []
+    for day in sorted(days.values(), key=lambda d: d["date"]):
+        day["hours"] = round(day["seconds"] / 3600, 2)
+        out.append(day)
+    return out
+
+
+def _tempo_backup(rows, payload, myself):
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    path = os.path.join(LOGS_DIR, f"tempo-worklog-move-{stamp}.json")
+    body = {
+        "created_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+        "jira_url": JIRA_URL,
+        "user": {
+            "name": myself.get("name"),
+            "key": myself.get("key"),
+            "emailAddress": myself.get("emailAddress"),
+        },
+        "args": payload,
+        "moves": rows,
+    }
+    with open(path, "w") as f:
+        json.dump(body, f, indent=2, sort_keys=True)
+    return path
+
+
+def tempo_worklogs_payload(date_from, date_to, offset_days=-7):
+    myself, issues, rows = _tempo_collect_worklogs(date_from, date_to, offset_days)
+    seconds = sum(r["seconds"] for r in rows)
+    return {
+        "ok": True,
+        "user": {"name": myself.get("name"), "displayName": myself.get("displayName") or myself.get("name")},
+        "issuesMatched": len(issues),
+        "offsetDays": int(offset_days),
+        "totals": {"count": len(rows), "seconds": seconds, "hours": round(seconds / 3600, 2)},
+        "daily": _tempo_daily(rows),
+        "worklogs": [{k: v for k, v in row.items() if k != "raw"} for row in rows],
+    }
+
+
+def _tempo_update_worklog(row):
+    payload = {
+        "comment": row["comment"],
+        "started": row["newStarted"],
+        "timeSpentSeconds": row["seconds"],
+    }
+    if row.get("visibility"):
+        payload["visibility"] = row["visibility"]
+    r = SESSION.put(
+        f"{JIRA_URL}/rest/api/2/issue/{row['issue']}/worklog/{row['id']}?adjustEstimate=leave",
+        json=payload,
+        timeout=60,
+    )
+    r.raise_for_status()
+
+
+def _tempo_started_from_parts(day, clock):
+    _parse_day(day)
+    clock = (clock or "09:00").strip()
+    if not re.match(r"^\d{2}:\d{2}$", clock):
+        raise ValueError("time must be HH:MM")
+    return f"{day}T{clock}:00.000+0000"
+
+
+def do_add_tempo_worklog(payload):
+    issue = (payload.get("issue") or "").strip().upper()
+    if not re.match(r"^[A-Z][A-Z0-9]+-\d+$", issue):
+        return {"ok": False, "error": "Issue key is required, e.g. YOBO-127"}
+    day = (payload.get("date") or "").strip()
+    try:
+        _parse_day(day)
+    except Exception:
+        return {"ok": False, "error": "Date is required in YYYY-MM-DD format"}
+    try:
+        hours = float(payload.get("hours") or 0)
+    except Exception:
+        return {"ok": False, "error": "Hours must be a number"}
+    try:
+        minutes = int(payload.get("minutes") or 0)
+    except Exception:
+        return {"ok": False, "error": "Minutes must be a whole number"}
+    if hours < 0:
+        return {"ok": False, "error": "Hours cannot be negative"}
+    if minutes < 0 or minutes > 59:
+        return {"ok": False, "error": "Minutes must be between 0 and 59"}
+    seconds = int(round(hours * 3600)) + (minutes * 60)
+    if seconds <= 0:
+        return {"ok": False, "error": "Enter hours or minutes greater than 0"}
+    try:
+        started = _tempo_started_from_parts(day, payload.get("time"))
+    except ValueError as e:
+        return {"ok": False, "error": str(e)}
+    body = {
+        "comment": (payload.get("comment") or "").strip(),
+        "started": started,
+        "timeSpentSeconds": seconds,
+    }
+    r = SESSION.post(
+        f"{JIRA_URL}/rest/api/2/issue/{issue}/worklog?adjustEstimate=leave",
+        json=body,
+        timeout=60,
+    )
+    r.raise_for_status()
+    data = r.json()
+    return {
+        "ok": True,
+        "issue": issue,
+        "id": str(data.get("id") or ""),
+        "started": data.get("started") or started,
+        "hours": round(seconds / 3600, 2),
+        "seconds": seconds,
+    }
+
+
+def do_tempo_move(payload):
+    if (payload.get("confirm") or "") != TEMPO_CONFIRM:
+        return {"ok": False, "error": f"Missing confirmation phrase: {TEMPO_CONFIRM}"}
+    date_from = _parse_day(payload.get("from"))
+    date_to = _parse_day(payload.get("to"))
+    offset_days = int(payload.get("offsetDays", -7))
+    myself, issues, rows = _tempo_collect_worklogs(date_from, date_to, offset_days)
+    public_rows = [{k: v for k, v in row.items() if k != "raw"} for row in rows]
+    backup = _tempo_backup(public_rows, {
+        "from": date_from.isoformat(),
+        "to": date_to.isoformat(),
+        "offsetDays": offset_days,
+        "confirm": payload.get("confirm"),
+    }, myself)
+    for row in rows:
+        _tempo_update_worklog(row)
+    seconds = sum(r["seconds"] for r in rows)
+    return {
+        "ok": True,
+        "updated": len(rows),
+        "hours": round(seconds / 3600, 2),
+        "issuesMatched": len(issues),
+        "backup": backup,
+        "daily": _tempo_daily(public_rows),
+    }
 
 
 _FCACHE = {"t": 0.0, "list": None}
