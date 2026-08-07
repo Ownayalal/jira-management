@@ -1,10 +1,45 @@
 const rows=[...document.querySelectorAll('#t tbody tr')],q=document.getElementById('q'),sf=document.getElementById('statusFilter'),c=document.getElementById('count');
 const JIRA_BASE=APP.jira;
+const REQUIRED_STATUS_COLORS={"Blocked":"#c0173e"};
 let _idKey='';              // resolved ticket-id key for the current global search (e.g. "YOBO-2983")
 let _openOnly=false;
+function ensureRequiredStatuses(){
+  APP.statusColors=Object.assign({},REQUIRED_STATUS_COLORS,APP.statusColors||{});
+  Object.entries(REQUIRED_STATUS_COLORS).forEach(([status])=>{
+    ['bulkstatus'].forEach(id=>{
+      const sel=document.getElementById(id);
+      if(sel&&![...sel.options].some(o=>o.value===status)){
+        const opt=document.createElement('option');opt.value=status;opt.textContent=status;sel.appendChild(opt);
+      }
+    });
+  });
+}
+ensureRequiredStatuses();
 function statusVals(){const st=document.getElementById('statusFilter');if(!st)return[];if(st.tomselect)return st.tomselect.getValue()||[];return [...st.selectedOptions].map(o=>o.value).filter(Boolean);}
 function aiVals(){const el=document.getElementById('aifilter');if(!el)return[];if(el.tomselect)return el.tomselect.getValue()||[];return [...el.selectedOptions].map(o=>o.value).filter(Boolean);}
 function isTerminalStatus(s){return ['cancelled','canceled','done'].includes(String(s||'').toLowerCase());}
+function statusTransitionHint(status){
+  return String(status||'').toLowerCase()==='new'
+    ? 'If Jira has no direct transition to New, this app will reset through Blocked automatically.'
+    : 'Only issues with a direct workflow transition to this status will change; others are reported.';
+}
+function applyRowStatus(tr,status){
+  if(!tr||!status)return;
+  const bd=tr.querySelector('.badge');
+  if(bd){bd.textContent=status;bd.style.background=(APP.statusColors||{})[status]||'#42526e';}
+  tr.dataset.status=status;
+}
+function statusSortIndex(status){
+  const order=Object.keys(APP.statusColors||{});
+  const idx=order.indexOf(status||'');
+  return idx<0?999:idx;
+}
+function sortCellValue(tr,i){
+  const th=document.querySelectorAll('#t th')[i];
+  const label=(th&&th.textContent||'').trim().toLowerCase();
+  if(label==='status')return {rank:statusSortIndex(tr.dataset.status||''),text:tr.dataset.status||''};
+  return {rank:null,text:(tr.children[i]&&tr.children[i].innerText||'').trim()};
+}
 function filt(){const t=q.value.toLowerCase(),sv=statusVals(),av=aiVals();let n=0;rows.forEach(r=>{const okS=!sv.length||sv.includes(r.dataset.status);const okAI=!av.length||av.includes(r.dataset.aistatus||'');const okOpen=!_openOnly||!isTerminalStatus(r.dataset.status);const v=okS&&okAI&&okOpen&&(!t||r.textContent.toLowerCase().includes(t));r.style.display=v?'':'none';if(v)n++;else{const cb=r.querySelector('.rowsel');if(cb)cb.checked=false;}});c.textContent=n+' of '+rows.length;updSel();}
 function setOpenOnly(on){
   _openOnly=!!on;try{localStorage.setItem('jiraOpenOnly',_openOnly?'1':'0');}catch(_){}
@@ -13,7 +48,7 @@ function setOpenOnly(on){
 }
 function toggleOpenOnly(){setOpenOnly(!_openOnly);}
 function initOpenOnly(){let v='0';try{v=localStorage.getItem('jiraOpenOnly')||'0';}catch(_){}setOpenOnly(v==='1');}
-document.querySelectorAll('#t th').forEach(th=>th.onclick=()=>{const i=[...th.parentNode.children].indexOf(th);if(i===0)return;const tb=document.querySelector('#t tbody'),a=th.dataset.a!=='1';th.dataset.a=a?'1':'0';[...tb.querySelectorAll('tr')].sort((x,y)=>{const p=x.children[i].innerText.trim(),r=y.children[i].innerText.trim();return a?p.localeCompare(r,0,{numeric:true}):r.localeCompare(p,0,{numeric:true})}).forEach(r=>tb.appendChild(r))});
+document.querySelectorAll('#t th').forEach(th=>th.onclick=()=>{const i=[...th.parentNode.children].indexOf(th);if(i===0)return;const tb=document.querySelector('#t tbody'),a=th.dataset.a!=='1';th.dataset.a=a?'1':'0';[...tb.querySelectorAll('tr')].sort((x,y)=>{const p=sortCellValue(x,i),r=sortCellValue(y,i);let cmp=p.rank!==null&&r.rank!==null?p.rank-r.rank:p.text.localeCompare(r.text,0,{numeric:true});if(cmp===0)cmp=(x.querySelector('.rowsel')?.dataset.key||'').localeCompare(y.querySelector('.rowsel')?.dataset.key||'',0,{numeric:true});return a?cmp:-cmp;}).forEach(r=>tb.appendChild(r))});
 function toastHost(){let h=document.getElementById('toast');if(!h){h=document.createElement('div');h.id='toast';}if(h.parentNode!==document.body)document.body.appendChild(h);return h;}
 function toast(msg,ok){const d=document.createElement('div');d.className='t '+(ok?'ok':'err');d.textContent=msg;toastHost().appendChild(d);setTimeout(()=>d.remove(),4000)}
 let _confirmCb=null;
@@ -95,7 +130,7 @@ async function bulkStatus(){
   const st=document.getElementById('bulkstatus').value,checked=visibleCheckedRows();
   if(!st){notify('Pick a target status first.','warning');return;}
   if(!checked.length){notify('Select at least one item.','warning');return;}
-  const go=await confirmDialog({title:'Bulk change status?',html:'Move <b>'+checked.length+'</b> selected issue(s) to <b style="color:#cd6c98">'+st+'</b>.<div style="color:#93818c;margin-top:8px;font-size:13px">Only issues with a direct workflow transition to this status will change; others are reported.</div>',confirm:'Move to '+st});
+  const go=await confirmDialog({title:'Bulk change status?',html:'Move <b>'+checked.length+'</b> selected issue(s) to <b style="color:#cd6c98">'+st+'</b>.<div style="color:#93818c;margin-top:8px;font-size:13px">'+statusTransitionHint(st)+'</div>',confirm:'Move to '+st});
   if(!go)return;
   const btn=document.getElementById('bulkstatusbtn'),prog=document.getElementById('bulkprog'),ptxt=document.getElementById('progtxt');
   btn.disabled=true;prog.classList.add('on');
@@ -107,8 +142,8 @@ async function bulkStatus(){
       try{
         const r=await fetch('/api/transition',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key:key,status:st})});
         const d=await r.json();tr.classList.remove('saving');
-        if(d.ok){ok++;const bd=tr.querySelector('.badge');if(bd){bd.textContent=d.now;bd.style.background=(APP.statusColors||{})[d.now]||'#42526e';}tr.dataset.status=d.now;tr.classList.add('saved');cb.checked=false;}
-        else{fail++;toast(key+': '+(d.error||d.status),false);}
+        if(d.ok){ok++;applyRowStatus(tr,d.now);tr.classList.add('saved');cb.checked=false;}
+        else{fail++;if(d.now)applyRowStatus(tr,d.now);toast(key+': '+(d.error||d.status),false);}
       }catch(e){fail++;tr.classList.remove('saving');toast(key+' error: '+e,false);}
       done++;ptxt.textContent='Updating '+done+' / '+total+'…  ('+ok+' ok'+(fail?', '+fail+' failed':'')+')';
     }
@@ -232,9 +267,10 @@ function openDesc(btn){
   const td=btn.closest('td.desc');const d=td._desc||{};
   const tr=td.closest('tr'),sumTd=tr?tr.querySelector('td.summary'):null;
   const summary=sumTd?(sumTd.textContent||'').trim():'';
-  _descCur={key:d.key,text:d.text||'',td:td,att:{},comments:null,summary:summary,sumTd:sumTd,fields:null};
+  _descCur={key:d.key,text:d.text||'',td:td,att:{},comments:null,activity:null,summary:summary,sumTd:sumTd,fields:null};
   _dg('desc-title').textContent=(d.key?d.key+' — ':'')+'Details';
   _dg('desc-comments').innerHTML='<div class="cmt-loading">Loading comments…</div>';
+  _dg('desc-activity').innerHTML='<div class="cmt-loading">Loading activity…</div>';
   descViewMode();
   _dg('descModal').classList.add('on');
   if(window.lucide)lucide.createIcons();
@@ -245,7 +281,7 @@ async function loadIssueDetail(key){
     const r=await fetch('/api/issue/'+encodeURIComponent(key));const d=await r.json();
     if(!d.ok||!_descCur||_descCur.key!==key)return;
     const attMap={};(d.attachments||[]).forEach(a=>{attMap[a.filename]=a.id;});
-    _descCur.att=attMap;_descCur.attachments=d.attachments||[];_descCur.comments=d.comments||[];_descCur.links=d.links||[];
+    _descCur.att=attMap;_descCur.attachments=d.attachments||[];_descCur.comments=d.comments||[];_descCur.activity=d.activity||[];_descCur.links=d.links||[];
     _descCur.fields=d.fields||{};
     if(typeof d.description==='string'){
       _descCur.text=d.description;   // authoritative copy
@@ -256,6 +292,7 @@ async function loadIssueDetail(key){
     renderDetailFields(_descCur.fields);
     if(!_descEditing())renderAttachments(_descCur.attachments);
     if(!_descEditing())renderLinks(_descCur.links);
+    if(!_descEditing())renderActivity(_descCur.activity);
     renderComments(_descCur.comments);
     if(window.lucide)lucide.createIcons();
   }catch(e){}
@@ -326,7 +363,8 @@ async function saveDetailField(field,value,sel){
   if(field==='status'||field==='type'||field==='fixVersion'){
     const label=field==='fixVersion'?(shownValue||'— none —'):shownValue;
     const title=(field==='status'?'Change status':field==='type'?'Change type':'Change fix version')+' of '+key+'?';
-    const ok=await confirmDialog({title:title,html:'<b>'+(Array.isArray(old)?old.join(', '):(old||'—'))+'</b> &rarr; <b style="color:#cd6c98">'+_esc(label||'—')+'</b><div style="color:#93818c;margin-top:8px;font-size:13px">This writes straight to Jira.</div>',confirm:'Change'});
+    const note=field==='status'?statusTransitionHint(shownValue):'This writes straight to Jira.';
+    const ok=await confirmDialog({title:title,html:'<b>'+(Array.isArray(old)?old.join(', '):(old||'—'))+'</b> &rarr; <b style="color:#cd6c98">'+_esc(label||'—')+'</b><div style="color:#93818c;margin-top:8px;font-size:13px">'+note+'</div>',confirm:'Change'});
     if(!ok){renderDetailFields(_descCur.fields);return;}
   }
   sel._saving=true;if(sel.tomselect)sel.tomselect.disable();else sel.disabled=true;
@@ -420,6 +458,40 @@ function renderComments(list){
   const btn=document.createElement('button');btn.type='button';btn.className='cmt-btn';btn.textContent='Comment';btn.onclick=submitComment;
   add.appendChild(ta);add.appendChild(btn);box.appendChild(add);
 }
+function _activityIcon(kind){
+  if(kind==='comment')return 'message-square';
+  if(kind==='created')return 'sparkles';
+  return 'history';
+}
+function renderActivity(list){
+  const box=_dg('desc-activity');if(!box)return;
+  list=list||[];
+  box.innerHTML='';
+  const h=document.createElement('div');h.className='act-h';h.innerHTML='<i data-lucide="history"></i> Activity <b>'+list.length+'</b>';box.appendChild(h);
+  if(!list.length){const empty=document.createElement('div');empty.className='act-empty';empty.textContent='No activity returned by Jira.';box.appendChild(empty);return;}
+  const feed=document.createElement('div');feed.className='act-feed';
+  list.forEach(a=>{
+    const row=document.createElement('div');row.className='act-item act-'+(a.kind||'change');
+    const ic=document.createElement('div');ic.className='act-ic';ic.innerHTML='<i data-lucide="'+_activityIcon(a.kind)+'"></i>';
+    const body=document.createElement('div');body.className='act-body';
+    const meta=document.createElement('div');meta.className='act-meta';
+    meta.innerHTML='<b>'+_esc(a.author||'?')+'</b> <span>'+_esc(a.summary||'updated this ticket')+'</span> <time>'+_esc(fmtCommentDate(a.created||''))+'</time>';
+    body.appendChild(meta);
+    if(Array.isArray(a.items)&&a.items.length){
+      const changes=document.createElement('div');changes.className='act-changes';
+      a.items.forEach(it=>{
+        const ch=document.createElement('div');ch.className='act-change';
+        ch.innerHTML='<span class="act-field">'+_esc(it.field||'Field')+'</span><span class="act-from">'+_esc(it.from||'—')+'</span><span class="act-arrow">→</span><span class="act-to">'+_esc(it.to||'—')+'</span>';
+        changes.appendChild(ch);
+      });
+      body.appendChild(changes);
+    }
+    if(a.body){const excerpt=document.createElement('div');excerpt.className='act-comment';excerpt.textContent=a.body;body.appendChild(excerpt);}
+    row.appendChild(ic);row.appendChild(body);feed.appendChild(row);
+  });
+  box.appendChild(feed);
+  if(window.lucide)lucide.createIcons();
+}
 async function submitComment(){
   if(!_descCur||!_descCur.key)return;
   const ta=_dg('cmt-input'),body=(ta.value||'').trim();if(!body){notify('Write a comment first.','warning');return;}
@@ -452,6 +524,9 @@ function descViewMode(){
   _dg('desc-body').style.display='';_dg('desc-body').innerHTML=renderJiraMarkup(_descCur?_descCur.text:'',_descCur?_descCur.att:{});
   renderAttachments(_descCur?_descCur.attachments:[]);
   renderLinks(_descCur?_descCur.links:[]);
+  _dg('desc-activity').style.display='';
+  if(_descCur&&_descCur.activity===null)_dg('desc-activity').innerHTML='<div class="cmt-loading">Loading activity…</div>';
+  else renderActivity(_descCur?_descCur.activity:[]);
   _dg('desc-comments').style.display='';
   _dg('desc-toolbar').style.display='none';_dg('desc-ta').style.display='none';_dg('desc-rte').style.display='none';_dg('desc-attachwrap').style.display='none';
   _activeEditor=null;_descMarkupMode=false;
@@ -467,7 +542,7 @@ function descEdit(){
   rte.style.display='';ta.style.display='none';_activeEditor=rte;wireRte();
   const note=document.querySelector('#desc-toolbar .fmt-note');if(note)note.textContent='Rich text';
   const mb=_dg('desc-markup-btn');if(mb)mb.classList.remove('on');
-  _dg('desc-body').style.display='none';_dg('desc-comments').style.display='none';_dg('desc-attachments').style.display='none';_dg('desc-links').style.display='none';
+  _dg('desc-body').style.display='none';_dg('desc-comments').style.display='none';_dg('desc-attachments').style.display='none';_dg('desc-links').style.display='none';_dg('desc-activity').style.display='none';
   _dg('desc-toolbar').style.display='';
   // reveal the attach zone (dropzone queues files; pasting into the editor embeds images inline)
   const fi=_dg('desc-file');if(fi)fi.value='';const fl=_dg('desc-filelist');if(fl)fl.innerHTML='';
@@ -804,6 +879,32 @@ function _lookupNote(row){
   }
   return bits.join('<br>');
 }
+function _lookupCandidateCard(c,idx,cols){
+  const key=c&&c.key?String(c.key):'';
+  const url=(c&&c.url)||((key&&typeof JIRA_BASE!=='undefined')?JIRA_BASE+'/browse/'+key:'#');
+  const status=c&&c.status?String(c.status):'';
+  const fixv=c&&c.fixVersion?String(c.fixVersion):'';
+  const assignee=c&&c.assignee?String(c.assignee):'';
+  const summary=c&&c.summary?String(c.summary):'';
+  const statusHtml=status?'<span class="lookup-status" style="background:'+(cols[status]||'#42526e')+'">'+_lookupEsc(status)+'</span>':'<span class="muted">—</span>';
+  const keyHtml=key?'<a class="lookup-link lookup-candidate-key" href="'+_lookupEsc(url)+'" target="_blank" rel="noopener">'+_lookupEsc(key)+'</a>':'<span class="muted">—</span>';
+  return '<div class="lookup-candidate-card">'+
+    '<div class="lookup-candidate-top"><span class="lookup-candidate-num">'+(idx+1)+'</span>'+keyHtml+statusHtml+'</div>'+
+    '<div class="lookup-candidate-summary">'+(summary?_lookupEsc(summary):'<span class="muted">No summary</span>')+'</div>'+
+    '<div class="lookup-candidate-meta">'+
+      '<span>'+(fixv?_lookupEsc(fixv):'No fix version')+'</span>'+
+      '<span>'+(assignee?_lookupEsc(assignee):'Unassigned')+'</span>'+
+    '</div>'+
+  '</div>';
+}
+function _lookupAmbiguousDetail(row,cols){
+  const candidates=Array.isArray(row.candidates)?row.candidates:[];
+  if(!candidates.length)return '<div class="lookup-note">'+(_lookupNote(row)||'<span class="muted">No candidates returned.</span>')+'</div>';
+  return '<div class="lookup-ambiguous-detail">'+
+    '<div class="lookup-ambiguous-head"><span>'+candidates.length+' matching ticket'+(candidates.length===1?'':'s')+'</span><span>Review all candidates before using this line.</span></div>'+
+    '<div class="lookup-candidate-grid">'+candidates.map((c,i)=>_lookupCandidateCard(c,i,cols)).join('')+'</div>'+
+  '</div>';
+}
 function renderSummaryLookupResults(data){
   const box=document.getElementById('sl-results'),sum=document.getElementById('sl-summary');
   if(!box||!sum)return;
@@ -828,7 +929,11 @@ function renderSummaryLookupResults(data){
     const fixv=r.fixVersion?'<span class="lookup-fixv">'+_lookupEsc(r.fixVersion)+'</span>':'<span class="muted">—</span>';
     const assignee=r.assignee?'<span class="lookup-input">'+_lookupEsc(r.assignee)+'</span>':'<span class="muted">—</span>';
     const note=_lookupNote(r)||'<span class="muted">—</span>';
-    html+='<tr><td class="lookup-line lookup-col-line">'+(r.lineNo||'')+'</td><td class="lookup-input lookup-col-input">'+_lookupEsc(r.input||r.query||'')+'</td><td class="lookup-col-match"><span class="lookup-match '+badgeClass+'">'+_lookupEsc(_lookupMatchLabel(r))+'</span></td><td class="lookup-col-key">'+key+'</td><td class="lookup-col-status">'+status+'</td><td class="lookup-col-fixv">'+fixv+'</td><td class="lookup-col-assignee">'+assignee+'</td><td class="lookup-col-note"><div class="lookup-note">'+note+'</div></td><td class="lookup-col-summary">'+summary+'</td></tr>';
+    if(mt==='ambiguous'&&Array.isArray(r.candidates)&&r.candidates.length){
+      html+='<tr class="lookup-ambiguous-row"><td class="lookup-line lookup-col-line">'+(r.lineNo||'')+'</td><td class="lookup-input lookup-col-input">'+_lookupEsc(r.input||r.query||'')+'</td><td class="lookup-col-match"><span class="lookup-match '+badgeClass+'">'+_lookupEsc(_lookupMatchLabel(r))+'</span></td><td class="lookup-col-ambiguous" colspan="6">'+_lookupAmbiguousDetail(r,cols)+'</td></tr>';
+    }else{
+      html+='<tr><td class="lookup-line lookup-col-line">'+(r.lineNo||'')+'</td><td class="lookup-input lookup-col-input">'+_lookupEsc(r.input||r.query||'')+'</td><td class="lookup-col-match"><span class="lookup-match '+badgeClass+'">'+_lookupEsc(_lookupMatchLabel(r))+'</span></td><td class="lookup-col-key">'+key+'</td><td class="lookup-col-status">'+status+'</td><td class="lookup-col-fixv">'+fixv+'</td><td class="lookup-col-assignee">'+assignee+'</td><td class="lookup-col-note"><div class="lookup-note">'+note+'</div></td><td class="lookup-col-summary">'+summary+'</td></tr>';
+    }
   });
   html+='</tbody></table></div>';
   box.innerHTML=html;
@@ -1026,9 +1131,10 @@ function closeCreated(){document.getElementById('createdModal').classList.remove
 function editCreated(){const key=_crKey,summary=_crSummary;if(!key)return;closeCreated();openDetailsForKey(key,summary,true);}
 // Open the details (summary + description + comments) editor for a key that isn't in the loaded table.
 function openDetailsForKey(key,summary,startEditing){
-  _descCur={key:key,text:'',td:null,sumTd:null,att:{},comments:null,summary:summary||'',fields:null};
+  _descCur={key:key,text:'',td:null,sumTd:null,att:{},comments:null,activity:null,summary:summary||'',fields:null};
   _dg('desc-title').textContent=key+' — Details';
   _dg('desc-comments').innerHTML='<div class="cmt-loading">Loading comments…</div>';
+  _dg('desc-activity').innerHTML='<div class="cmt-loading">Loading activity…</div>';
   descViewMode();
   _dg('descModal').classList.add('on');
   if(window.lucide)lucide.createIcons();
@@ -1368,13 +1474,13 @@ async function openStatusEdit(tr){
   const commit=async(to)=>{
     if(to===cur){revert();return;}
     handled=true;if(ts)ts.disable();
-    const ok=await confirmDialog({title:'Change status of '+key+'?',html:'<b>'+cur+'</b> &rarr; <b style="color:#cd6c98">'+to+'</b><div style="color:#93818c;margin-top:8px;font-size:13px">Only works if a direct workflow transition to this status exists.</div>',confirm:'Change'});
+    const ok=await confirmDialog({title:'Change status of '+key+'?',html:'<b>'+cur+'</b> &rarr; <b style="color:#cd6c98">'+to+'</b><div style="color:#93818c;margin-top:8px;font-size:13px">'+statusTransitionHint(to)+'</div>',confirm:'Change'});
     if(!ok){restore();return;}
     try{
       const r=await fetch('/api/transition',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key:key,status:to})});
       const d=await r.json();tr._stEditing=false;if(ts)ts.destroy();
       if(d.ok){tr.dataset.status=d.now;const b=document.createElement('span');b.className='badge';b.style.background=cols[d.now]||'#42526e';b.textContent=d.now;td.innerHTML='';td.appendChild(b);addStatusEditors();toast(key+'  →  '+d.now+'  ✓',true);filt();}
-      else{td.innerHTML=orig;addStatusEditors();toast(key+' status failed: '+(d.error||d.status),false);}
+      else{td.innerHTML=orig;addStatusEditors();if(d.now)applyRowStatus(tr,d.now);toast(key+' status failed: '+(d.error||d.status),false);filt();}
     }catch(e){tr._stEditing=false;if(ts)ts.destroy();td.innerHTML=orig;addStatusEditors();toast(key+' error: '+e,false);}
   };
   ts=mkTS(sel,{dropdownParent:'body'});

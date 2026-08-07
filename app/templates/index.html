@@ -158,7 +158,7 @@
       <button type="button" id="cr-edit" onclick="editCreated()"><i data-lucide="pencil"></i> Edit ticket</button></div>
   </div>
 </div>
-<div id="summaryLookupModal" class="modal-bg" onclick="if(event.target===this)closeSummaryLookup()">
+<div id="summaryLookupModal" class="modal-bg">
   <div class="modal modal-lg" role="dialog" aria-modal="true" aria-label="Lookup ticket statuses">
     <div class="modal-h"><span class="modal-t"><i data-lucide="clipboard-list"></i> Paste ticket summaries</span><button type="button" class="modal-x" onclick="closeSummaryLookup()" aria-label="Close"><i data-lucide="x"></i></button></div>
     <div class="modal-b">
@@ -203,7 +203,7 @@ Export CSV shows broken encoding"></textarea>
   </div>
 </div>
 <div id="descModal" class="modal-bg">
-  <div class="modal" role="dialog" aria-modal="true" aria-label="Description">
+  <div class="modal modal-detail" role="dialog" aria-modal="true" aria-label="Description">
     <div class="modal-h"><span class="modal-t" id="desc-title">Description</span><button type="button" class="modal-x" onclick="closeDesc()" aria-label="Close"><i data-lucide="x"></i></button></div>
     <div class="modal-b">
       <div class="desc-sum-row">
@@ -215,6 +215,7 @@ Export CSV shows broken encoding"></textarea>
       <div id="desc-body" class="desc-rich"></div>
       <div id="desc-attachments" class="desc-attachments" style="display:none"></div>
       <div id="desc-links" class="desc-links" style="display:none"></div>
+      <div id="desc-activity" class="desc-activity"></div>
       <div id="desc-toolbar" class="fmt-bar" style="display:none">
         <button type="button" class="fmt-b" title="Bold (⌘B)" onclick="fmtBold()"><b>B</b></button>
         <button type="button" class="fmt-b" title="Italic (⌘I)" onclick="fmtItalic()"><i>I</i></button>

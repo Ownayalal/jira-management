@@ -36,11 +36,11 @@ if Retry:
 AI_STATUS_FIELD = "customfield_10606"   # "AI Status" (free-text) — used for the AI-triage tab
 EPIC_NAME_FIELD = env_val("JIRA_EPIC_NAME_FIELD", "customfield_10103")
 LIST_FIELDS = "summary,status,assignee,reporter,priority,issuetype,fixVersions,components,labels,issuelinks,created,updated,duedate,resolution," + AI_STATUS_FIELD
-DETAIL_FIELDS = "description,attachment,comment,summary,issuelinks,status,priority,issuetype,assignee,fixVersions,components"
+DETAIL_FIELDS = "description,attachment,comment,summary,issuelinks,status,priority,issuetype,assignee,fixVersions,components,created,creator"
 FIELDS = LIST_FIELDS
 STATUS_COLORS = {"New":"#42526e","Assigned":"#5243aa","In Progress":"#0052cc","Ready for Code Review":"#0747a6",
     "Ready for Test":"#6554c0","Under Testing":"#ff8b00","Ready for Deploy":"#00857a","Pending Verification":"#008da6",
-    "Done":"#006644","Cancelled":"#97a0af"}
+    "Blocked":"#c0173e","Done":"#006644","Cancelled":"#97a0af"}
 PRI_COLORS = {"1 - Highest":"#cd1317","2 - High":"#d04437","3 - Medium":"#e2900f","4 - Low":"#57a55a","5 - Lowest":"#7a869a"}
 TEMPO_CONFIRM = "MOVE_TEMPO_DATES"
 
@@ -670,25 +670,72 @@ def do_set_description(payload):
     return {"ok": True}
 
 
+def _transition_match(transitions, target):
+    return next((t for t in transitions if ((t.get("to") or {}).get("name") or "").lower() == target.lower()), None)
+
+
+def _transition_names(transitions):
+    return ", ".join(((t.get("to") or {}).get("name") or "?") for t in transitions) or "(none)"
+
+
+def _apply_transition_id(key, transition_id):
+    r = SESSION.post(f"{JIRA_URL}/rest/api/2/issue/{key}/transitions",
+                     json={"transition": {"id": transition_id}}, timeout=60)
+    if r.status_code >= 300:
+        return {"ok": False, "status": r.status_code, "error": r.text[:300]}
+    return {"ok": True}
+
+
+def _transition_menu(key):
+    return api_get(f"/rest/api/2/issue/{key}/transitions").get("transitions", [])
+
+
+def _transition_to_new_via_blocked(key, transitions):
+    blocked = _transition_match(transitions, "Blocked")
+    if not blocked:
+        return {"ok": False, "error": f"No direct transition to 'New' from here. Available: {_transition_names(transitions)}"}
+    res = _apply_transition_id(key, blocked["id"])
+    if not res.get("ok"):
+        return res
+    after_blocked = _transition_menu(key)
+    to_new = _transition_match(after_blocked, "New")
+    if not to_new:
+        return {"ok": False, "now": "Blocked",
+                "error": f"Moved to Blocked, but no transition to New was available. Available: {_transition_names(after_blocked)}"}
+    res = _apply_transition_id(key, to_new["id"])
+    if not res.get("ok"):
+        return {"ok": False, "now": "Blocked", "status": res.get("status"), "error": res.get("error") or "New transition failed"}
+    return {"ok": True, "now": "New", "path": ["Blocked", "New"]}
+
+
 def do_transition(payload):
-    """Move an issue to a target status via a single workflow transition (if one exists directly)."""
+    """Move an issue to a target status.
+
+    Jira only allows valid workflow transitions. For target New, use a reset path
+    through Blocked when Jira does not expose a direct transition to New.
+    """
     key = payload.get("key"); target = (payload.get("status") or "").strip()
     if not key or not target:
         return {"ok": False, "error": "missing key or status"}
-    data = api_get(f"/rest/api/2/issue/{key}/transitions")
-    trans = data.get("transitions", [])
-    match = next((t for t in trans if ((t.get("to") or {}).get("name") or "").lower() == target.lower()), None)
+    trans = _transition_menu(key)
+    match = _transition_match(trans, target)
     if not match:
-        avail = ", ".join(((t.get("to") or {}).get("name") or "?") for t in trans) or "(none)"
-        return {"ok": False, "error": f"No direct transition to '{target}' from here. Available: {avail}"}
-    r = SESSION.post(f"{JIRA_URL}/rest/api/2/issue/{key}/transitions",
-                     json={"transition": {"id": match["id"]}}, timeout=60)
-    if r.status_code >= 300:
-        return {"ok": False, "status": r.status_code, "error": r.text[:300]}
+        if target.lower() == "new":
+            result = _transition_to_new_via_blocked(key, trans)
+            if not result.get("ok"):
+                return result
+            path = result.get("path") or ["New"]
+        else:
+            return {"ok": False, "error": f"No direct transition to '{target}' from here. Available: {_transition_names(trans)}"}
+    else:
+        result = _apply_transition_id(key, match["id"])
+        if not result.get("ok"):
+            return result
+        path = [target]
     with open(EDIT_LOG, "a") as f:
         ts = datetime.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ")
         f.write(f"{ts}\t{key}\tstatus\t->\t[{target}]\n")
-    return {"ok": True, "now": target}
+    return {"ok": True, "now": target, "path": path}
 
 
 def do_set_assignee(payload):
@@ -751,7 +798,7 @@ def issue_detail(key):
     (inline images, comments). Attachments carry the id our /api/attachment proxy needs."""
     if not key:
         return {"ok": False, "error": "missing issue key"}
-    data = api_get(f"/rest/api/2/issue/{key}?fields={DETAIL_FIELDS}")
+    data = api_get(f"/rest/api/2/issue/{key}?fields={DETAIL_FIELDS}&expand=changelog")
     f = data.get("fields", {})
     atts = [{"id": a.get("id"), "filename": a.get("filename"), "mime": a.get("mimeType") or "",
              "size": a.get("size")} for a in (f.get("attachment") or [])]
@@ -781,9 +828,55 @@ def issue_detail(key):
         "fixVersion": ", ".join(fix_versions),
         "components": comps,
     }
+    activity = _issue_activity(f, data.get("changelog") or {}, comments)
     return {"ok": True, "key": key, "summary": f.get("summary") or "",
             "description": f.get("description") or "", "attachments": atts,
-            "comments": comments, "links": links, "fields": editable}
+            "comments": comments, "links": links, "fields": editable, "activity": activity}
+
+
+def _person_name(user):
+    return (user or {}).get("displayName") or (user or {}).get("name") or "?"
+
+
+def _activity_stamp(value):
+    return value or ""
+
+
+def _issue_activity(fields, changelog, comments):
+    items = []
+    creator = _person_name(fields.get("creator") or {})
+    created = fields.get("created") or ""
+    if created:
+        items.append({"kind": "created", "author": creator, "created": created,
+                      "summary": "created this ticket", "items": []})
+
+    for h in (changelog.get("histories") or []):
+        changes = []
+        for it in (h.get("items") or []):
+            field = it.get("field") or "Field"
+            old = it.get("fromString")
+            new = it.get("toString")
+            changes.append({"field": field, "from": old if old not in (None, "") else "",
+                            "to": new if new not in (None, "") else ""})
+        if not changes:
+            continue
+        labels = ", ".join(c["field"] for c in changes[:3])
+        if len(changes) > 3:
+            labels += f" +{len(changes)-3}"
+        items.append({"kind": "change", "author": _person_name(h.get("author") or {}),
+                      "created": h.get("created") or "", "summary": f"changed {labels}",
+                      "items": changes})
+
+    for c in comments:
+        body = re.sub(r"\s+", " ", c.get("body") or "").strip()
+        if len(body) > 180:
+            body = body[:177].rstrip() + "..."
+        items.append({"kind": "comment", "author": c.get("author") or "?",
+                      "created": c.get("created") or "", "summary": "commented",
+                      "body": body, "items": []})
+
+    items.sort(key=lambda x: _activity_stamp(x.get("created")), reverse=True)
+    return items
 
 
 _LTCACHE = {"t": 0.0, "list": None}
@@ -844,7 +937,17 @@ def _lookup_clean_line(line):
 
 
 def _lookup_norm(text):
-    return re.sub(r"\s+", " ", (text or "").strip()).casefold()
+    text = re.sub(r"[^\w\s]+", " ", text or "")
+    return re.sub(r"\s+", " ", text.strip()).casefold()
+
+
+def _lookup_search_terms(query):
+    terms = [query]
+    normalized = re.sub(r"[^\w\s]+", " ", query or "")
+    normalized = re.sub(r"\s+", " ", normalized).strip()
+    if normalized and normalized != query:
+        terms.append(normalized)
+    return terms
 
 
 def _lookup_issue_snapshot(issue):
@@ -893,8 +996,12 @@ def _lookup_one_issue(entry, max_candidates=50):
                     "note": str(e)}
 
     try:
-        data = jira_search(_lookup_summary_query(query), maxr=max_candidates)
-        issues = data.get("issues") or []
+        issues = []
+        for term in _lookup_search_terms(query):
+            data = jira_search(_lookup_summary_query(term), maxr=max_candidates)
+            issues = data.get("issues") or []
+            if issues:
+                break
     except Exception as e:
         return {"lineNo": line_no, "input": raw_line, "query": query, "matchType": "error", "resolved": False,
                 "note": str(e)}
@@ -905,19 +1012,19 @@ def _lookup_one_issue(entry, max_candidates=50):
         return {"lineNo": line_no, "input": raw_line, "query": query, "matchType": "exact", "resolved": True,
                 "matchCount": 1, "note": "exact summary match", **exact[0]}
     if len(exact) > 1:
-        cand = ", ".join(s["key"] for s in exact[:5])
+        cand = ", ".join(s["key"] for s in exact)
         note = f"{len(exact)} exact matches" + (f": {cand}" if cand else "")
         return {"lineNo": line_no, "input": raw_line, "query": query, "matchType": "ambiguous", "resolved": False,
-                "matchCount": len(exact), "note": note, "candidates": exact[:5]}
+                "matchCount": len(exact), "note": note, "candidates": exact}
     if len(snaps) == 1:
         snap = snaps[0]
         return {"lineNo": line_no, "input": raw_line, "query": query, "matchType": "partial", "resolved": True,
                 "matchCount": 1, "note": "partial match", **snap}
     if snaps:
-        cand = ", ".join(s["key"] for s in snaps[:5])
+        cand = ", ".join(s["key"] for s in snaps)
         note = f"{len(snaps)} matches" + (f": {cand}" if cand else "")
         return {"lineNo": line_no, "input": raw_line, "query": query, "matchType": "ambiguous", "resolved": False,
-                "matchCount": len(snaps), "note": note, "candidates": snaps[:5]}
+                "matchCount": len(snaps), "note": note, "candidates": snaps}
     return {"lineNo": line_no, "input": raw_line, "query": query, "matchType": "missing", "resolved": False,
             "matchCount": 0, "note": "not found"}
 

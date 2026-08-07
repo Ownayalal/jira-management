@@ -176,6 +176,8 @@ def test_homepage_renders():
     assert 'Paste list' in body
     assert 'id="desc-copy-summary"' in body
     assert 'Copy summary + link' in body
+    assert 'id="desc-activity"' in body
+    assert 'class="modal modal-detail"' in body
     assert 'Hide done/cancelled' in body
     assert 'desc-placeholder' in body
     assert 'Progress list' in body
@@ -183,9 +185,13 @@ def test_homepage_renders():
     assert 'Sync versions' in body
     assert 'Sync components' in body
     assert 'id="desc-open-tab"' in body
+    assert '<div id="summaryLookupModal" class="modal-bg">' in body
+    assert 'id="summaryLookupModal" class="modal-bg" onclick=' not in body
     assert 'id="nt-link-type"' in body
     assert 'id="nt-link-target"' in body
     assert 'id="nt-link-list"' in body
+    assert '<option value="Blocked">Blocked</option>' in body
+    assert '"Blocked": "#c0173e"' in body or '"Blocked":"#c0173e"' in body
 
 
 def test_max_is_clamped():
@@ -202,6 +208,8 @@ def test_static_css_served():
     assert "#toast" in r.text and "z-index:1000" in r.text
     assert "select.lnk-type" in r.text
     assert ".ts-wrapper.lnk-type" in r.text
+    assert ".modal-detail" in r.text
+    assert ".act-change{display:flex" in r.text
 
 
 def test_static_js_served():
@@ -225,6 +233,19 @@ def test_static_js_served():
     assert "function addNewLink" in r.text
     assert "/api/link-issue" in r.text
     assert "link(s) created" in r.text
+    assert "function _lookupCandidateCard" in r.text
+    assert "lookup-candidate-grid" in r.text
+    assert "lookup-ambiguous-detail" in r.text
+    assert "function renderActivity" in r.text
+    assert "desc-activity" in r.text
+    assert "function ensureRequiredStatuses" in r.text
+    assert '"Blocked":"#c0173e"' in r.text
+    assert "function statusTransitionHint" in r.text
+    assert "reset through Blocked automatically" in r.text
+    assert "function applyRowStatus" in r.text
+    assert "function statusSortIndex" in r.text
+    assert "dataset.status" in r.text
+    assert "sortCellValue" in r.text
 
 
 def test_ticket_edit_page_renders():
@@ -563,12 +584,61 @@ def test_summary_lookup_endpoint_wiring(monkeypatch):
     assert data["rows"][0]["key"] == "YOBO-1"
 
 
+def test_summary_lookup_keeps_all_ambiguous_candidates(monkeypatch):
+    issues = []
+    for idx in range(6):
+        issues.append({
+            "key": f"YOBO-{idx + 1}",
+            "fields": {
+                "summary": f"Ambiguous CRM UUID match {idx + 1}",
+                "status": {"name": "In Progress"},
+                "assignee": {"displayName": f"User {idx + 1}"},
+                "fixVersions": [{"name": "Merchant Portal 1.28"}],
+            },
+        })
+
+    monkeypatch.setattr(jc, "jira_search", lambda jql, maxr=200: {"issues": issues})
+
+    row = jc._lookup_one_issue((1, "Ambiguous CRM UUID match"), max_candidates=50)
+
+    assert row["matchType"] == "ambiguous"
+    assert row["matchCount"] == 6
+    assert len(row["candidates"]) == 6
+
+
+def test_summary_lookup_retries_punctuation_normalized_query(monkeypatch):
+    calls = []
+    issue = {
+        "key": "YOBO-3180",
+        "fields": {
+            "summary": "DEV env - Mission control section 5 data -Liquid death default not showing",
+            "status": {"name": "Assigned"},
+            "assignee": {"displayName": "Stanley Ma"},
+            "fixVersions": [{"name": "Merchant Portal 1.29"}],
+        },
+    }
+
+    def fake_search(jql, maxr=200):
+        calls.append(jql)
+        if "-Liquid" in jql:
+            return {"issues": []}
+        return {"issues": [issue]}
+
+    monkeypatch.setattr(jc, "jira_search", fake_search)
+
+    row = jc._lookup_one_issue((1, "DEV env - Mission control section 5 data -Liquid death default not showing"))
+
+    assert len(calls) == 2
+    assert row["matchType"] == "exact"
+    assert row["key"] == "YOBO-3180"
+
+
 def test_issue_detail_includes_editable_fields(monkeypatch):
     def fake_issue_get(path):
         assert path == (
             "/rest/api/2/issue/YOBO-7?"
             "fields=description,attachment,comment,summary,issuelinks,status,priority,"
-            "issuetype,assignee,fixVersions,components"
+            "issuetype,assignee,fixVersions,components,created,creator&expand=changelog"
         )
         return {
             "key": "YOBO-7",
@@ -576,7 +646,11 @@ def test_issue_detail_includes_editable_fields(monkeypatch):
                 "summary": "Editable modal issue",
                 "description": "Details",
                 "attachment": [],
-                "comment": {"comments": []},
+                "comment": {"comments": [{
+                    "author": {"displayName": "Commenter"},
+                    "created": "2026-08-02T10:00:00.000+0000",
+                    "body": "Please check this",
+                }]},
                 "issuelinks": [],
                 "status": {"name": "In Progress"},
                 "priority": {"name": "2 - High"},
@@ -584,7 +658,14 @@ def test_issue_detail_includes_editable_fields(monkeypatch):
                 "assignee": {"name": "alice", "displayName": "Alice A"},
                 "fixVersions": [{"name": "Merchant Portal 1.25"}],
                 "components": [{"name": "API"}, {"name": "UI"}],
+                "created": "2026-08-01T09:00:00.000+0000",
+                "creator": {"displayName": "Creator"},
             },
+            "changelog": {"histories": [{
+                "author": {"displayName": "Stanley Ma"},
+                "created": "2026-08-03T11:00:00.000+0000",
+                "items": [{"field": "status", "fromString": "New", "toString": "In Progress"}],
+            }]},
         }
 
     monkeypatch.setattr(jc, "api_get", fake_issue_get)
@@ -600,6 +681,75 @@ def test_issue_detail_includes_editable_fields(monkeypatch):
         "fixVersion": "Merchant Portal 1.25",
         "components": ["API", "UI"],
     }
+    assert [a["kind"] for a in data["activity"]] == ["change", "comment", "created"]
+    assert data["activity"][0]["author"] == "Stanley Ma"
+    assert data["activity"][0]["items"][0]["field"] == "status"
+
+
+def test_transition_to_new_uses_blocked_reset_path(monkeypatch):
+    calls = []
+    transition_menus = [
+        {"transitions": [
+            {"id": "191", "name": "Blocked", "to": {"name": "Blocked"}},
+            {"id": "211", "name": "Cancelled", "to": {"name": "Cancelled"}},
+        ]},
+        {"transitions": [
+            {"id": "311", "name": "Unblocked", "to": {"name": "New"}},
+        ]},
+    ]
+
+    def fake_get(path):
+        assert path == "/rest/api/2/issue/YOBO-7/transitions"
+        return transition_menus.pop(0)
+
+    class Resp:
+        status_code = 204
+        text = ""
+
+    def fake_post(url, json=None, timeout=0):
+        calls.append(json["transition"]["id"])
+        return Resp()
+
+    monkeypatch.setattr(jc, "api_get", fake_get)
+    monkeypatch.setattr(jc.SESSION, "post", fake_post)
+
+    data = jc.do_transition({"key": "YOBO-7", "status": "New"})
+
+    assert data["ok"] is True
+    assert data["now"] == "New"
+    assert data["path"] == ["Blocked", "New"]
+    assert calls == ["191", "311"]
+
+
+def test_transition_to_new_reports_partial_reset_failure(monkeypatch):
+    calls = []
+    transition_menus = [
+        {"transitions": [
+            {"id": "191", "name": "Blocked", "to": {"name": "Blocked"}},
+        ]},
+        {"transitions": [
+            {"id": "211", "name": "Cancelled", "to": {"name": "Cancelled"}},
+        ]},
+    ]
+
+    monkeypatch.setattr(jc, "api_get", lambda path: transition_menus.pop(0))
+
+    class Resp:
+        status_code = 204
+        text = ""
+
+    def fake_post(url, json=None, timeout=0):
+        calls.append(json["transition"]["id"])
+        return Resp()
+
+    monkeypatch.setattr(jc.SESSION, "post", fake_post)
+
+    data = jc.do_transition({"key": "YOBO-7", "status": "New"})
+
+    assert data["ok"] is False
+    assert data["now"] == "Blocked"
+    assert "Moved to Blocked" in data["error"]
+    assert calls == ["191"]
 
 
 def test_version_release_preview_endpoint_wiring(monkeypatch):
