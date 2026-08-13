@@ -12,6 +12,22 @@ function teToastHost(){let h=te('toast');if(!h){h=document.createElement('div');
 function teToast(msg,ok){const d=document.createElement('div');d.className='t '+(ok?'ok':'err');d.textContent=msg;teToastHost().appendChild(d);setTimeout(()=>d.remove(),4000);}
 function teSetStatus(msg,ok){const el=te('te-status-msg');if(!el)return;el.textContent=msg||'';el.classList.toggle('ok',ok===true);el.classList.toggle('err',ok===false);}
 function teText(v){return (v&&String(v).trim())?String(v):'—';}
+function teShortMsg(s,max){s=String(s||'').replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim();max=max||180;return s.length>max?s.slice(0,max-1)+'…':s;}
+async function teUploadFiles(key,files,onProgress){
+  files=[...(files||[])];let ok=0,fail=0,idx=0,done=0,warnings=[],errors=[];const C=Math.min(3,files.length||0);
+  async function worker(){
+    while(idx<files.length){
+      const f=files[idx++];if(onProgress)onProgress(done+1,files.length,f);
+      try{
+        const ar=await fetch('/api/attach?key='+encodeURIComponent(key),{method:'POST',headers:{'X-Filename':encodeURIComponent(f.name)},body:f});
+        const ad=await ar.json();if(ad.ok){ok++;if(ad.warning)warnings.push(f.name+': '+teShortMsg(ad.warning));}else{fail++;errors.push(f.name+': '+teShortMsg(ad.error||ad.status||'upload failed'));}
+      }catch(e){fail++;errors.push(f.name+': '+teShortMsg(e));}
+      done++;if(onProgress)onProgress(done,files.length,f);
+    }
+  }
+  await Promise.all(Array.from({length:C},worker));
+  return {ok,fail,total:files.length,warnings,errors};
+}
 function teFields(f){
   f=f||{};
   te('te-status').textContent=teText(f.status);
@@ -115,12 +131,16 @@ async function saveTicketEdit(){
       const dr=await fetch('/api/description',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key:TE_KEY,description:desc})});
       const dd=await dr.json();if(!dd.ok)throw new Error('description failed: '+(dd.error||dd.status));_teOrigDesc=desc;parts.push('description');
     }
-    const inp=te('te-file'),files=[...inp.files];let afail=0;
-    for(let i=0;i<files.length;i++){
-      btn.innerHTML='<i data-lucide="loader-2"></i>Uploading '+(i+1)+'/'+files.length;if(window.lucide)lucide.createIcons();
-      try{const ar=await fetch('/api/attach?key='+encodeURIComponent(TE_KEY),{method:'POST',headers:{'X-Filename':encodeURIComponent(files[i].name)},body:files[i]});const ad=await ar.json();if(!ad.ok)afail++;}catch(_){afail++;}
+    const inp=te('te-file'),files=[...inp.files];let afail=0,uploadNotes=[];
+    if(files.length){
+      const uploaded=await teUploadFiles(TE_KEY,files,(done,total)=>{
+        btn.innerHTML='<i data-lucide="loader-2"></i>Uploading '+done+'/'+total;if(window.lucide)lucide.createIcons();
+      });
+      afail=uploaded.fail;
+      uploadNotes=(uploaded.errors||[]).concat(uploaded.warnings||[]);
     }
     if(files.length){parts.push((files.length-afail)+'/'+files.length+' file(s)');inp.value='';teRenderFiles(inp,te('te-filelist'));}
+    if(uploadNotes.length)parts.push(uploadNotes.slice(0,2).join(' · ')+(uploadNotes.length>2?' · …':''));
     const msg=parts.length?TE_KEY+' saved: '+parts.join(', '):'No changes to save.';
     teSetStatus(msg,afail===0);teToast(msg,afail===0);
   }catch(e){teSetStatus('Save failed: '+e.message,false);teToast('Save failed: '+e.message,false);}

@@ -23,6 +23,10 @@ SESSION = requests.Session()   # connection pool -> keep-alive (no per-call TLS 
 SESSION.trust_env = False
 SESSION.headers.update({"Authorization": f"Bearer {TOKEN}", "Accept": "application/json",
                         "Content-Type": "application/json", "Accept-Encoding": "gzip"})
+UPLOAD_SESSION = requests.Session()
+UPLOAD_SESSION.trust_env = False
+UPLOAD_SESSION.headers.update({"Authorization": f"Bearer {TOKEN}", "Accept": "application/json",
+                               "Accept-Encoding": "gzip", "X-Atlassian-Token": "no-check"})
 if Retry:
     _retry = Retry(
         total=5,
@@ -32,10 +36,11 @@ if Retry:
     )
     _adapter = HTTPAdapter(max_retries=_retry, pool_connections=20, pool_maxsize=20)
     SESSION.mount("https://", _adapter); SESSION.mount("http://", _adapter)
+    _upload_adapter = HTTPAdapter(max_retries=_retry, pool_connections=8, pool_maxsize=8)
+    UPLOAD_SESSION.mount("https://", _upload_adapter); UPLOAD_SESSION.mount("http://", _upload_adapter)
 
-AI_STATUS_FIELD = "customfield_10606"   # "AI Status" (free-text) — used for the AI-triage tab
 EPIC_NAME_FIELD = env_val("JIRA_EPIC_NAME_FIELD", "customfield_10103")
-LIST_FIELDS = "summary,status,assignee,reporter,priority,issuetype,fixVersions,components,labels,issuelinks,created,updated,duedate,resolution," + AI_STATUS_FIELD
+LIST_FIELDS = "summary,status,assignee,reporter,priority,issuetype,fixVersions,components,labels,issuelinks,created,updated,duedate,resolution"
 DETAIL_FIELDS = "description,attachment,comment,summary,issuelinks,status,priority,issuetype,assignee,fixVersions,components,created,creator"
 FIELDS = LIST_FIELDS
 STATUS_COLORS = {"New":"#42526e","Assigned":"#5243aa","In Progress":"#0052cc","Ready for Code Review":"#0747a6",
@@ -124,9 +129,11 @@ def _tempo_collect_worklogs(date_from, date_to, offset_days=-7):
     myself = api_get("/rest/api/2/myself")
     issues = _tempo_search_issues(date_from, date_to)
     rows = []
-    for issue in issues:
+
+    def collect_issue(issue):
         key = issue["key"]
         summary = (issue.get("fields") or {}).get("summary") or ""
+        issue_rows = []
         for wl in _tempo_issue_worklogs(key):
             started = wl.get("started")
             if not started or not _same_jira_user(wl.get("author") or {}, myself):
@@ -136,7 +143,7 @@ def _tempo_collect_worklogs(date_from, date_to, offset_days=-7):
             if date_from <= old_day <= date_to:
                 new_dt = old_dt + datetime.timedelta(days=offset_days)
                 seconds = wl.get("timeSpentSeconds") or 0
-                rows.append({
+                issue_rows.append({
                     "issue": key,
                     "issueUrl": f"{JIRA_URL}/browse/{key}",
                     "summary": summary,
@@ -151,6 +158,13 @@ def _tempo_collect_worklogs(date_from, date_to, offset_days=-7):
                     "visibility": wl.get("visibility"),
                     "raw": wl,
                 })
+        return issue_rows
+
+    if issues:
+        workers = min(8, len(issues))
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            for future in as_completed(pool.submit(collect_issue, issue) for issue in issues):
+                rows.extend(future.result())
     rows.sort(key=lambda r: (r["oldStarted"], r["issue"], r["id"]))
     return myself, issues, rows
 
@@ -393,6 +407,24 @@ def component_options_payload(fresh=False, selected=()):
     return {"ok": True, "options": opts, "filterOptions": component_options(selected)}
 
 
+def list_components_full():
+    """Every project component, fresh, for the manage-components modal."""
+    try:
+        comps = api_get(f"/rest/api/2/project/{PROJECT}/components")
+    except Exception:
+        comps = []
+    out = []
+    for comp in comps:
+        out.append({
+            "id": comp.get("id"),
+            "name": comp.get("name") or "",
+            "description": comp.get("description") or "",
+            "lead": ((comp.get("lead") or {}).get("displayName")
+                     or (comp.get("lead") or {}).get("name") or ""),
+        })
+    return sorted(out, key=lambda c: c["name"].lower())
+
+
 _UCACHE = {"t": 0.0, "list": None}
 def assignable_user_pairs():
     """[(username, displayName)] for users assignable on this project, sorted by name (600s cache)."""
@@ -402,11 +434,14 @@ def assignable_user_pairs():
         us = api_get(f"/rest/api/2/user/assignable/search?project={PROJECT}&maxResults=1000")
         seen, pairs = set(), []
         for u in sorted(us, key=lambda x: (x.get("displayName") or "").lower()):
+            display = u.get("displayName") or ""
+            if u.get("active") is False or re.search(r"\s+\[x\]$", display, re.I):
+                continue
             nm = u.get("name") or u.get("accountId") or ""
             if not nm or nm in seen:
                 continue
             seen.add(nm)
-            pairs.append((nm, u.get("displayName") or nm))
+            pairs.append((nm, display or nm))
         _UCACHE["list"] = pairs; _UCACHE["t"] = time.monotonic()
         return pairs
     except Exception:
@@ -551,6 +586,26 @@ def do_set_fixversion_bulk(payload):
     return {"ok": all(r.get("ok") for r in results), "results": results}
 
 
+def _recover_created_issue(summary, issue_type=None):
+    """Find a ticket Jira may have created before the client hit a read timeout."""
+    if not summary:
+        return None
+    jql = f"project = {PROJECT} AND created >= -30m AND summary ~ {_jql_quote(summary)} ORDER BY created DESC"
+    q = urllib.parse.urlencode({"jql": jql, "maxResults": 10, "fields": "summary,issuetype,created"})
+    try:
+        issues = api_get(f"/rest/api/2/search?{q}").get("issues", [])
+    except Exception:
+        return None
+    want_type = (issue_type or "").strip().lower()
+    for issue in issues:
+        fields = issue.get("fields") or {}
+        got_summary = (fields.get("summary") or "").strip()
+        got_type = ((fields.get("issuetype") or {}).get("name") or "").strip().lower()
+        if got_summary == summary and (not want_type or got_type == want_type):
+            return issue.get("key")
+    return None
+
+
 def do_create_issue(payload):
     summary = (payload.get("summary") or "").strip()
     if not summary:
@@ -573,7 +628,15 @@ def do_create_issue(payload):
         fields["components"] = [{"name": c} for c in comps]
     if payload.get("assignee"):
         fields["assignee"] = {"name": payload["assignee"]}
-    r = SESSION.post(f"{JIRA_URL}/rest/api/2/issue", json={"fields": fields}, timeout=60)
+    try:
+        r = SESSION.post(f"{JIRA_URL}/rest/api/2/issue", json={"fields": fields}, timeout=(10, 180))
+    except requests.exceptions.Timeout:
+        key = _recover_created_issue(summary, issue_type)
+        if key:
+            return {"ok": True, "key": key,
+                    "warning": "Jira timed out after creating the ticket; recovered it by exact summary search."}
+        return {"ok": False, "timeout": True,
+                "error": "Jira timed out while creating the ticket. It may still have been created, so search before retrying."}
     if r.status_code >= 300:
         return {"ok": False, "status": r.status_code, "error": r.text[:400]}
     key = r.json().get("key")
@@ -614,18 +677,67 @@ def do_duplicate_issue(payload):
 
 
 def do_attach(key, filename, data, size=None):
-    # Own request (not SESSION): must NOT send the session's application/json header;
-    # requests sets the multipart Content-Type itself when files= is used.
+    # Use the upload session, not SESSION: multipart must not inherit application/json.
     if not key:
         return {"ok": False, "error": "missing issue key"}
-    if hasattr(data, "seek"):
-        data.seek(0)
-    headers = {"Authorization": f"Bearer {TOKEN}", "X-Atlassian-Token": "no-check", "Accept": "application/json"}
-    r = requests.post(f"{JIRA_URL}/rest/api/2/issue/{key}/attachments", headers=headers,
-                      files={"file": (filename or "upload.bin", data)}, timeout=300)
-    if r.status_code >= 300:
-        return {"ok": False, "status": r.status_code, "error": r.text[:800], "size": size}
-    return {"ok": True, "size": size}
+    upload_name = filename or "upload.bin"
+    last = None
+    for attempt in range(3):
+        if hasattr(data, "seek"):
+            data.seek(0)
+        try:
+            r = UPLOAD_SESSION.post(f"{JIRA_URL}/rest/api/2/issue/{key}/attachments",
+                                    files={"file": (upload_name, data)}, timeout=(10, 300))
+        except requests.exceptions.Timeout:
+            if _recover_attachment(key, upload_name, size):
+                return {"ok": True, "size": size, "recovered": True,
+                        "warning": "Jira timed out after receiving the attachment; recovered it from the issue."}
+            last = {"ok": False, "timeout": True, "size": size,
+                    "error": "Jira timed out while uploading the attachment. It may still appear on the ticket."}
+        else:
+            if r.status_code < 300:
+                return {"ok": True, "size": size}
+            if r.status_code in (502, 503, 504) and _recover_attachment(key, upload_name, size):
+                return {"ok": True, "size": size, "recovered": True,
+                        "warning": f"Jira returned {r.status_code}, but the attachment is present on the issue."}
+            last = {"ok": False, "status": r.status_code, "error": _clean_jira_error(r.text, r.status_code), "size": size}
+        if attempt < 2 and (last.get("timeout") or last.get("status") in (502, 503, 504)):
+            time.sleep(0.8 * (attempt + 1))
+            continue
+        break
+    return last or {"ok": False, "error": "Attachment upload failed.", "size": size}
+
+
+def _clean_jira_error(text, status=None):
+    text = text or ""
+    title = re.search(r"<title>\s*(.*?)\s*</title>", text, re.I | re.S)
+    h1 = re.search(r"<h1>\s*(.*?)\s*</h1>", text, re.I | re.S)
+    if title or h1:
+        msg = title.group(1) if title else h1.group(1)
+        msg = re.sub(r"\s+", " ", html.unescape(msg)).strip()
+        return f"Jira returned {status}: {msg}" if status else msg
+    msg = re.sub(r"<[^>]+>", " ", text)
+    msg = re.sub(r"\s+", " ", html.unescape(msg)).strip()
+    if status in (502, 503, 504):
+        return f"Jira gateway error {status}. Please retry the attachment upload."
+    return msg[:800] if msg else f"Jira returned HTTP {status}"
+
+
+def _recover_attachment(key, filename, size=None):
+    if not key or not filename:
+        return False
+    try:
+        data = api_get(f"/rest/api/2/issue/{key}?fields=attachment")
+    except Exception:
+        return False
+    attachments = ((data.get("fields") or {}).get("attachment") or [])
+    for att in reversed(attachments):
+        if att.get("filename") != filename:
+            continue
+        if size is not None and att.get("size") not in (None, int(size)):
+            continue
+        return True
+    return False
 
 
 def do_delete_attachment(payload):
@@ -678,6 +790,10 @@ def _transition_names(transitions):
     return ", ".join(((t.get("to") or {}).get("name") or "?") for t in transitions) or "(none)"
 
 
+def _transition_target(t):
+    return ((t.get("to") or {}).get("name") or "").strip()
+
+
 def _apply_transition_id(key, transition_id):
     r = SESSION.post(f"{JIRA_URL}/rest/api/2/issue/{key}/transitions",
                      json={"transition": {"id": transition_id}}, timeout=60)
@@ -708,11 +824,67 @@ def _transition_to_new_via_blocked(key, transitions):
     return {"ok": True, "now": "New", "path": ["Blocked", "New"]}
 
 
+DONE_FORWARD_PATH = [
+    "Assigned",
+    "In Progress",
+    "Ready for Code Review",
+    "Ready for Test",
+    "Under Testing",
+    "Ready for Deploy",
+    "Pending Verification",
+    "Done",
+]
+
+
+def _next_done_forward_transition(transitions, visited):
+    rank = {name.lower(): i for i, name in enumerate(DONE_FORWARD_PATH)}
+    candidates = []
+    for t in transitions:
+        name = _transition_target(t)
+        low = name.lower()
+        if low in rank and low not in visited and low != "done":
+            candidates.append((rank[low], t))
+    return max(candidates, key=lambda item: item[0])[1] if candidates else None
+
+
+def _transition_to_done_via_forward_path(key, transitions):
+    path = []
+    visited = set()
+    menu = transitions
+    for _ in range(8):
+        to_done = _transition_match(menu, "Done")
+        if to_done:
+            res = _apply_transition_id(key, to_done["id"])
+            if not res.get("ok"):
+                return {"ok": False, "now": path[-1] if path else None,
+                        "status": res.get("status"), "error": res.get("error") or "Done transition failed"}
+            return {"ok": True, "now": "Done", "path": path + ["Done"]}
+
+        nxt = _next_done_forward_transition(menu, visited)
+        if not nxt:
+            now = path[-1] if path else None
+            prefix = f"Moved to {' -> '.join(path)}, but " if path else ""
+            return {"ok": False, "now": now,
+                    "error": f"{prefix}no safe forward transition path to Done was available. Available: {_transition_names(menu)}"}
+        name = _transition_target(nxt)
+        res = _apply_transition_id(key, nxt["id"])
+        if not res.get("ok"):
+            return {"ok": False, "now": path[-1] if path else None,
+                    "status": res.get("status"), "error": res.get("error") or f"{name} transition failed"}
+        path.append(name)
+        visited.add(name.lower())
+        menu = _transition_menu(key)
+    return {"ok": False, "now": path[-1] if path else None,
+            "error": f"Stopped after too many transitions while trying to reach Done. Path: {' -> '.join(path)}"}
+
+
 def do_transition(payload):
     """Move an issue to a target status.
 
-    Jira only allows valid workflow transitions. For target New, use a reset path
-    through Blocked when Jira does not expose a direct transition to New.
+    Jira only allows valid workflow transitions. For target New, use a path
+    through Blocked when Jira does not expose a direct transition. For Done,
+    walk only through known forward progress statuses and never through New,
+    Blocked, or Cancelled.
     """
     key = payload.get("key"); target = (payload.get("status") or "").strip()
     if not key or not target:
@@ -725,6 +897,11 @@ def do_transition(payload):
             if not result.get("ok"):
                 return result
             path = result.get("path") or ["New"]
+        elif target.lower() == "done":
+            result = _transition_to_done_via_forward_path(key, trans)
+            if not result.get("ok"):
+                return result
+            path = result.get("path") or ["Done"]
         else:
             return {"ok": False, "error": f"No direct transition to '{target}' from here. Available: {_transition_names(trans)}"}
     else:
@@ -753,6 +930,22 @@ def do_set_assignee(payload):
         ts = datetime.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ")
         f.write(f"{ts}\t{key}\tassignee\t->\t[{name or 'unassigned'}]\n")
     return {"ok": True, "now": now, "name": ("" if unassign else name)}
+
+
+def do_set_reporter(payload):
+    """Set an issue's reporter. Jira usually requires Modify Reporter permission."""
+    key = payload.get("key")
+    if not key:
+        return {"ok": False, "error": "missing issue key"}
+    name = (payload.get("reporter") or "").strip()
+    if not name:
+        return {"ok": False, "error": "Reporter is required."}
+    api_put(f"/rest/api/2/issue/{key}", {"fields": {"reporter": {"name": name}}})
+    now = next((dn for nm, dn in assignable_user_pairs() if nm == name), name)
+    with open(EDIT_LOG, "a") as f:
+        ts = datetime.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ")
+        f.write(f"{ts}\t{key}\treporter\t->\t[{name}]\n")
+    return {"ok": True, "now": now, "name": name}
 
 
 def do_set_priority(payload):
@@ -995,16 +1188,19 @@ def _lookup_one_issue(entry, max_candidates=50):
             return {"lineNo": line_no, "input": raw_line, "query": query, "matchType": "error", "resolved": False,
                     "note": str(e)}
 
-    try:
-        issues = []
-        for term in _lookup_search_terms(query):
+    issues = []
+    terms = _lookup_search_terms(query)
+    for idx, term in enumerate(terms):
+        try:
             data = jira_search(_lookup_summary_query(term), maxr=max_candidates)
             issues = data.get("issues") or []
             if issues:
                 break
-    except Exception as e:
-        return {"lineNo": line_no, "input": raw_line, "query": query, "matchType": "error", "resolved": False,
-                "note": str(e)}
+        except Exception as e:
+            if idx < len(terms) - 1:
+                continue
+            return {"lineNo": line_no, "input": raw_line, "query": query, "matchType": "error", "resolved": False,
+                    "note": str(e)}
 
     snaps = [_lookup_issue_snapshot(i) for i in issues]
     exact = [s for s in snaps if _lookup_norm(s["summary"]) == _lookup_norm(query)]
@@ -1452,6 +1648,24 @@ def do_create_version(payload):
         ts = datetime.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ")
         f.write(f"{ts}\t-\tCREATE_VERSION\t\t{name}\n")
     return {"ok": True, "version": r.json()}
+
+
+def do_create_component(payload):
+    name = (payload.get("name") or "").strip()
+    if not name:
+        return {"ok": False, "error": "Component name is required."}
+    body = {"name": name, "project": PROJECT}
+    desc = (payload.get("description") or "").strip()
+    if desc:
+        body["description"] = desc
+    r = SESSION.post(f"{JIRA_URL}/rest/api/2/component", json=body, timeout=60)
+    if r.status_code >= 300:
+        return {"ok": False, "status": r.status_code, "error": r.text[:400]}
+    invalidate_component_caches()
+    with open(EDIT_LOG, "a") as f:
+        ts = datetime.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ")
+        f.write(f"{ts}\t-\tCREATE_COMPONENT\t\t{name}\n")
+    return {"ok": True, "component": r.json()}
 
 
 def do_update_version(payload):

@@ -234,6 +234,18 @@ async def set_assignee(request: Request):
     return _respond(result)
 
 
+@router.post("/api/reporter")
+async def set_reporter(request: Request):
+    try:
+        payload = json.loads(await request.body() or b"{}")
+        result = await _jira(jc.do_set_reporter, payload)
+    except requests.exceptions.HTTPError as e:
+        result = {"ok": False, "status": e.response.status_code, "error": e.response.text[:300]}
+    except Exception as e:
+        result = {"ok": False, "error": str(e)}
+    return _respond(result)
+
+
 @router.get("/api/issue-exists/{key}")
 async def issue_exists(key: str):
     # Any failure → treat as "not exists" so the caller safely falls back to a summary search.
@@ -321,6 +333,15 @@ async def component_options(fresh: str = "0", selected: str = ""):
         return JSONResponse(content={"ok": False, "error": str(e)}, status_code=500)
 
 
+@router.get("/api/components")
+async def list_components():
+    try:
+        components = await _jira(jc.list_components_full)
+        return JSONResponse(content={"ok": True, "components": components}, status_code=200)
+    except Exception as e:
+        return JSONResponse(content={"ok": False, "error": str(e)}, status_code=500)
+
+
 @router.get("/api/tempo-worklogs")
 async def tempo_worklogs(date_from: str = Query(..., alias="from"), date_to: str = Query(..., alias="to"), offsetDays: int = -7):
     try:
@@ -359,6 +380,18 @@ async def create_version(request: Request):
     try:
         payload = json.loads(await request.body() or b"{}")
         result = await _jira(jc.do_create_version, payload)
+    except requests.exceptions.HTTPError as e:
+        result = {"ok": False, "status": e.response.status_code, "error": e.response.text[:300]}
+    except Exception as e:
+        result = {"ok": False, "error": str(e)}
+    return _respond(result)
+
+
+@router.post("/api/create-component")
+async def create_component(request: Request):
+    try:
+        payload = json.loads(await request.body() or b"{}")
+        result = await _jira(jc.do_create_component, payload)
     except requests.exceptions.HTTPError as e:
         result = {"ok": False, "status": e.response.status_code, "error": e.response.text[:300]}
     except Exception as e:

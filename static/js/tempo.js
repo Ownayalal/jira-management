@@ -105,6 +105,25 @@ function tempoParams(){
     to:tempoEl('tempo-to').value
   };
 }
+function tempoDateValue(day){
+  const y=day.getFullYear();
+  const m=String(day.getMonth()+1).padStart(2,'0');
+  const d=String(day.getDate()).padStart(2,'0');
+  return y+'-'+m+'-'+d;
+}
+function tempoCurrentWorkWeek(today){
+  const day=new Date(today.getFullYear(),today.getMonth(),today.getDate());
+  const weekday=day.getDay()||7;
+  const monday=new Date(day);monday.setDate(day.getDate()-weekday+1);
+  const friday=new Date(monday);friday.setDate(monday.getDate()+4);
+  return {from:tempoDateValue(monday),to:tempoDateValue(friday),today:tempoDateValue(day)};
+}
+function initTempoDefaults(){
+  const w=tempoCurrentWorkWeek(new Date());
+  tempoEl('tempo-from').value=w.from;
+  tempoEl('tempo-to').value=w.to;
+  tempoEl('tempo-add-date').value=w.today;
+}
 function setTempoPreset(which){
   if(which==='future'){
     tempoEl('tempo-from').value='2026-08-06';
@@ -199,4 +218,9 @@ async function addTempo(){
     tempoBusy(false);
   }
 }
+function initTempo(){
+  initTempoDefaults();
+  loadTempo();
+}
 try{if(window.lucide)lucide.createIcons();}catch(e){}
+initTempo();

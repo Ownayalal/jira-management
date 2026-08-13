@@ -12,10 +12,13 @@ Two kinds of checks, all offline (Jira is mocked):
 Run:  .venv/bin/python -m pytest -q
 """
 import os
+import re
 import sys
+import time
 import urllib.parse
 
 import pytest
+import requests
 from fastapi.testclient import TestClient
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -106,10 +109,11 @@ def mock_jira(monkeypatch):
 # NOTE: the version dropdowns (create + edit) were extended to include RELEASED versions across all
 # products, grouped by released-state then component — so "create_ver_opts", "vopts", and the "rows"
 # fragment (which embeds the per-row fix-version <select> built from vopts) intentionally diverge
-# from live_server's unreleased-Merchant-Portal-only lists. All remaining fragments still match.
-FRAGMENT_KEYS = ["chips", "opts", "qvbtns", "maxopts",
+# from live_server's unreleased-Merchant-Portal-only lists. View/reset links also intentionally clear
+# persisted filter state now, so qvbtns/clear_cta are covered by smoke assertions instead of parity.
+FRAGMENT_KEYS = ["chips", "opts", "maxopts",
                  "comp_filter_opts", "comp_opts", "user_opts", "type_opts",
-                 "errbanner", "clear_cta", "countinfo"]
+                 "errbanner", "countinfo"]
 
 
 def _load_monolith():
@@ -184,6 +188,12 @@ def test_homepage_renders():
     assert 'id="sl-copy-footer"' in body
     assert 'Sync versions' in body
     assert 'Sync components' in body
+    assert 'onclick="clearSavedFilterState();showLoading()"' in body
+    assert '<a class="savebtn" href="/versions"><i data-lucide="tag"></i>Versions</a>' in body
+    assert '<button type="button" class="savebtn" onclick="openComponents()"><i data-lucide="box"></i>Components</button>' in body
+    assert 'id="componentsModal"' in body
+    assert 'id="nc-name"' in body
+    assert 'id="comp-list"' in body
     assert 'id="desc-open-tab"' in body
     assert '<div id="summaryLookupModal" class="modal-bg">' in body
     assert 'id="summaryLookupModal" class="modal-bg" onclick=' not in body
@@ -192,6 +202,16 @@ def test_homepage_renders():
     assert 'id="nt-link-list"' in body
     assert '<option value="Blocked">Blocked</option>' in body
     assert '"Blocked": "#c0173e"' in body or '"Blocked":"#c0173e"' in body
+    assert 'id="bulkreporter"' in body
+    assert 'onclick="bulkReporter()"' in body
+    assert 'id="bulkpriority"' in body
+    assert 'onclick="bulkPriority()"' in body
+    assert 'id="reporterOptions"' in body
+    assert 'class="reporter"' in body
+    assert "AI Status" not in body
+    assert "aifilter" not in body
+    assert "data-aistatus" not in body
+    assert '<tbody aria-live="polite" aria-busy="false">' in body
 
 
 def test_max_is_clamped():
@@ -210,6 +230,18 @@ def test_static_css_served():
     assert ".ts-wrapper.lnk-type" in r.text
     assert ".modal-detail" in r.text
     assert ".act-change{display:flex" in r.text
+    assert 'grid-template-areas:"title issue date start hours minutes add"' in r.text
+    assert ".tempo-add-comment{grid-area:comment}" in r.text
+    assert ".tempo-field textarea" in r.text
+    assert ".tempo-add-btn" in r.text
+    assert ".comp-add" in r.text
+    assert ".comp-row" in r.text
+    assert ".save-view-dialog" in r.text
+    assert ".save-view-primary" in r.text
+    assert "td.reporter.rep-edit" in r.text
+    assert ".ticket-skeleton .skel-line" in r.text
+    assert "@keyframes ticket-skeleton" in r.text
+    assert "body.ticket-list-loading-active #loadingOverlay.on{display:none}" in r.text
 
 
 def test_static_js_served():
@@ -224,6 +256,33 @@ def test_static_js_served():
     assert "setLookupCopy" in r.text
     assert "syncVersionOptions" in r.text
     assert "syncComponentOptions" in r.text
+    assert "save-view-dialog" in r.text
+    assert "Save view" in r.text
+    assert "openComponents" in r.text
+    assert "createComponent" in r.text
+    assert "/api/create-component" in r.text
+    assert "/api/components" in r.text
+    assert "jqlHasOpenOnly" in r.text
+    assert "clearSavedFilterState" in r.text
+    assert "localStorage.getItem('jiraOpenOnly')" in r.text
+    assert "if(_openOnly&&!inJql){applyFilters();return;}" in r.text
+    assert 'status not in ("Done", "Cancelled")' in r.text
+    assert "fixVersion is EMPTY" in r.text
+    assert "reloadAfterCreate" in r.text
+    assert "_crNeedsReload" in r.text
+    assert "function _textSearchTerm" in r.text
+    assert "function bulkReporter" in r.text
+    assert "function bulkPriority" in r.text
+    assert "function addReporterEditors" in r.text
+    assert "/api/reporter" in r.text
+    assert "/api/priority" in r.text
+    assert "statuses.map(_q)" in r.text
+    assert "types.map(_q)" in r.text
+    assert "comps.map(_q)" in r.text
+    assert '"status in (\'+statuses.map(v=>\'"\'+_q(v)+\'"\')' not in r.text
+    assert "function uploadFilesForIssue" in r.text
+    assert "aifilter" not in r.text
+    assert "data.aistatus" not in r.text
     assert "summary-lookup-table" in r.text
     assert "openDescEditTab" in r.text
     assert "ticketEdit:" in r.text
@@ -242,10 +301,35 @@ def test_static_js_served():
     assert '"Blocked":"#c0173e"' in r.text
     assert "function statusTransitionHint" in r.text
     assert "reset through Blocked automatically" in r.text
+    assert "function statusConfirmTitle" in r.text
+    assert "Move '+key+' to Done?" in r.text
+    assert "never through New, Blocked, or Cancelled" in r.text
+    assert "function versionTsOptions" in r.text
+    assert "lockOptgroupOrder:true" in r.text
     assert "function applyRowStatus" in r.text
     assert "function statusSortIndex" in r.text
     assert "dataset.status" in r.text
     assert "sortCellValue" in r.text
+    assert "function showTicketListSkeleton" in r.text
+    assert "ticket-list-loading" in r.text
+    assert "Loading tickets..." in r.text
+
+
+def test_workload_unassigned_status_chip_links_to_exact_jql(monkeypatch):
+    monkeypatch.setattr(jc, "workload_data", lambda include_closed=False: [{
+        "name": "__UNASSIGNED__",
+        "display": "Unassigned",
+        "total": 6,
+        "statuses": {"In Progress": 6},
+    }])
+
+    r = client.get("/workload")
+
+    assert r.status_code == 200
+    hrefs = re.findall(r'href="([^"]+)"', r.text)
+    chip = next(h for h in hrefs if "status%20%3D%20%22In%20Progress%22" in h)
+    qs = urllib.parse.parse_qs(urllib.parse.urlsplit(chip).query)
+    assert qs["jql"][0] == 'project = YOBO AND assignee is EMPTY AND status = "In Progress" ORDER BY updated DESC'
 
 
 def test_ticket_edit_page_renders():
@@ -266,6 +350,7 @@ def test_ticket_edit_js_served():
     assert "/api/description" in r.text
     assert "/api/summary" in r.text
     assert "/api/attach" in r.text
+    assert "function teUploadFiles" in r.text
     assert "teLoadCached" in r.text
     assert "Jira returned an empty description" in r.text
 
@@ -299,8 +384,13 @@ def test_tempo_page_renders_without_fetching_jira():
     assert 'id="tempo-issue-status"' in body
     assert 'id="tempo-add-hours"' in body
     assert 'id="tempo-add-minutes"' in body
+    assert '<textarea id="tempo-add-comment"' in body
+    assert 'class="tempo-add-btn"' in body
     assert 'id="tempo-results"' in body
     assert "/static/js/tempo.js" in body
+    assert "⏱️" in body
+    assert 'id="tempo-add-date" type="date">' in body
+    assert 'value="2026-08-05"' not in body
     assert "Move Selected Date Range" not in body
     assert 'id="tempo-move-btn"' not in body
 
@@ -317,6 +407,9 @@ def test_tempo_js_served():
     assert "/api/issue-exists/" in r.text
     assert "/api/ticket-suggest" in r.text
     assert "selectTempoIssue" in r.text
+    assert "tempoCurrentWorkWeek" in r.text
+    assert "initTempoDefaults" in r.text
+    assert "initTempo();" in r.text
     assert "Search by key or summary" in r.text
     assert "Issue key was not found" in r.text
     assert "/api/tempo-move" not in r.text
@@ -340,6 +433,37 @@ def test_tempo_worklogs_endpoint_wiring(monkeypatch):
     assert data["ok"] is True
     assert data["daily"][0]["hours"] == 2.5
     assert data["offsetDays"] == 0
+
+
+def test_tempo_worklog_collection_fetches_issues_concurrently(monkeypatch):
+    issues = [
+        {"key": f"YOBO-{i}", "fields": {"summary": f"Issue {i}"}}
+        for i in range(1, 5)
+    ]
+
+    monkeypatch.setattr(jc, "_tempo_search_issues", lambda date_from, date_to: issues)
+    monkeypatch.setattr(jc, "api_get", lambda path: {"name": "lynn.li", "displayName": "Lynn Li"})
+
+    def fake_issue_worklogs(issue_key):
+        time.sleep(0.08)
+        return [{
+            "id": issue_key.rsplit("-", 1)[1],
+            "started": "2026-08-07T10:00:00.000+0000",
+            "timeSpentSeconds": 900,
+            "author": {"name": "lynn.li"},
+            "comment": issue_key,
+        }]
+
+    monkeypatch.setattr(jc, "_tempo_issue_worklogs", fake_issue_worklogs)
+
+    started = time.perf_counter()
+    result = jc.tempo_worklogs_payload("2026-08-07", "2026-08-07", 0)
+    elapsed = time.perf_counter() - started
+
+    assert result["totals"]["count"] == 4
+    assert result["totals"]["hours"] == 1.0
+    assert [row["issue"] for row in result["worklogs"]] == ["YOBO-1", "YOBO-2", "YOBO-3", "YOBO-4"]
+    assert elapsed < 0.22
 
 
 def test_tempo_move_endpoint_requires_confirmation():
@@ -474,6 +598,7 @@ def test_jira_search_uses_lightweight_list_fields(monkeypatch):
     fields = urllib.parse.parse_qs(query)["fields"][0].split(",")
     assert "summary" in fields
     assert "status" in fields
+    assert "customfield_10606" not in fields
     assert "description" not in fields
     assert "versions" not in fields
 
@@ -504,6 +629,119 @@ def test_component_options_endpoint_returns_fresh_dropdown_options():
     assert data["ok"] is True
     assert 'value="API" selected' in data["filterOptions"]
     assert 'value="UI"' in data["options"]
+
+
+def test_assignable_user_options_skip_inactive_users(monkeypatch):
+    def fake_users(path):
+        assert "/user/assignable/search" in path
+        return [
+            {"name": "active.user", "displayName": "Active User", "active": True},
+            {"name": "inactive.user", "displayName": "Inactive User", "active": False},
+            {"name": "marked.inactive", "displayName": "Marked Inactive [X]", "active": True},
+        ]
+
+    monkeypatch.setattr(jc, "api_get", fake_users)
+    jc._UCACHE["t"] = 0.0
+    jc._UCACHE["list"] = None
+
+    html = jc.assignable_users()
+
+    assert "Active User" in html
+    assert "Inactive User" not in html
+    assert "Marked Inactive" not in html
+
+
+def test_reporter_endpoint_wiring(monkeypatch):
+    seen = {}
+
+    def fake_reporter(payload):
+        seen["payload"] = payload
+        return {"ok": True, "now": "Alice A", "name": "alice"}
+
+    monkeypatch.setattr(jc, "do_set_reporter", fake_reporter, raising=False)
+
+    r = client.post("/api/reporter", json={"key": "YOBO-1", "reporter": "alice"})
+
+    assert r.status_code == 200
+    assert r.json()["ok"] is True
+    assert seen["payload"] == {"key": "YOBO-1", "reporter": "alice"}
+
+
+def test_do_set_reporter_writes_reporter_field(monkeypatch, tmp_path):
+    seen = {}
+
+    def fake_put(path, body):
+        seen["path"] = path
+        seen["body"] = body
+        return 204
+
+    monkeypatch.setattr(jc, "api_put", fake_put)
+    monkeypatch.setattr(jc, "assignable_user_pairs", lambda: [("alice", "Alice A")])
+    monkeypatch.setattr(jc, "EDIT_LOG", str(tmp_path / "edit.log"))
+
+    result = jc.do_set_reporter({"key": "YOBO-7", "reporter": "alice"})
+
+    assert result == {"ok": True, "now": "Alice A", "name": "alice"}
+    assert seen["path"] == "/rest/api/2/issue/YOBO-7"
+    assert seen["body"] == {"fields": {"reporter": {"name": "alice"}}}
+
+
+def test_component_list_endpoint_returns_components():
+    r = client.get("/api/components")
+    assert r.status_code == 200
+    data = r.json()
+    assert data["ok"] is True
+    assert [c["name"] for c in data["components"]] == ["API", "UI"]
+
+
+def test_create_component_endpoint_wiring(monkeypatch):
+    seen = {}
+
+    def fake_create(payload):
+        seen["payload"] = payload
+        return {"ok": True, "component": {"id": "123", "name": payload["name"]}}
+
+    monkeypatch.setattr(jc, "do_create_component", fake_create, raising=False)
+
+    r = client.post("/api/create-component", json={
+        "name": "Merchant Portal",
+        "description": "Merchant UI work",
+    })
+
+    assert r.status_code == 200
+    assert r.json()["ok"] is True
+    assert seen["payload"]["name"] == "Merchant Portal"
+    assert seen["payload"]["description"] == "Merchant UI work"
+
+
+def test_do_create_component_posts_to_jira_and_clears_cache(monkeypatch, tmp_path):
+    seen = {}
+
+    class Resp:
+        status_code = 201
+
+        def json(self):
+            return {"id": "123", "name": "Merchant Portal"}
+
+    def fake_post(url, json=None, timeout=0):
+        seen.update(url=url, body=json, timeout=timeout)
+        return Resp()
+
+    jc._CCACHE["t"] = 123.0
+    jc._CCACHE["list"] = ["stale"]
+    monkeypatch.setattr(jc.SESSION, "post", fake_post)
+    monkeypatch.setattr(jc, "EDIT_LOG", str(tmp_path / "edit.log"))
+
+    result = jc.do_create_component({"name": " Merchant Portal ", "description": " Product work "})
+
+    assert result["ok"] is True
+    assert seen["url"].endswith("/rest/api/2/component")
+    assert seen["body"] == {
+        "name": "Merchant Portal",
+        "project": PROJECT,
+        "description": "Product work",
+    }
+    assert jc._CCACHE["list"] is None
 
 
 def test_version_cache_invalidation_clears_stored_values():
@@ -569,6 +807,44 @@ def test_create_epic_sends_epic_name_field(monkeypatch):
     assert seen["body"]["fields"]["customfield_10103"] == "Daily insight message"
 
 
+def test_create_issue_recovers_after_read_timeout(monkeypatch):
+    def fake_post(url, json=None, timeout=0):
+        raise requests.exceptions.ReadTimeout("slow jira")
+
+    def fake_get(path):
+        assert "created+%3E%3D+-30m" in path
+        return {"issues": [{"key": "YOBO-22", "fields": {
+            "summary": "Recovered ticket",
+            "issuetype": {"name": "Story"},
+        }}]}
+
+    monkeypatch.setattr(jc.SESSION, "post", fake_post)
+    monkeypatch.setattr(jc, "api_get", fake_get)
+
+    result = jc.do_create_issue({"summary": "Recovered ticket", "issuetype": "Story"})
+
+    assert result["ok"] is True
+    assert result["key"] == "YOBO-22"
+    assert "warning" in result
+
+
+def test_create_issue_timeout_without_recovery_does_not_retry(monkeypatch):
+    calls = []
+
+    def fake_post(url, json=None, timeout=0):
+        calls.append(url)
+        raise requests.exceptions.ReadTimeout("slow jira")
+
+    monkeypatch.setattr(jc.SESSION, "post", fake_post)
+    monkeypatch.setattr(jc, "api_get", lambda path: {"issues": []})
+
+    result = jc.do_create_issue({"summary": "Unknown ticket", "issuetype": "Task"})
+
+    assert result["ok"] is False
+    assert result["timeout"] is True
+    assert len(calls) == 1
+
+
 def test_summary_lookup_endpoint_wiring(monkeypatch):
     monkeypatch.setattr(jc, "lookup_summary_statuses", lambda p: {
         "ok": True,
@@ -631,6 +907,40 @@ def test_summary_lookup_retries_punctuation_normalized_query(monkeypatch):
     assert len(calls) == 2
     assert row["matchType"] == "exact"
     assert row["key"] == "YOBO-3180"
+
+
+def test_summary_lookup_recovers_from_jql_special_character_error(monkeypatch):
+    calls = []
+    issue = {
+        "key": "YOBO-3201",
+        "fields": {
+            "summary": "{{offer.expiresInDays}} logic issue",
+            "status": {"name": "New"},
+            "assignee": None,
+            "fixVersions": [{"name": "Merchant Portal 1.30"}],
+        },
+    }
+
+    class Resp:
+        status_code = 400
+        text = "invalid text query"
+
+    def fake_search(jql, maxr=200):
+        calls.append(jql)
+        if "{{offer" in jql:
+            err = jc.requests.exceptions.HTTPError("400 Client Error")
+            err.response = Resp()
+            raise err
+        return {"issues": [issue]}
+
+    monkeypatch.setattr(jc, "jira_search", fake_search)
+
+    row = jc._lookup_one_issue((1, "{{offer.expiresInDays}} logic issue"))
+
+    assert len(calls) == 2
+    assert "offer expiresInDays logic issue" in calls[1]
+    assert row["matchType"] == "exact"
+    assert row["key"] == "YOBO-3201"
 
 
 def test_issue_detail_includes_editable_fields(monkeypatch):
@@ -750,6 +1060,107 @@ def test_transition_to_new_reports_partial_reset_failure(monkeypatch):
     assert data["now"] == "Blocked"
     assert "Moved to Blocked" in data["error"]
     assert calls == ["191"]
+
+
+def test_transition_to_done_refuses_reset_to_new(monkeypatch):
+    calls = []
+    transition_menus = [
+        {"transitions": [
+            {"id": "191", "name": "Blocked", "to": {"name": "Blocked"}},
+            {"id": "311", "name": "Cancelled", "to": {"name": "Cancelled"}},
+        ]},
+    ]
+
+    def fake_get(path):
+        assert path == "/rest/api/2/issue/YOBO-7/transitions"
+        return transition_menus.pop(0)
+
+    class Resp:
+        status_code = 204
+        text = ""
+
+    def fake_post(url, json=None, timeout=0):
+        calls.append(json["transition"]["id"])
+        return Resp()
+
+    monkeypatch.setattr(jc, "api_get", fake_get)
+    monkeypatch.setattr(jc.SESSION, "post", fake_post)
+
+    data = jc.do_transition({"key": "YOBO-7", "status": "Done"})
+
+    assert data["ok"] is False
+    assert "no safe forward transition path to Done" in data["error"]
+    assert calls == []
+
+
+def test_transition_to_done_uses_direct_transition(monkeypatch):
+    calls = []
+    transition_menus = [
+        {"transitions": [
+            {"id": "171", "name": "Close", "to": {"name": "Done"}},
+            {"id": "191", "name": "Block", "to": {"name": "Blocked"}},
+        ]},
+    ]
+
+    def fake_get(path):
+        assert path == "/rest/api/2/issue/YOBO-7/transitions"
+        return transition_menus.pop(0)
+
+    class Resp:
+        status_code = 204
+        text = ""
+
+    def fake_post(url, json=None, timeout=0):
+        calls.append(json["transition"]["id"])
+        return Resp()
+
+    monkeypatch.setattr(jc, "api_get", fake_get)
+    monkeypatch.setattr(jc.SESSION, "post", fake_post)
+
+    data = jc.do_transition({"key": "YOBO-7", "status": "Done"})
+
+    assert data["ok"] is True
+    assert data["now"] == "Done"
+    assert data["path"] == ["Done"]
+    assert calls == ["171"]
+
+
+def test_transition_to_done_can_walk_forward(monkeypatch):
+    calls = []
+    transition_menus = [
+        {"transitions": [
+            {"id": "51", "name": "Start Progress", "to": {"name": "In Progress"}},
+            {"id": "21", "name": "Reset", "to": {"name": "New"}},
+        ]},
+        {"transitions": [
+            {"id": "81", "name": "Ready for Test", "to": {"name": "Ready for Test"}},
+        ]},
+        {"transitions": [
+            {"id": "171", "name": "Close", "to": {"name": "Done"}},
+        ]},
+    ]
+
+    def fake_get(path):
+        assert path == "/rest/api/2/issue/YOBO-7/transitions"
+        return transition_menus.pop(0)
+
+    class Resp:
+        status_code = 204
+        text = ""
+
+    def fake_post(url, json=None, timeout=0):
+        calls.append(json["transition"]["id"])
+        return Resp()
+
+    monkeypatch.setattr(jc, "api_get", fake_get)
+    monkeypatch.setattr(jc.SESSION, "post", fake_post)
+
+    data = jc.do_transition({"key": "YOBO-7", "status": "Done"})
+
+    assert data["ok"] is True
+    assert data["now"] == "Done"
+    assert data["path"] == ["In Progress", "Ready for Test", "Done"]
+    assert calls == ["51", "81", "171"]
 
 
 def test_version_release_preview_endpoint_wiring(monkeypatch):
@@ -880,6 +1291,69 @@ def test_attach_endpoint_wiring(monkeypatch):
     assert seen["filename"] == "report final.pdf"  # URL-decoded
     assert seen["n"] == len(b"filebytes")
     assert seen["size"] == len(b"filebytes")
+
+
+def test_do_attach_uses_upload_session_without_json_content_type(monkeypatch):
+    seen = {}
+
+    class Resp:
+        status_code = 200
+        text = ""
+
+    def fake_post(url, files=None, timeout=0):
+        seen.update(url=url, files=files, timeout=timeout)
+        return Resp()
+
+    monkeypatch.setattr(jc.UPLOAD_SESSION, "post", fake_post)
+
+    result = jc.do_attach("YOBO-1", "screen.png", b"image", size=5)
+
+    assert result == {"ok": True, "size": 5}
+    assert seen["url"].endswith("/rest/api/2/issue/YOBO-1/attachments")
+    assert seen["files"]["file"][0] == "screen.png"
+    assert "Content-Type" not in jc.UPLOAD_SESSION.headers
+
+
+def test_do_attach_recovers_after_read_timeout(monkeypatch):
+    def fake_post(url, files=None, timeout=0):
+        raise requests.exceptions.ReadTimeout("slow upload")
+
+    def fake_get(path):
+        assert path == "/rest/api/2/issue/YOBO-1?fields=attachment"
+        return {"fields": {"attachment": [{"filename": "screen.png", "size": 5}]}}
+
+    monkeypatch.setattr(jc.UPLOAD_SESSION, "post", fake_post)
+    monkeypatch.setattr(jc, "api_get", fake_get)
+
+    result = jc.do_attach("YOBO-1", "screen.png", b"image", size=5)
+
+    assert result["ok"] is True
+    assert result["recovered"] is True
+
+
+def test_do_attach_retries_gateway_error_and_cleans_html(monkeypatch):
+    calls = []
+
+    class Resp:
+        def __init__(self, status_code):
+            self.status_code = status_code
+            self.text = "<html><head><title>502 Bad Gateway</title></head><body><h1>502 Bad Gateway</h1></body></html>"
+
+    def fake_post(url, files=None, timeout=0):
+        calls.append(files["file"][0])
+        return Resp(502)
+
+    monkeypatch.setattr(jc.UPLOAD_SESSION, "post", fake_post)
+    monkeypatch.setattr(jc, "_recover_attachment", lambda key, filename, size=None: False)
+    monkeypatch.setattr(jc.time, "sleep", lambda seconds: None)
+
+    result = jc.do_attach("YOBO-1", "screen.png", b"image", size=5)
+
+    assert result["ok"] is False
+    assert result["status"] == 502
+    assert result["error"] == "Jira returned 502: 502 Bad Gateway"
+    assert "<html>" not in result["error"]
+    assert len(calls) == 3
 
 
 def test_delete_attachment_client_calls_jira(monkeypatch):

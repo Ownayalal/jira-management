@@ -1,6 +1,7 @@
 <!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Tempo - YoboLabs Jira</title>
 <script>try{var t=localStorage.getItem('jiraTheme');if(t&&t!=='pink')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='88'>⏱️</text></svg>">
 <link rel="stylesheet" href="/static/css/app.css">
 </head><body>
 <header>
@@ -16,8 +17,8 @@
     </div>
   </div>
   <div class="tempo-controls">
-    <label class="tempo-field"><span>From</span><input id="tempo-from" type="date" value="2026-07-20"></label>
-    <label class="tempo-field"><span>To</span><input id="tempo-to" type="date" value="2026-08-05"></label>
+    <label class="tempo-field"><span>From</span><input id="tempo-from" type="date"></label>
+    <label class="tempo-field"><span>To</span><input id="tempo-to" type="date"></label>
     <button type="button" onclick="loadTempo()"><i data-lucide="refresh-cw"></i>Load</button>
     <button type="button" class="btn-ghost" onclick="setTempoPreset('moved')"><i data-lucide="calendar-check"></i>Moved range</button>
     <button type="button" class="btn-ghost" onclick="setTempoPreset('future')"><i data-lucide="calendar-x"></i>Check Aug 6-12</button>
@@ -56,12 +57,12 @@
       </div>
       <em id="tempo-issue-status">Enter a Jira key or search summary.</em>
     </label>
-    <label class="tempo-field"><span>Date</span><input id="tempo-add-date" type="date" value="2026-08-05"></label>
+    <label class="tempo-field tempo-add-date"><span>Date</span><input id="tempo-add-date" type="date"></label>
     <label class="tempo-field tempo-time"><span>Start</span><input id="tempo-add-time" type="time" value="09:00"></label>
     <label class="tempo-field tempo-hours"><span>Hours</span><input id="tempo-add-hours" type="number" min="0.1" step="0.25" placeholder="1.5"></label>
     <label class="tempo-field tempo-minutes"><span>Minutes</span><input id="tempo-add-minutes" type="number" min="0" max="59" step="1" placeholder="15"></label>
-    <label class="tempo-field tempo-add-comment"><span>Comment</span><input id="tempo-add-comment" type="text" placeholder="What did you work on?"></label>
-    <button type="button" id="tempo-add-btn" onclick="addTempo()"><i data-lucide="plus"></i>Add log</button>
+    <label class="tempo-field tempo-add-comment"><span>Comment</span><textarea id="tempo-add-comment" rows="3" placeholder="What did you work on?"></textarea></label>
+    <button type="button" id="tempo-add-btn" class="tempo-add-btn" onclick="addTempo()"><i data-lucide="plus"></i>Add log</button>
   </section>
 
   <div id="tempo-message" class="tempo-message" style="display:none"></div>

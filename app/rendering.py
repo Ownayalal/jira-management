@@ -12,11 +12,7 @@ import requests
 
 from .config import JIRA_URL
 from . import jira_client as jc
-from .jira_client import esc, fmt_dt, names, user, STATUS_COLORS, PRI_COLORS, AI_STATUS_FIELD
-
-# Colours for the AI-triage tab (free-text field, but a small known value set in practice).
-AI_STATUS_COLORS = {"Needs Work": "#d04437", "Unclear": "#97a0af",
-                    "Partially Done": "#0052cc", "Done": "#006644"}
+from .jira_client import esc, fmt_dt, names, STATUS_COLORS, PRI_COLORS
 
 # Per-issue-type icon (lucide name) + colour — a Jira-style marker at the front of each row.
 TYPE_ICONS = {
@@ -116,11 +112,6 @@ def build_context(jql, maxr):
         err = f"Jira fetch failed: {e}"
     cnt = Counter(i["fields"]["status"]["name"] for i in issues)
     chips = "".join(f'<span class="chip" style="background:{STATUS_COLORS.get(s,"#42526e")}">{esc(s)} <b>{n}</b></span>' for s,n in cnt.most_common())
-    # AI Status filter: distinct free-text AI Status values across the loaded issues → dropdown options (client-side filter).
-    aicnt = Counter((i["fields"].get(AI_STATUS_FIELD) or "").strip() for i in issues)
-    aicnt.pop("", None)
-    ai_filter_opts = "".join(f'<option value="{esc(s)}">{esc(s)} ({n})</option>' for s, n in aicnt.most_common())
-    ai_total = sum(aicnt.values())
     rows = []
     for it in issues:
         f = it["fields"]; k = it["key"]; st = f["status"]["name"]
@@ -131,18 +122,17 @@ def build_context(jql, maxr):
         fixcell = (f'<span class="curfix">{esc(curfix) or "<span class=muted>—</span>"}</span>'
                    f'<select class="fixsel" data-key="{esc(k)}" data-cur="{esc(curfix)}" onchange="changeFix(this)">'
                    f'<option value="">⤳ change…</option>{vopts}</select>')
-        ai = (f.get(AI_STATUS_FIELD) or "").strip()
-        aicell = (f'<span class="ai-badge" style="background:{AI_STATUS_COLORS.get(ai, "#7a869a")}">{esc(ai)}</span>'
-                  if ai else '<span class="muted">—</span>')
         asg = f.get('assignee') or {}
         asgcell = (f'<td class="assignee" data-key="{esc(k)}" data-asg="{esc(asg.get("name",""))}" title="Click to reassign">'
                    f'{esc(asg.get("displayName","")) or "<span class=muted>—</span>"}</td>')
-        rows.append(f"""<tr data-status="{esc(st)}" data-aistatus="{esc(ai)}" data-type="{esc(tname)}"><td class="sel"><input type="checkbox" class="rowsel" data-key="{esc(k)}"></td><td class="key">{type_icon(tname)}<a href="{JIRA_URL}/browse/{k}" target="_blank">{k}</a></td>
+        rep = f.get('reporter') or {}
+        repcell = (f'<td class="reporter" data-key="{esc(k)}" data-rep="{esc(rep.get("name",""))}" title="Click to change reporter">'
+                   f'{esc(rep.get("displayName","")) or "<span class=muted>—</span>"}</td>')
+        rows.append(f"""<tr data-status="{esc(st)}" data-type="{esc(tname)}"><td class="sel"><input type="checkbox" class="rowsel" data-key="{esc(k)}"></td><td class="key">{type_icon(tname)}<a href="{JIRA_URL}/browse/{k}" target="_blank">{k}</a></td>
         <td class="type" data-key="{esc(k)}" data-type="{esc(tname)}" title="Click to change type">{esc(tname)}</td><td class="summary">{esc(f.get('summary',''))}</td>
         <td><span class="badge" style="background:{STATUS_COLORS.get(st,'#42526e')}">{esc(st)}</span></td>
-        <td class="aistatus">{aicell}</td>
         <td class="prio" data-key="{esc(k)}" data-pri="{esc(pri)}" title="Click to change priority"><span class="pri" style="color:{PRI_COLORS.get(pri,'#7a869a')}">{esc(pri) or '<span class=muted>—</span>'}</span></td>
-        {asgcell}<td>{user(f.get('reporter'))}</td>
+        {asgcell}{repcell}
         <td class="comp" data-key="{esc(k)}" data-comp="{esc(', '.join(c.get('name','') for c in (f.get('components') or [])))}" title="Click to edit components">{names(f.get('components')) or '<span class=muted>—</span>'}</td>
         <td>{', '.join(esc(l) for l in f.get('labels',[])) or '<span class=muted>—</span>'}</td>
         <td class="linked">{linked_tickets_cell(f.get('issuelinks'))}</td>
@@ -155,7 +145,7 @@ def build_context(jql, maxr):
     capped = total > len(issues)
     countinfo = "query error" if err else (f"{len(issues)} shown" + (f" of {total} — capped, raise limit" if capped else ""))
     QV = [("All · newest first", "project = YOBO ORDER BY created DESC")]
-    qvbtns = "".join(f'<a class="qv" href="/?jql={urllib.parse.quote(j)}&max={maxr}" onclick="showLoading()">{esc(n)}</a>' for n, j in QV)
+    qvbtns = "".join(f'<a class="qv" href="/?jql={urllib.parse.quote(j)}&max={maxr}" onclick="clearSavedFilterState();showLoading()">{esc(n)}</a>' for n, j in QV)
     maxopts = "".join(f'<option value="{m}"{" selected" if m==maxr else ""}>{m}</option>' for m in (100, 200, 500, 1000))
     errbanner = f'<div class="errbar">{esc(err)}</div>' if err else ""
     # Fix-version filter dropdown: option value = version name; pre-select the one in the current JQL.
@@ -167,7 +157,7 @@ def build_context(jql, maxr):
         vfopts = ""
     # "Clear filters" CTA — only when a fix-version or component filter is currently applied.
     _allq = urllib.parse.quote("project = YOBO ORDER BY created DESC")
-    clear_cta = (f'<a class="clearbtn" href="/?jql={_allq}&max={maxr}" onclick="showLoading()"><i data-lucide="x"></i>Clear filters</a>'
+    clear_cta = (f'<a class="clearbtn" href="/?jql={_allq}&max={maxr}" onclick="clearSavedFilterState();showLoading()"><i data-lucide="x"></i>Clear filters</a>'
                  if (cur_fv or comp_sel or gsearch_val or cur_asg or type_sel) else "")
 
     return {
@@ -180,7 +170,7 @@ def build_context(jql, maxr):
         "create_ver_opts": create_ver_opts, "comp_opts": comp_opts,
         "user_opts": user_opts, "maxr": maxr, "asg_filter_opts": asg_filter_opts,
         "type_filter_opts": type_filter_opts, "bulk_status_opts": bulk_status_opts,
-        "status_colors": STATUS_COLORS, "ai_filter_opts": ai_filter_opts, "ai_total": ai_total,
+        "status_colors": STATUS_COLORS,
         "user_opts_asg": jc.assignee_filter_options(""),
         "type_icons": {k: list(v) for k, v in TYPE_ICONS.items()},
         "type_edit_opts": jc.type_filter_options(),
