@@ -313,6 +313,7 @@ def test_static_js_served():
     assert "function showTicketListSkeleton" in r.text
     assert "ticket-list-loading" in r.text
     assert "Loading tickets..." in r.text
+    assert "Could not rebuild select widget" in r.text
 
 
 def test_workload_unassigned_status_chip_links_to_exact_jql(monkeypatch):

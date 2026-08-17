@@ -1433,16 +1433,25 @@ async function createVersion(){
 applyColOrder();loadViews();initOpenOnly();updSel();addSummaryButtons();addKeyCopyButtons();addDescViewers();addStatusEditors();addAssigneeEditors();addReporterEditors();addTypeEditors();addComponentEditors();addPriorityEditors();setupColDrag();
 try{if(window.lucide)lucide.createIcons();}catch(e){}
 function mkTS(el,opts){if(!window.TomSelect||el.tomselect)return null;const ph=(el.options[0]&&el.options[0].value==='')?el.options[0].text:'';return new TomSelect(el,Object.assign({allowEmptyOption:true,maxOptions:null,placeholder:ph},opts||{}));}
-function _selectValue(el){return el?(el.tomselect?el.tomselect.getValue():el.value):'';}
+function _selectValue(el){
+  if(!el)return '';
+  try{return el.tomselect?el.tomselect.getValue():el.value;}
+  catch(e){console.warn('Could not read select value',el.id||el.className,e);return el.value||'';}
+}
 function _replaceSelectOptions(el,html,value,init){
   if(!el)return null;
-  if(el.tomselect)el.tomselect.destroy();
+  if(el.tomselect){
+    try{el.tomselect.destroy();}
+    catch(e){console.warn('Could not destroy select widget',el.id||el.className,e);}
+  }
   el.innerHTML=html;
   if(Array.isArray(value)){
     const vals=new Set(value);
     [...el.options].forEach(o=>{o.selected=vals.has(o.value);});
   }else if(value&&[...el.options].some(o=>o.value===value))el.value=value;else el.value='';
-  return init?init(el):null;
+  if(!init)return null;
+  try{return init(el);}
+  catch(e){console.warn('Could not rebuild select widget',el.id||el.className,e);return null;}
 }
 async function syncVersionOptions(){
   const btn=document.getElementById('syncVersionsBtn'),fixfilter=document.getElementById('fixfilter');
