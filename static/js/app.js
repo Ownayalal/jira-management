@@ -333,6 +333,7 @@ function addDescViewers(){
   });
 }
 let _descCur=null;
+let _descEditInitialWiki=null;
 function _dg(id){return document.getElementById(id);}
 // ── minimal Jira wiki-markup → HTML (headings, lists, bold/italic/mono, code, links, embedded images) ──
 function _esc(s){return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
@@ -392,7 +393,7 @@ async function loadIssueDetail(key){
     if(!_descEditing())_dg('desc-body').innerHTML=renderJiraMarkup(_descCur.text,attMap);
     renderDetailFields(_descCur.fields);
     if(!_descEditing())renderAttachments(_descCur.attachments);
-    if(!_descEditing())renderLinks(_descCur.links);
+    if(!_descEditing()||_dg('desc-links').style.display!=='none')renderLinks(_descCur.links);
     if(!_descEditing())renderActivity(_descCur.activity);
     renderComments(_descCur.comments);
     if(window.lucide)lucide.createIcons();
@@ -609,7 +610,8 @@ async function submitComment(){
 function closeDesc(force){
   // Guard against losing unsaved edits: confirm before closing while editing with changes.
   const editing=_descEditing();
-  const dirty=editing&&_descCur&&(_currentDescWiki()!==(_descCur.text||'')||_dg('desc-sum-input').value.trim()!==(_descCur.summary||''));
+  const initialWiki=_descEditInitialWiki==null?(_descCur?_descCur.text||'':''):_descEditInitialWiki;
+  const dirty=editing&&_descCur&&(_currentDescWiki()!==initialWiki||_dg('desc-sum-input').value.trim()!==(_descCur.summary||''));
   if(dirty&&force!==true){
     confirmDialog({title:'Discard unsaved changes?',html:'You have unsaved edits to this ticket. Close without saving?',confirm:'Discard'}).then(ok=>{if(ok)closeDesc(true);});
     return;
@@ -618,6 +620,7 @@ function closeDesc(force){
   noteDescModalClosed();
 }
 function descViewMode(){
+  _descEditInitialWiki=null;
   _dg('desc-sum-view').style.display='';_dg('desc-sum-view').textContent=_descCur?_descCur.summary:'';
   _dg('desc-copy-summary').style.display=(_descCur&&_descCur.key)?'':'none';
   _dg('desc-copy-summary-footer').style.display=(_descCur&&_descCur.key)?'':'none';
@@ -642,10 +645,13 @@ function descEdit(){
   try{document.execCommand('styleWithCSS',false,false);}catch(_){}   // bold/italic as <b>/<i>, not styles
   _descMarkupMode=false;ta.value=_descCur?_descCur.text:'';
   rte.innerHTML=wikiToRte(_descCur?_descCur.text:'',_descCur?_descCur.att:{});
+  _descEditInitialWiki=rteToWiki(rte);
   rte.style.display='';ta.style.display='none';_activeEditor=rte;wireRte();
   const note=document.querySelector('#desc-toolbar .fmt-note');if(note)note.textContent='Rich text';
   const mb=_dg('desc-markup-btn');if(mb)mb.classList.remove('on');
-  _dg('desc-body').style.display='none';_dg('desc-comments').style.display='none';_dg('desc-attachments').style.display='none';_dg('desc-links').style.display='none';_dg('desc-activity').style.display='none';
+  _dg('desc-body').style.display='none';_dg('desc-comments').style.display='none';_dg('desc-attachments').style.display='none';_dg('desc-activity').style.display='none';
+  // Link add/remove writes immediately to Jira, so keep it available while description edits are open.
+  renderLinks(_descCur?_descCur.links:[]);
   _dg('desc-toolbar').style.display='';
   // reveal the attach zone (dropzone queues files; pasting into the editor embeds images inline)
   const fi=_dg('desc-file');if(fi)fi.value='';const fl=_dg('desc-filelist');if(fl)fl.innerHTML='';
@@ -663,6 +669,10 @@ function _fta(){return _fmtTA||_dg('desc-ta');}
 function _isRte(){return !!(_activeEditor&&_activeEditor.isContentEditable);}
 function _descEditing(){return _dg('desc-toolbar')&&_dg('desc-toolbar').style.display!=='none';}
 function _currentDescWiki(){return _descMarkupMode?_dg('desc-ta').value:rteToWiki(_dg('desc-rte'));}
+function _editorHasVisibleContent(root){
+  if(!root)return false;
+  return !!((root.textContent||'').replace(/\u200b/g,'').trim()||root.querySelector('img'));
+}
 // Jira wiki markup → editable HTML (real nested lists + inline images).
 function wikiToRte(wiki,attMap){
   attMap=attMap||{};
@@ -715,29 +725,60 @@ function rteToWiki(root){
     else if(t==='br')s+='\n';
     else s+=inl(n);
   });return s;}
+  function inlineWithoutLists(node){
+    let s='';
+    node.childNodes.forEach(c=>{
+      if(c.nodeType===1&&/^(ul|ol)$/.test(c.tagName.toLowerCase()))return;
+      if(c.nodeType===3){s+=c.nodeValue;return;}
+      if(c.nodeType!==1)return;
+      const t=c.tagName.toLowerCase();
+      if(t==='b'||t==='strong'){const x=inlineWithoutLists(c);s+=(x.trim()?'*'+x+'*':x);}
+      else if(t==='i'||t==='em'){const x=inlineWithoutLists(c);s+=(x.trim()?'_'+x+'_':x);}
+      else if(t==='code')s+='{{'+c.textContent+'}}';
+      else if(t==='a')s+='['+inlineWithoutLists(c)+'|'+(c.getAttribute('href')||'')+']';
+      else if(t==='img')s+='!'+(c.getAttribute('data-file')||c.getAttribute('alt')||'')+'!';
+      else if(t==='br')s+='\n';
+      else s+=inlineWithoutLists(c);
+    });
+    return s;
+  }
+  function nestedLists(node){
+    const lists=[];
+    node.childNodes.forEach(c=>{
+      if(c.nodeType!==1)return;
+      if(/^(ul|ol)$/.test(c.tagName.toLowerCase()))lists.push(c);
+      else lists.push(...nestedLists(c));
+    });
+    return lists;
+  }
   function walkList(listEl,depth){
     const marker=listEl.tagName.toLowerCase()==='ol'?'#':'*';
-    [...listEl.children].forEach(li=>{
-      if(li.tagName.toLowerCase()!=='li')return;
-      let direct='';const nested=[];
-      li.childNodes.forEach(c=>{
-        if(c.nodeType===1&&/^(ul|ol)$/.test(c.tagName.toLowerCase()))nested.push(c);
-        else if(c.nodeType===3)direct+=c.nodeValue;else direct+=inl(c);
-      });
-      lines.push(marker.repeat(depth)+' '+direct.trim());
-      nested.forEach(nl=>walkList(nl,depth+1));
+    [...listEl.children].forEach(child=>{
+      const tag=child.tagName.toLowerCase();
+      if(tag!=='li'){
+        // Browsers can produce orphan nested lists while indenting in contenteditable.
+        if(/^(ul|ol)$/.test(tag))walkList(child,depth+1);
+        return;
+      }
+      const direct=inlineWithoutLists(child).trim();
+      if(direct)lines.push(marker.repeat(depth)+' '+direct);
+      nestedLists(child).forEach(nl=>walkList(nl,depth+1));
     });
+  }
+  function walkBlock(el){
+    const tag=el.tagName.toLowerCase();
+    if(/^(ul|ol)$/.test(tag)){walkList(el,1);return;}
+    if(/^h[1-6]$/.test(tag)){lines.push('h'+tag[1]+'. '+inl(el).trim());return;}
+    if(tag==='pre'){lines.push('{code}');lines.push(el.textContent.replace(/\n$/,''));lines.push('{code}');return;}
+    if(tag==='br'){lines.push('');return;}
+    const lists=nestedLists(el),direct=inlineWithoutLists(el).replace(/\n+$/,'');
+    if(direct.trim()||((tag==='div'||tag==='p')&&!lists.length))lines.push(direct);
+    lists.forEach(l=>walkList(l,1));
   }
   [...root.childNodes].forEach(node=>{
     if(node.nodeType===3){if(node.nodeValue.trim())lines.push(node.nodeValue.trim());return;}
     if(node.nodeType!==1)return;
-    const t=node.tagName.toLowerCase();
-    if(/^(ul|ol)$/.test(t))walkList(node,1);
-    else if(/^h[1-6]$/.test(t))lines.push('h'+t[1]+'. '+inl(node).trim());
-    else if(t==='pre'){lines.push('{code}');lines.push(node.textContent.replace(/\n$/,''));lines.push('{code}');}
-    else if(t==='div'||t==='p')lines.push(inl(node).replace(/\n+$/,''));
-    else if(t==='br')lines.push('');
-    else lines.push(inl(node));
+    walkBlock(node);
   });
   return lines.join('\n').replace(/\n{3,}/g,'\n\n').replace(/[ \t]+$/gm,'').trim();
 }
@@ -782,6 +823,16 @@ async function descSave(){
   const key=_descCur.key,val=_currentDescWiki(),newSum=_dg('desc-sum-input').value.trim(),save=_dg('desc-save');
   if(!newSum){notify('Summary cannot be empty.','warning');_dg('desc-sum-input').focus();return;}
   save.disabled=true;
+  const initialWiki=_descEditInitialWiki==null?(_descCur.text||''):_descEditInitialWiki;
+  const descChanged=val!==initialWiki;
+  if(descChanged&&!_descMarkupMode&&!val.trim()&&_editorHasVisibleContent(_dg('desc-rte'))){
+    notify('Description conversion failed. Switch to raw markup before saving this list.','error');
+    save.disabled=false;return;
+  }
+  if(descChanged&&!val.trim()&&(_descCur.text||'').trim()){
+    const ok=await confirmDialog({title:'Clear description?',html:'This will replace the current Jira description with an empty one.',confirm:'Clear description'});
+    if(!ok){save.disabled=false;return;}
+  }
   // Upload any pasted/dropped attachments to the existing ticket first, so the !filename! markers resolve.
   const fi=_dg('desc-file'),files=fi?[...fi.files]:[];let afail=0;
   if(files.length){save.textContent='Uploading…';
@@ -791,17 +842,20 @@ async function descSave(){
   }
   try{
     // Summary (only if changed) → also updates the row's summary cell.
-    let sumMsg='';
+    const changed=[];
     if(newSum!==_descCur.summary){
       const sr=await fetch('/api/summary',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key:key,summary:newSum,old:_descCur.summary})});
       const sd=await sr.json();
-      if(sd.ok){_descCur.summary=sd.now;if(_descCur.sumTd){_descCur.sumTd.classList.remove('editing');_descCur.sumTd.textContent=sd.now;addSummaryButtons();}sumMsg=' · summary';}
+      if(sd.ok){_descCur.summary=sd.now;if(_descCur.sumTd){_descCur.sumTd.classList.remove('editing');_descCur.sumTd.textContent=sd.now;addSummaryButtons();}changed.push('summary');}
       else{toast(key+' summary failed: '+(sd.error||sd.status),false);save.disabled=false;return;}
     }
-    const r=await fetch('/api/description',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key:key,description:val})});
-    const d=await r.json();
-    if(d.ok){_descCur.text=val;if(_descCur.td){_descCur.td._desc.text=val;_descCur.td._desc.known=true;renderDescCell(_descCur.td);}descViewMode();if(files.length)loadIssueDetail(key);if(window.lucide)lucide.createIcons();toast(key+' updated ('+('description'+sumMsg)+')'+(files.length?'  ·  '+(files.length-afail)+'/'+files.length+' file(s)':'')+(afail?' ('+afail+' failed)':'')+'  ✓',afail===0);}
-    else{toast(key+' description failed: '+(d.error||d.status),false);save.disabled=false;}
+    if(descChanged){
+      const r=await fetch('/api/description',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key:key,description:val})});
+      const d=await r.json();
+      if(d.ok){_descCur.text=val;if(_descCur.td){_descCur.td._desc.text=val;_descCur.td._desc.known=true;renderDescCell(_descCur.td);}changed.push('description');}
+      else{toast(key+' description failed: '+(d.error||d.status),false);save.disabled=false;return;}
+    }
+    descViewMode();if(files.length)loadIssueDetail(key);if(window.lucide)lucide.createIcons();toast(key+' updated ('+(changed.join(' + ')||'no text changes')+')'+(files.length?'  ·  '+(files.length-afail)+'/'+files.length+' file(s)':'')+(afail?' ('+afail+' failed)':'')+'  ✓',afail===0);
   }catch(e){toast('Error: '+e,false);save.disabled=false;}
   save.disabled=false;
 }
@@ -1940,22 +1994,22 @@ function applyFilters(){
   const term=_textSearchTerm((document.getElementById('gsearch').value||'').trim());
   if(term||_idKey){
     const inc=document.getElementById('gsdesc').checked,parts=[];
-    if(_idKey)parts.push('key = "'+_idKey+'"');                    // exact ticket-id match (verified to exist)
+    if(_idKey)parts.push('key = "'+_idKey+'"');                    // exact ticket-id match for numeric/key searches
     if(term){parts.push('summary ~ "'+term+'"');if(inc)parts.push('description ~ "'+term+'"');}
     clauses.push(parts.length>1?'('+parts.join(' OR ')+')':parts[0]);
   }
   showLoading();
   location.href='/?jql='+encodeURIComponent(clauses.join(' AND ')+' ORDER BY updated DESC')+'&max='+APP.maxr+'';
 }
-// Search also matches a Jira ticket id: "2983" or "yobo-2983" → include YOBO-2983 (if it exists) in the results.
-async function globalSearch(){
+function searchIssueKey(raw){
+  const m=(raw||'').trim().match(/^(?:yobo-)?(\d+)$/i);
+  return m?'YOBO-'+m[1]:'';
+}
+// Search also matches a Jira ticket id: "2983" or "yobo-2983" → include YOBO-2983 directly.
+function globalSearch(){
   _idKey='';
   const raw=(document.getElementById('gsearch').value||'').trim();
-  const m=raw.match(/^(?:yobo-)?(\d+)$/i);
-  if(m){
-    const key='YOBO-'+m[1];
-    try{const r=await fetch('/api/issue-exists/'+key);const d=await r.json();if(d&&d.exists)_idKey=key;}catch(e){}
-  }
+  _idKey=searchIssueKey(raw);
   applyFilters();
 }
 try{

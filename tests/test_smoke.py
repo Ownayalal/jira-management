@@ -271,6 +271,9 @@ def test_static_js_served():
     assert "reloadAfterCreate" in r.text
     assert "_crNeedsReload" in r.text
     assert "function _textSearchTerm" in r.text
+    assert "function searchIssueKey" in r.text
+    assert "return m?'YOBO-'+m[1]:''" in r.text
+    assert "_idKey=searchIssueKey(raw)" in r.text
     assert "function bulkReporter" in r.text
     assert "function bulkPriority" in r.text
     assert "function addReporterEditors" in r.text
@@ -292,6 +295,15 @@ def test_static_js_served():
     assert "function addNewLink" in r.text
     assert "/api/link-issue" in r.text
     assert "link(s) created" in r.text
+    assert "keep it available while description edits are open" in r.text
+    assert "function inlineWithoutLists" in r.text
+    assert "function nestedLists" in r.text
+    assert "Browsers can produce orphan nested lists" in r.text
+    assert "Description conversion failed" in r.text
+    assert "Clear description?" in r.text
+    assert "_descEditInitialWiki=rteToWiki(rte)" in r.text
+    assert "const descChanged=val!==initialWiki" in r.text
+    assert "changed.join(' + ')" in r.text
     assert "function _lookupCandidateCard" in r.text
     assert "lookup-candidate-grid" in r.text
     assert "lookup-ambiguous-detail" in r.text
