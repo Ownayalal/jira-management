@@ -54,6 +54,32 @@ def linked_tickets_cell(links):
     return "".join(out) if out else '<span class="muted">—</span>'
 
 
+def _split_jql_values(raw):
+    values = []
+    for m in re.finditer(r'"([^"]+)"|([^,]+)', raw or ""):
+        value = (m.group(1) if m.group(1) is not None else m.group(2)).strip()
+        if value:
+            values.append(value)
+    return values
+
+
+def _status_filter_values(jql):
+    m = re.search(r'\bstatus\s+in\s*\(([^)]*)\)', jql, re.I)
+    if m:
+        return _split_jql_values(m.group(1))
+    m = re.search(r'\bstatus\s*=\s*(?:"([^"]+)"|(.+?))(?=\s+(?:AND|OR|ORDER)\b|$)', jql, re.I)
+    if m:
+        return [(m.group(1) or m.group(2)).strip()]
+    return []
+
+
+def _ordered_statuses(statuses):
+    wanted = set(statuses)
+    known = [status for status in STATUS_COLORS if status in wanted]
+    extra = sorted(status for status in wanted if status not in STATUS_COLORS)
+    return known + extra
+
+
 def build_context(jql, maxr):
     try:
         # per-row change + bulk dropdowns: a clear option first, then all versions grouped
@@ -111,7 +137,7 @@ def build_context(jql, maxr):
     except Exception as e:
         err = f"Jira fetch failed: {e}"
     cnt = Counter(i["fields"]["status"]["name"] for i in issues)
-    chips = "".join(f'<span class="chip" style="background:{STATUS_COLORS.get(s,"#42526e")}">{esc(s)} <b>{n}</b></span>' for s,n in cnt.most_common())
+    chips = "".join(f'<span class="chip" style="background:{STATUS_COLORS.get(s,"#42526e")}">{esc(s)} <b>{cnt[s]}</b></span>' for s in _ordered_statuses(cnt))
     rows = []
     for it in issues:
         f = it["fields"]; k = it["key"]; st = f["status"]["name"]
@@ -141,7 +167,10 @@ def build_context(jql, maxr):
         <td class="date">{fmt_dt(f.get('created'))}</td><td class="date">{fmt_dt(f.get('updated'))}</td>
         <td class="date">{fmt_dt(f.get('duedate')) or '<span class=muted>—</span>'}</td><td class="desc">{desc_cell}</td></tr>""")
     now = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    opts = "".join(f'<option value="{esc(s)}">{esc(s)} ({cnt[s]})</option>' for s in sorted(cnt))
+    status_sel = _status_filter_values(jql)
+    status_names = _ordered_statuses(set(cnt) | set(status_sel))
+    status_sel_set = set(status_sel)
+    opts = "".join(f'<option value="{esc(s)}"{" selected" if s in status_sel_set else ""}>{esc(s)} ({cnt[s]})</option>' for s in status_names)
     capped = total > len(issues)
     countinfo = "query error" if err else (f"{len(issues)} shown" + (f" of {total} — capped, raise limit" if capped else ""))
     QV = [("All · newest first", "project = YOBO ORDER BY created DESC")]
@@ -158,7 +187,7 @@ def build_context(jql, maxr):
     # "Clear filters" CTA — only when a fix-version or component filter is currently applied.
     _allq = urllib.parse.quote("project = YOBO ORDER BY created DESC")
     clear_cta = (f'<a class="clearbtn" href="/?jql={_allq}&max={maxr}" onclick="clearSavedFilterState();showLoading()"><i data-lucide="x"></i>Clear filters</a>'
-                 if (cur_fv or comp_sel or gsearch_val or cur_asg or type_sel) else "")
+                 if (cur_fv or comp_sel or gsearch_val or cur_asg or type_sel or status_sel) else "")
 
     return {
         "now": now, "countinfo": countinfo, "jira_url": JIRA_URL,

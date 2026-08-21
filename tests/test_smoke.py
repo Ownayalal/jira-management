@@ -220,6 +220,44 @@ def test_max_is_clamped():
     assert 'value="1000" selected' in r.text  # clamped to the max option
 
 
+def test_status_filter_preselects_explicit_status_jql():
+    ctx = rendering.build_context('project = YOBO AND status = "In Progress" ORDER BY updated DESC', 200)
+
+    assert '<option value="In Progress" selected>In Progress (1)</option>' in ctx["opts"]
+    assert '<option value="Done" selected>' not in ctx["opts"]
+
+
+def test_status_lists_follow_workflow_order(monkeypatch):
+    def search_with_unordered_statuses(jql, maxr=200):
+        issues = []
+        for i, status in enumerate(["Assigned", "New", "Done", "Custom QA"], start=1):
+            issue = {
+                "key": f"YOBO-{i}",
+                "fields": {
+                    **SEARCH_RESULT["issues"][0]["fields"],
+                    "summary": f"{status} issue",
+                    "status": {"name": status},
+                    "fixVersions": [],
+                    "components": [],
+                    "labels": [],
+                    "issuelinks": [],
+                },
+            }
+            issues.append(issue)
+        return {"total": len(issues), "issues": issues}
+
+    monkeypatch.setattr(jc, "jira_search", search_with_unordered_statuses)
+
+    ctx = rendering.build_context("project = YOBO ORDER BY created DESC", 200)
+
+    assert ctx["opts"].index('value="New"') < ctx["opts"].index('value="Assigned"')
+    assert ctx["opts"].index('value="Assigned"') < ctx["opts"].index('value="Done"')
+    assert ctx["opts"].index('value="Done"') < ctx["opts"].index('value="Custom QA"')
+    assert ctx["chips"].index(">New <b>1</b>") < ctx["chips"].index(">Assigned <b>1</b>")
+    assert ctx["chips"].index(">Assigned <b>1</b>") < ctx["chips"].index(">Done <b>1</b>")
+    assert ctx["chips"].index(">Done <b>1</b>") < ctx["chips"].index(">Custom QA <b>1</b>")
+
+
 def test_static_css_served():
     r = client.get("/static/css/app.css")
     assert r.status_code == 200
@@ -242,6 +280,12 @@ def test_static_css_served():
     assert ".ticket-skeleton .skel-line" in r.text
     assert "@keyframes ticket-skeleton" in r.text
     assert "body.ticket-list-loading-active #loadingOverlay.on{display:none}" in r.text
+    assert "--ticket-list-top:0px" in r.text
+    assert "max-height:max(260px,calc(100vh - var(--ticket-list-top) - 10px))" in r.text
+    assert "#t thead{position:sticky;top:0;z-index:10}" in r.text
+    assert "#t{margin-top:0;overflow:visible}" in r.text
+    assert ".cmt-mention-menu" in r.text
+    assert ".cmt-mention-option" in r.text
 
 
 def test_static_js_served():
@@ -250,6 +294,9 @@ def test_static_js_served():
     assert "const rows=" in r.text
     assert "noteDescModalClosed" in r.text
     assert "visibleCheckedRows" in r.text
+    assert "function updateStickyTableHeaderOffset" in r.text
+    assert "document.querySelector('.wrap')" in r.text
+    assert "setupStickyTableHeader();" in r.text
     assert "initBulkSelects" in r.text
     assert "runProgressList" in r.text
     assert "_groupResolvedByStatus" in r.text
@@ -263,9 +310,11 @@ def test_static_js_served():
     assert "/api/create-component" in r.text
     assert "/api/components" in r.text
     assert "jqlHasOpenOnly" in r.text
+    assert "jqlHasStatusClause" in r.text
     assert "clearSavedFilterState" in r.text
     assert "localStorage.getItem('jiraOpenOnly')" in r.text
-    assert "if(_openOnly&&!inJql){applyFilters();return;}" in r.text
+    assert "const hasStatus=jqlHasStatusClause();" in r.text
+    assert "if(_openOnly&&!inJql&&!hasStatus){applyFilters();return;}" in r.text
     assert 'status not in ("Done", "Cancelled")' in r.text
     assert "fixVersion is EMPTY" in r.text
     assert "reloadAfterCreate" in r.text
@@ -288,6 +337,10 @@ def test_static_js_served():
     assert "data.aistatus" not in r.text
     assert "summary-lookup-table" in r.text
     assert "openDescEditTab" in r.text
+    assert "function _textSearchWildcardTerm" in r.text
+    assert 'summary ~ "\'+term+\'"' in r.text
+    assert 'summary ~ "\'+wild+\'"' in r.text
+    assert 'description ~ "\'+wild+\'"' in r.text
     assert "ticketEdit:" in r.text
     assert "function initModalSelect" in r.text
     assert "modalTSinit" not in r.text
@@ -309,6 +362,10 @@ def test_static_js_served():
     assert "lookup-ambiguous-detail" in r.text
     assert "function renderActivity" in r.text
     assert "desc-activity" in r.text
+    assert "function setupCommentMentions" in r.text
+    assert "function commentMentionUsers" in r.text
+    assert "function insertCommentMention" in r.text
+    assert "[~'+user.id+']" in r.text
     assert "function ensureRequiredStatuses" in r.text
     assert '"Blocked":"#c0173e"' in r.text
     assert "function statusTransitionHint" in r.text
@@ -920,6 +977,34 @@ def test_summary_lookup_retries_punctuation_normalized_query(monkeypatch):
     assert len(calls) == 2
     assert row["matchType"] == "exact"
     assert row["key"] == "YOBO-3180"
+
+
+def test_summary_lookup_retries_without_jira_text_stop_words(monkeypatch):
+    calls = []
+    issue = {
+        "key": "YOBO-3261",
+        "fields": {
+            "summary": "When switching orgs, do NOT display the org ID",
+            "status": {"name": "In Progress"},
+            "assignee": {"displayName": "Ethan Cheng"},
+            "fixVersions": [{"name": "Merchant Portal 1.30"}],
+        },
+    }
+
+    def fake_search(jql, maxr=200):
+        calls.append(jql)
+        if "switching orgs display org ID" in jql:
+            return {"issues": [issue]}
+        return {"issues": []}
+
+    monkeypatch.setattr(jc, "jira_search", fake_search)
+
+    row = jc._lookup_one_issue((1, "When switching orgs, do NOT display the org ID"))
+
+    assert len(calls) == 3
+    assert "switching orgs display org ID" in calls[2]
+    assert row["matchType"] == "exact"
+    assert row["key"] == "YOBO-3261"
 
 
 def test_summary_lookup_recovers_from_jql_special_character_error(monkeypatch):

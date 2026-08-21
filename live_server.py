@@ -195,6 +195,12 @@ def fmt_dt(s):
 def names(lst, key="name"): return ", ".join(esc(i.get(key,"")) for i in (lst or []))
 def user(u): return esc(u["displayName"]) if u else "—"
 
+def ordered_statuses(statuses):
+    wanted = set(statuses)
+    known = [status for status in STATUS_COLORS if status in wanted]
+    extra = sorted(status for status in wanted if status not in STATUS_COLORS)
+    return known + extra
+
 def render(jql, maxr):
     try:
         vopts = project_versions()
@@ -231,7 +237,7 @@ def render(jql, maxr):
         err = f"Jira fetch failed: {e}"
     from collections import Counter
     cnt = Counter(i["fields"]["status"]["name"] for i in issues)
-    chips = "".join(f'<span class="chip" style="background:{STATUS_COLORS.get(s,"#42526e")}">{esc(s)} <b>{n}</b></span>' for s,n in cnt.most_common())
+    chips = "".join(f'<span class="chip" style="background:{STATUS_COLORS.get(s,"#42526e")}">{esc(s)} <b>{cnt[s]}</b></span>' for s in ordered_statuses(cnt))
     rows = []
     for it in issues:
         f = it["fields"]; k = it["key"]; st = f["status"]["name"]
@@ -254,7 +260,7 @@ def render(jql, maxr):
         <td class="date">{fmt_dt(f.get('created'))}</td><td class="date">{fmt_dt(f.get('updated'))}</td>
         <td class="date">{fmt_dt(f.get('duedate')) or '<span class=muted>—</span>'}</td><td class="desc">{desc_cell}</td></tr>""")
     now = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    opts = "".join(f'<option value="{esc(s)}">{esc(s)} ({cnt[s]})</option>' for s in sorted(cnt))
+    opts = "".join(f'<option value="{esc(s)}">{esc(s)} ({cnt[s]})</option>' for s in ordered_statuses(cnt))
     capped = total > len(issues)
     countinfo = "query error" if err else (f"{len(issues)} shown" + (f" of {total} — capped, raise limit" if capped else ""))
     QV = [("All · newest first", "project = YOBO ORDER BY created DESC"),

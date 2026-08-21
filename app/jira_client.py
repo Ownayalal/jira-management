@@ -1134,12 +1134,22 @@ def _lookup_norm(text):
     return re.sub(r"\s+", " ", text.strip()).casefold()
 
 
+_LOOKUP_TEXT_STOP_WORDS = {
+    "a", "an", "and", "are", "as", "at", "be", "by", "do", "for", "from",
+    "if", "in", "is", "it", "not", "of", "on", "or", "the", "to", "when",
+    "with",
+}
+
+
 def _lookup_search_terms(query):
     terms = [query]
     normalized = re.sub(r"[^\w\s]+", " ", query or "")
     normalized = re.sub(r"\s+", " ", normalized).strip()
     if normalized and normalized != query:
         terms.append(normalized)
+    compact = " ".join(w for w in normalized.split() if w.casefold() not in _LOOKUP_TEXT_STOP_WORDS)
+    if compact and compact not in terms:
+        terms.append(compact)
     return terms
 
 
