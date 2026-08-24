@@ -351,6 +351,9 @@ td.linked{min-width:130px;max-width:210px}
 .lnk-x:hover{color:#c0173e!important;transform:none}.lnk-x svg{width:14px;height:14px}
 .lnk-add{display:flex;gap:7px;align-items:center;margin-top:8px}
 select.lnk-type{padding:7px 9px;border:1px solid var(--line-2);border-radius:9px;font:inherit;font-size:12px;background:var(--surface);color:var(--ink);max-width:180px}
+.lnk-add .ts-wrapper.lnk-type{flex:0 0 138px;max-width:170px}
+.lnk-add .ts-wrapper.lnk-type .ts-control{min-height:34px!important;padding:6px 9px!important}
+.lnk-add .ts-wrapper.lnk-type .ts-control .item{max-width:112px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lnk-target{flex:1;min-width:80px;padding:7px 10px;border:1px solid var(--line-2);border-radius:9px;font:inherit;font-size:12px;background:var(--surface);color:var(--ink)}
 .lnk-target:focus{outline:none;border-color:var(--pink);box-shadow:0 0 0 3px var(--ring)}
 .lnk-addbtn{padding:7px 13px!important;font-size:12px;height:auto}.lnk-addbtn svg{width:13px;height:13px}

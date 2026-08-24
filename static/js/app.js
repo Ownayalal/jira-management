@@ -1862,7 +1862,7 @@ async function renderLinks(list){
   });
   const types=await ensureLinkTypes();
   const add=document.createElement('div');add.className='lnk-add';
-  const st=document.createElement('select');st.className='lnk-type';types.forEach((t,i)=>{const o=document.createElement('option');o.value=i;o.textContent=t.label;st.appendChild(o);});
+  const st=document.createElement('select');st.className='lnk-type';(types.length?types:[{type:'Relates',dir:'outward',label:'relates to'}]).forEach((t,i)=>{const o=document.createElement('option');o.value=i;o.textContent=t.label;st.appendChild(o);});
   // target input with a ticket typeahead (search by key or summary)
   const wrap=document.createElement('div');wrap.className='lnk-typeahead';
   const inp=document.createElement('input');inp.type='text';inp.className='lnk-target';inp.placeholder='Search a ticket by key or summary…';
@@ -1879,10 +1879,11 @@ async function renderLinks(list){
   wrap.appendChild(inp);wrap.appendChild(menu);
   const btn=document.createElement('button');btn.type='button';btn.className='lnk-addbtn';btn.innerHTML='<i data-lucide="link"></i> Link';btn.onclick=()=>addLink(st,inp);
   add.appendChild(st);add.appendChild(wrap);add.appendChild(btn);box.appendChild(add);
+  if(window.TomSelect&&!st.tomselect)mkTS(st,{dropdownParent:'body'});
   if(window.lucide)lucide.createIcons();
 }
 async function addLink(st,inp){
-  const types=await ensureLinkTypes(),t=types[+st.value],target=(inp.value||'').trim().toUpperCase();
+  const types=await ensureLinkTypes(),idx=+(st?(st.tomselect?st.tomselect.getValue():st.value):0),t=(types[idx]||{type:'Relates',dir:'outward',label:'relates to'}),target=(inp.value||'').trim().toUpperCase();
   if(!t)return;if(!target){notify('Enter a target ticket key.','warning');inp.focus();return;}
   try{
     const r=await fetch('/api/link-issue',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key:_descCur.key,target:target,type:t.type,dir:t.dir})});

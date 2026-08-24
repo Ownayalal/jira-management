@@ -266,6 +266,7 @@ def test_static_css_served():
     assert "#toast" in r.text and "z-index:1000" in r.text
     assert "select.lnk-type" in r.text
     assert ".ts-wrapper.lnk-type" in r.text
+    assert ".lnk-add .ts-wrapper.lnk-type" in r.text
     assert ".modal-detail" in r.text
     assert ".act-change{display:flex" in r.text
     assert 'grid-template-areas:"title issue date start hours minutes add"' in r.text
@@ -346,6 +347,8 @@ def test_static_js_served():
     assert "modalTSinit" not in r.text
     assert "function setupNewLinks" in r.text
     assert "function addNewLink" in r.text
+    assert "if(window.TomSelect&&!st.tomselect)mkTS(st,{dropdownParent:'body'});" in r.text
+    assert "st.tomselect?st.tomselect.getValue():st.value" in r.text
     assert "/api/link-issue" in r.text
     assert "link(s) created" in r.text
     assert "keep it available while description edits are open" in r.text
