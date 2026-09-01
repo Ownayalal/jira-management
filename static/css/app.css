@@ -10,7 +10,7 @@
   --pink-soft:#fef2f8;--pink-softer:#fef8fb;--ring:rgba(248,156,196,.32);--ok:#0f9d6e;
   --on-accent:#fff;--glow-1:#fdeef6;--glow-2:#fef4f9;
   --shadow-sm:0 1px 2px rgba(74,58,67,.03);--shadow:0 10px 30px -14px rgba(240,127,176,.22),0 2px 6px rgba(74,58,67,.03);
-  --ticket-list-top:0px;
+  --ticket-list-top:0px;--ticket-list-gap:8px;
 }
 :root[data-theme="green"]{
   --bg:#fafefb;--ink:#2f3f38;--ink-soft:#6f8579;--muted:#b6cfc2;--line:#eaf7f0;--line-2:#dcf0e6;
@@ -40,9 +40,10 @@
 body{margin:0;font:13px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;color:var(--ink);
   background:radial-gradient(1100px 520px at 100% -8%,var(--glow-1) 0%,transparent 55%),radial-gradient(820px 460px at -6% -4%,var(--glow-2) 0%,transparent 52%),var(--bg);
   background-attachment:fixed;-webkit-font-smoothing:antialiased}
+body:has(#t){height:100dvh;overflow:hidden}
 a{color:var(--pink-deep)}
 header{padding:7px 20px 8px;background:rgba(255,255,255,.82);backdrop-filter:saturate(1.2) blur(10px);
-  border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+  border-bottom:1px solid var(--line);position:sticky;top:0;z-index:40}
 .headtop{display:flex;align-items:flex-start;justify-content:space-between;gap:14px}
 .brandblock{min-width:0}
 .headactions{display:flex;align-items:center;justify-content:flex-end;gap:7px;flex:none}
@@ -61,12 +62,12 @@ input:focus,select:focus{outline:none;border-color:var(--pink);box-shadow:0 0 0 
 button{padding:8px 15px;border:0;border-radius:9px;background:linear-gradient(135deg,var(--pink),var(--pink-deep));color:var(--on-accent);font-size:13px;font-weight:600;cursor:pointer;box-shadow:0 6px 16px -8px var(--ring);transition:transform .12s,box-shadow .12s,filter .12s}
 button:hover{transform:translateY(-1px);box-shadow:0 10px 22px -8px var(--ring);filter:saturate(1.08)}
 button:active{transform:translateY(0)}
-.wrap{overflow:auto;padding:0 16px 44px;max-height:max(260px,calc(100vh - var(--ticket-list-top) - 10px))}
+.wrap{overflow:auto;overscroll-behavior:contain;padding:0 16px var(--ticket-list-gap);height:max(260px,calc(100dvh - var(--ticket-list-top) - var(--ticket-list-gap)));max-height:none}
 table{border-collapse:separate;border-spacing:0;width:100%;background:var(--surface);margin-top:14px;font-size:12px;border:1px solid var(--line);border-radius:14px;overflow:hidden;box-shadow:var(--shadow)}
 th,td{border-bottom:1px solid var(--line);padding:9px 11px;text-align:left;vertical-align:top}
 th{background:var(--pink-softer);position:sticky;top:0;cursor:pointer;white-space:nowrap;font-size:10px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--pink-ink);border-bottom:1px solid var(--line-2)}
 #t{margin-top:0;overflow:visible}
-#t thead{position:sticky;top:0;z-index:10}
+#t thead{position:sticky;top:0;z-index:4}
 #t th{position:relative;top:auto;z-index:1;box-shadow:0 1px 0 var(--line-2),0 8px 16px -18px rgba(74,58,67,.45)}
 th:hover{background:var(--pink-soft)}
 tbody tr{transition:background .12s}
@@ -129,6 +130,7 @@ th[data-a="1"]::after{content:"▲";opacity:.95}th[data-a="0"]::after{content:"�
 .fixsel-ts .ts-control{padding:3px 8px!important;min-height:26px;font-size:11px}
 /* z-index above the modal overlay (60): body-parented dropdowns (modal selects, per-row pickers) must sit on top */
 .ts-dropdown{border:1px solid var(--line-2)!important;border-radius:12px!important;box-shadow:var(--shadow)!important;margin-top:6px;overflow:hidden;font-size:12px;z-index:120!important}
+.ts-dropdown.ts-drop-up{margin-top:0!important;margin-bottom:6px!important}
 .ts-dropdown .option{padding:8px 12px;color:var(--ink)}
 .ts-dropdown .active{background:var(--pink-soft)!important;color:var(--pink-ink)!important}
 .ts-dropdown .optgroup-header{color:var(--pink-ink)!important;font-weight:700;font-size:10px;letter-spacing:.05em;text-transform:uppercase;background:var(--pink-softer)}
@@ -187,13 +189,14 @@ th[data-a="1"]::after{content:"▲";opacity:.95}th[data-a="0"]::after{content:"�
 .modal-b{padding:20px 22px;display:flex;flex-direction:column;gap:15px}
 .fld{display:flex;flex-direction:column;gap:6px}
 .fld>span{font-size:12px;font-weight:700;color:var(--ink-soft)}.fld>span em{color:var(--pink-deep);font-style:normal}
-.fld input[type=text],.fld textarea{padding:9px 12px;border:1px solid var(--line-2);border-radius:10px;font:inherit;font-size:13px;background:var(--surface);color:var(--ink);width:100%;transition:border-color .15s,box-shadow .15s}
+.fld input[type=text],.fld textarea,.fld select{padding:9px 12px;border:1px solid var(--line-2);border-radius:10px;font:inherit;font-size:13px;background:var(--surface);color:var(--ink);width:100%;transition:border-color .15s,box-shadow .15s}
+.fld select{min-height:39px;appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--ink-soft) 50%),linear-gradient(135deg,var(--ink-soft) 50%,transparent 50%);background-position:calc(100% - 16px) 17px,calc(100% - 11px) 17px;background-size:5px 5px,5px 5px;background-repeat:no-repeat;padding-right:32px}
 .fld textarea{resize:vertical;min-height:78px;line-height:1.5}
-.fld input[type=text]:focus,.fld textarea:focus{outline:none;border-color:var(--pink);box-shadow:0 0 0 3px var(--ring)}
+.fld input[type=text]:focus,.fld textarea:focus,.fld select:focus{outline:none;border-color:var(--pink);box-shadow:0 0 0 3px var(--ring)}
 .fld input[type=file]{font-size:12px;color:var(--ink-soft)}
 .fld input[type=file]::file-selector-button{font:inherit;font-size:12px;font-weight:600;margin-right:10px;padding:7px 12px;border:1px solid var(--line-2);border-radius:9px;background:var(--pink-softer);color:var(--pink-deep);cursor:pointer}
 .fld input[type=file]::file-selector-button:hover{background:var(--pink-soft)}
-.fld-row{display:flex;gap:14px}.fld-row .fld{flex:1;min-width:0}
+.fld-row{display:flex;gap:14px}.fld-row .fld{flex:1;min-width:0}.fld-row-3{gap:10px}
 .modal-f{display:flex;justify-content:flex-end;gap:10px;padding:15px 22px;border-top:1px solid var(--line);background:var(--pink-softer);border-radius:0 0 18px 18px}
 .btn-ghost{background:var(--surface)!important;color:var(--ink-soft)!important;border:1px solid var(--line-2)!important;box-shadow:none!important;font-weight:600}.btn-ghost:hover{background:#fff!important;border-color:var(--pink)!important}
 .lookup-copy-footer{background:var(--pink)!important;color:#fff!important;border-color:var(--pink)!important}
@@ -211,6 +214,8 @@ th[data-a="1"]::after{content:"▲";opacity:.95}th[data-a="0"]::after{content:"�
 .created-f button{white-space:nowrap;padding:8px 12px;flex:0 0 auto}
 .created-f #cr-copy{min-width:96px;justify-content:center}
 .created-open{display:inline-flex;align-items:center;gap:6px;margin-top:2px;color:var(--pink-deep);font-weight:700;font-size:13px;text-decoration:none}
+.modal .ts-wrapper{min-width:0;width:100%}
+.modal .ts-wrapper.modal-select-ts .ts-control{min-height:39px!important;border-radius:10px!important;padding:8px 11px!important;font-size:13px}
 .created-open:hover{text-decoration:underline}.created-open svg{width:14px;height:14px}
 #loadingOverlay{position:fixed;inset:0;z-index:80;display:none;align-items:center;justify-content:center;background:rgba(255,247,251,.55);backdrop-filter:blur(2px)}
 #loadingOverlay.on{display:flex}
@@ -271,6 +276,14 @@ body.ticket-list-loading-active #loadingOverlay.on{display:none}
 .tempo-table th{top:0}.tempo-table td{vertical-align:top}
 .tempo-table td a{font-weight:800;text-decoration:none;color:var(--pink-deep)}.tempo-table td small{display:block;margin-top:2px;color:var(--ink-soft);max-width:320px}
 .tempo-comment{max-width:420px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink-soft)}
+.tempo-edit-btn{height:28px;padding:5px 9px!important;font-size:12px;white-space:nowrap}
+.tempo-edit-row td{background:var(--surface);box-shadow:inset 0 1px 0 var(--line),inset 0 -1px 0 var(--line)}
+.tempo-edit-input,.tempo-edit-comment{width:100%;min-width:0;border:1px solid var(--line-2);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit;font-size:12px}
+.tempo-edit-input{height:30px;padding:5px 8px}.tempo-edit-time{width:92px}
+.tempo-edit-comment{min-width:260px;min-height:58px;padding:7px 9px;line-height:1.4;resize:vertical}
+.tempo-duration-edit{display:grid;grid-template-columns:66px auto 66px auto;gap:5px;align-items:center;color:var(--ink-soft);font-weight:800}
+.tempo-edit-actions{display:flex;gap:6px;align-items:center;white-space:nowrap}
+.tempo-edit-actions button{height:30px;padding:5px 9px!important;font-size:12px}
 .tempo-empty,.tempo-empty-cell{padding:18px;color:var(--ink-soft);text-align:center}
 @media(max-width:860px){
   .tempo-band{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -541,6 +554,12 @@ td.assignee.asg-edit:hover,td.reporter.rep-edit:hover{color:var(--pink-deep);tex
 .desc-rich code{background:var(--pink-softer);border:1px solid var(--line-2);border-radius:5px;padding:1px 5px;font:12px/1.4 ui-monospace,Menlo,monospace}
 .desc-rich pre.desc-code{background:var(--pink-softer);border:1px solid var(--line-2);border-radius:9px;padding:11px 13px;overflow:auto;font:12px/1.5 ui-monospace,Menlo,monospace;margin:8px 0}
 .desc-rich pre.desc-code code{background:none;border:0;padding:0}
+.desc-table-wrap{overflow:auto;margin:10px 0 14px;border:1px solid var(--line-2);border-radius:10px;background:var(--surface)}
+.desc-table{width:100%;min-width:560px;border-collapse:separate;border-spacing:0;margin:0;font-size:12px}
+.desc-table th,.desc-table td{padding:9px 11px;border:0;border-right:1px solid var(--line);border-bottom:1px solid var(--line);vertical-align:top;line-height:1.45}
+.desc-table th:last-child,.desc-table td:last-child{border-right:0}.desc-table tr:last-child th,.desc-table tr:last-child td{border-bottom:0}
+.desc-table th{background:var(--pink-softer);color:var(--pink-ink);font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.04em}
+.desc-table td{background:#fff;color:var(--ink)}
 .desc-img{max-width:100%;height:auto;border:1px solid var(--line-2);border-radius:9px;margin:6px 0;display:block;background:#fff}
 .desc-rich a{color:var(--pink-deep);font-weight:600}
 /* ── comments ── */
@@ -620,6 +639,7 @@ td.assignee.asg-edit:hover,td.reporter.rep-edit:hover{color:var(--pink-deep);tex
   .te-meta-grid{grid-template-columns:1fr}
   .te-footer{justify-content:stretch}.te-footer button{flex:1;justify-content:center}
 }
+@media(max-width:760px){.fld-row-3{flex-direction:column;gap:15px}}
 @media(max-width:560px){.fld-row{flex-direction:column;gap:15px}}
 @media(max-width:980px){
   header{padding:8px 14px}

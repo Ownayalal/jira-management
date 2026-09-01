@@ -13,15 +13,31 @@ function teToast(msg,ok){const d=document.createElement('div');d.className='t '+
 function teSetStatus(msg,ok){const el=te('te-status-msg');if(!el)return;el.textContent=msg||'';el.classList.toggle('ok',ok===true);el.classList.toggle('err',ok===false);}
 function teText(v){return (v&&String(v).trim())?String(v):'—';}
 function teShortMsg(s,max){s=String(s||'').replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim();max=max||180;return s.length>max?s.slice(0,max-1)+'…':s;}
+function teFileSizeLabel(bytes){
+  bytes=Number(bytes)||0;if(!bytes)return '';
+  if(bytes>=1024*1024)return (bytes/1024/1024).toFixed(bytes>=100*1024*1024?0:1)+' MB';
+  if(bytes>=1024)return (bytes/1024).toFixed(1)+' KB';
+  return bytes+' B';
+}
+function teUploadFailureMsg(file,data){
+  const size=teFileSizeLabel(file&&file.size);
+  const msg=(data&&(data.error||data.warning))||'Upload failed before Jira returned details.';
+  const status=data&&data.status&&String(msg).indexOf('Jira returned')!==0?('Jira HTTP '+data.status+': '):'';
+  return (file&&file.name?file.name:'file')+(size?' ('+size+')':'')+': '+status+teShortMsg(msg,700);
+}
 async function teUploadFiles(key,files,onProgress){
-  files=[...(files||[])];let ok=0,fail=0,idx=0,done=0,warnings=[],errors=[];const C=Math.min(3,files.length||0);
+  files=[...(files||[])];let ok=0,fail=0,idx=0,done=0,warnings=[],errors=[];
+  const serial=files.some(f=>(f.type||'').indexOf('video/')===0||f.size>25*1024*1024);
+  const C=serial?Math.min(1,files.length||0):Math.min(3,files.length||0);
   async function worker(){
     while(idx<files.length){
       const f=files[idx++];if(onProgress)onProgress(done+1,files.length,f);
       try{
-        const ar=await fetch('/api/attach?key='+encodeURIComponent(key),{method:'POST',headers:{'X-Filename':encodeURIComponent(f.name)},body:f});
-        const ad=await ar.json();if(ad.ok){ok++;if(ad.warning)warnings.push(f.name+': '+teShortMsg(ad.warning));}else{fail++;errors.push(f.name+': '+teShortMsg(ad.error||ad.status||'upload failed'));}
-      }catch(e){fail++;errors.push(f.name+': '+teShortMsg(e));}
+        const headers={'X-Filename':encodeURIComponent(f.name),'X-File-Size':String(f.size||0)};
+        if(f.type)headers['X-File-Type']=f.type;
+        const ar=await fetch('/api/attach?key='+encodeURIComponent(key),{method:'POST',headers:headers,body:f});
+        const ad=await ar.json();if(ad.ok){ok++;if(ad.warning)warnings.push(teUploadFailureMsg(f,ad));}else{fail++;errors.push(teUploadFailureMsg(f,ad));}
+      }catch(e){fail++;errors.push((f&&f.name?f.name:'file')+': Browser upload failed before Jira responded: '+teShortMsg(e,500));}
       done++;if(onProgress)onProgress(done,files.length,f);
     }
   }
@@ -140,7 +156,7 @@ async function saveTicketEdit(){
       uploadNotes=(uploaded.errors||[]).concat(uploaded.warnings||[]);
     }
     if(files.length){parts.push((files.length-afail)+'/'+files.length+' file(s)');inp.value='';teRenderFiles(inp,te('te-filelist'));}
-    if(uploadNotes.length)parts.push(uploadNotes.slice(0,2).join(' · ')+(uploadNotes.length>2?' · …':''));
+    if(uploadNotes.length)parts.push(uploadNotes.join(' · '));
     const msg=parts.length?TE_KEY+' saved: '+parts.join(', '):'No changes to save.';
     teSetStatus(msg,afail===0);teToast(msg,afail===0);
   }catch(e){teSetStatus('Save failed: '+e.message,false);teToast('Save failed: '+e.message,false);}

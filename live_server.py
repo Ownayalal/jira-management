@@ -57,6 +57,7 @@ STATUS_COLORS = {"New":"#42526e","Assigned":"#5243aa","In Progress":"#0052cc","R
     "Ready for Test":"#6554c0","Under Testing":"#ff8b00","Ready for Deploy":"#00857a","Pending Verification":"#008da6",
     "Blocked":"#c0173e","Done":"#006644","Cancelled":"#97a0af"}
 PRI_COLORS = {"1 - Highest":"#cd1317","2 - High":"#d04437","3 - Medium":"#e2900f","4 - Low":"#57a55a","5 - Lowest":"#7a869a"}
+STATUS_FALLBACK_COLORS = ["#42526e", "#0052cc", "#6554c0", "#008da6", "#00857a", "#ff8b00", "#c0173e", "#006644", "#97a0af"]
 
 def api_get(path):
     r = SESSION.get(f"{JIRA_URL}{path}", timeout=60)
@@ -72,6 +73,34 @@ def api_put(path, body):
 def jira_search(jql, maxr=200):
     q = urllib.parse.urlencode({"jql": jql, "maxResults": maxr, "fields": FIELDS})
     return api_get(f"/rest/api/2/search?{q}")
+
+_SCACHE = {"t": 0.0, "list": None}
+def project_status_names():
+    if _SCACHE["list"] is not None and (time.monotonic() - _SCACHE["t"]) < 600:
+        return _SCACHE["list"]
+    seen = set(); names = []
+    try:
+        data = api_get(f"/rest/api/2/project/{PROJECT}/statuses")
+        for issue_type in data or []:
+            for status in issue_type.get("statuses") or []:
+                nm = (status.get("name") or "").strip()
+                if nm and nm not in seen:
+                    seen.add(nm); names.append(nm)
+    except Exception:
+        names = []
+    ordered = [s for s in STATUS_COLORS if s in seen]
+    extra = sorted(s for s in names if s not in STATUS_COLORS)
+    if not ordered and not extra:
+        ordered = list(STATUS_COLORS)
+    _SCACHE["list"] = ordered + extra; _SCACHE["t"] = time.monotonic()
+    return _SCACHE["list"]
+
+def status_colors_for(statuses=()):
+    out = dict(STATUS_COLORS)
+    for i, status in enumerate(statuses or []):
+        if status and status not in out:
+            out[status] = STATUS_FALLBACK_COLORS[i % len(STATUS_FALLBACK_COLORS)]
+    return out
 
 _FCACHE = {"t": 0.0, "list": None}
 def favourite_filters():
@@ -197,8 +226,10 @@ def user(u): return esc(u["displayName"]) if u else "—"
 
 def ordered_statuses(statuses):
     wanted = set(statuses)
-    known = [status for status in STATUS_COLORS if status in wanted]
-    extra = sorted(status for status in wanted if status not in STATUS_COLORS)
+    project_statuses = project_status_names()
+    order = list(STATUS_COLORS) + [s for s in project_statuses if s not in STATUS_COLORS]
+    known = [status for status in order if status in wanted]
+    extra = sorted(status for status in wanted if status not in order)
     return known + extra
 
 def render(jql, maxr):
@@ -228,6 +259,10 @@ def render(jql, maxr):
     except Exception: type_opts = '<option value="Story" selected>Story</option>'
     try: create_ver_opts = all_unreleased_version_options()
     except Exception: create_ver_opts = ""
+    pri_edit_opts = "".join(f'<option value="{esc(p)}">{esc(p)}</option>' for p in PRI_COLORS)
+    try: project_statuses = project_status_names()
+    except Exception: project_statuses = list(STATUS_COLORS)
+    status_colors = status_colors_for(project_statuses)
     err = ""; issues = []; total = 0
     try:
         data = jira_search(jql, maxr); issues = data["issues"]; total = data.get("total", len(issues))
@@ -237,7 +272,7 @@ def render(jql, maxr):
         err = f"Jira fetch failed: {e}"
     from collections import Counter
     cnt = Counter(i["fields"]["status"]["name"] for i in issues)
-    chips = "".join(f'<span class="chip" style="background:{STATUS_COLORS.get(s,"#42526e")}">{esc(s)} <b>{cnt[s]}</b></span>' for s in ordered_statuses(cnt))
+    chips = "".join(f'<span class="chip" style="background:{status_colors.get(s,"#42526e")}">{esc(s)} <b>{cnt[s]}</b></span>' for s in ordered_statuses(cnt))
     rows = []
     for it in issues:
         f = it["fields"]; k = it["key"]; st = f["status"]["name"]
@@ -250,7 +285,7 @@ def render(jql, maxr):
                    f'<option value="">⤳ change…</option>{vopts}</select>')
         rows.append(f"""<tr data-status="{esc(st)}"><td class="sel"><input type="checkbox" class="rowsel" data-key="{esc(k)}"></td><td class="key"><a href="{JIRA_URL}/browse/{k}" target="_blank">{k}</a></td>
         <td>{esc((f.get('issuetype') or {}).get('name',''))}</td><td class="summary">{esc(f.get('summary',''))}</td>
-        <td><span class="badge" style="background:{STATUS_COLORS.get(st,'#42526e')}">{esc(st)}</span></td>
+        <td><span class="badge" style="background:{status_colors.get(st,'#42526e')}">{esc(st)}</span></td>
         <td><span class="pri" style="color:{PRI_COLORS.get(pri,'#7a869a')}">{esc(pri)}</span></td>
         <td>{user(f.get('assignee'))}</td><td>{user(f.get('reporter'))}</td>
         <td>{names(f.get('components')) or '<span class=muted>—</span>'}</td>
@@ -260,7 +295,7 @@ def render(jql, maxr):
         <td class="date">{fmt_dt(f.get('created'))}</td><td class="date">{fmt_dt(f.get('updated'))}</td>
         <td class="date">{fmt_dt(f.get('duedate')) or '<span class=muted>—</span>'}</td><td class="desc">{desc_cell}</td></tr>""")
     now = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    opts = "".join(f'<option value="{esc(s)}">{esc(s)} ({cnt[s]})</option>' for s in ordered_statuses(cnt))
+    opts = "".join(f'<option value="{esc(s)}">{esc(s)} ({cnt[s]})</option>' for s in ordered_statuses(set(cnt) | set(project_statuses)))
     capped = total > len(issues)
     countinfo = "query error" if err else (f"{len(issues)} shown" + (f" of {total} — capped, raise limit" if capped else ""))
     QV = [("All · newest first", "project = YOBO ORDER BY created DESC"),
@@ -408,9 +443,10 @@ th[data-a="1"]::after{{content:"▲";opacity:.95}}th[data-a="0"]::after{{content
 .modal-b{{padding:20px 22px;display:flex;flex-direction:column;gap:15px}}
 .fld{{display:flex;flex-direction:column;gap:6px}}
 .fld>span{{font-size:12px;font-weight:700;color:var(--ink-soft)}}.fld>span em{{color:var(--pink-deep);font-style:normal}}
-.fld input[type=text],.fld textarea{{padding:9px 12px;border:1px solid var(--line-2);border-radius:10px;font:inherit;font-size:13px;background:var(--surface);color:var(--ink);width:100%;transition:border-color .15s,box-shadow .15s}}
+.fld input[type=text],.fld textarea,.fld select{{padding:9px 12px;border:1px solid var(--line-2);border-radius:10px;font:inherit;font-size:13px;background:var(--surface);color:var(--ink);width:100%;transition:border-color .15s,box-shadow .15s}}
+.fld select{{min-height:39px;appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--ink-soft) 50%),linear-gradient(135deg,var(--ink-soft) 50%,transparent 50%);background-position:calc(100% - 16px) 17px,calc(100% - 11px) 17px;background-size:5px 5px,5px 5px;background-repeat:no-repeat;padding-right:32px}}
 .fld textarea{{resize:vertical;min-height:78px;line-height:1.5}}
-.fld input[type=text]:focus,.fld textarea:focus{{outline:none;border-color:var(--pink);box-shadow:0 0 0 3px var(--ring)}}
+.fld input[type=text]:focus,.fld textarea:focus,.fld select:focus{{outline:none;border-color:var(--pink);box-shadow:0 0 0 3px var(--ring)}}
 .fld input[type=file]{{font-size:12px;color:var(--ink-soft)}}
 .fld input[type=file]::file-selector-button{{font:inherit;font-size:12px;font-weight:600;margin-right:10px;padding:7px 12px;border:1px solid var(--line-2);border-radius:9px;background:var(--pink-softer);color:var(--pink-deep);cursor:pointer}}
 .fld input[type=file]::file-selector-button:hover{{background:var(--pink-soft)}}
@@ -472,9 +508,10 @@ th[data-a="1"]::after{{content:"▲";opacity:.95}}th[data-a="0"]::after{{content
         <label class="fld"><span>Type</span><select id="nt-type">{type_opts}</select></label>
         <label class="fld"><span>Fix version</span><select id="nt-fix"><option value="">— none —</option>{create_ver_opts}</select></label>
       </div>
-      <div class="fld-row">
+      <div class="fld-row fld-row-3">
         <label class="fld"><span>Component</span><select id="nt-comp"><option value="">— none —</option>{comp_opts}</select></label>
         <label class="fld"><span>Assignee</span><select id="nt-asg"><option value="">— unassigned —</option>{user_opts}</select></label>
+        <label class="fld"><span>Priority</span><select id="nt-pri"><option value="">— default —</option>{pri_edit_opts}</select></label>
       </div>
       <label class="fld"><span>Attachments</span><input id="nt-file" type="file" multiple></label>
     </div>
@@ -577,7 +614,7 @@ async function saveView(){{const jql=document.querySelector('input[name=jql]').v
   if(!name)return;
   const arr=JSON.parse(localStorage.getItem('jiraViews')||'[]');arr.push({{name:name,jql:jql}});localStorage.setItem('jiraViews',JSON.stringify(arr));loadViews();}}
 let modalTSinit=false;
-function initModalTS(){{if(modalTSinit||!window.TomSelect)return;modalTSinit=true;['#nt-type','#nt-fix','#nt-comp','#nt-asg'].forEach(s=>{{const el=document.querySelector(s);if(el)new TomSelect(el,{{allowEmptyOption:true,maxOptions:null}});}});}}
+function initModalTS(){{if(modalTSinit||!window.TomSelect)return;modalTSinit=true;['#nt-type','#nt-fix','#nt-comp','#nt-asg','#nt-pri'].forEach(s=>{{const el=document.querySelector(s);if(el){{const ts=new TomSelect(el,{{allowEmptyOption:true,maxOptions:null}});ts.wrapper.classList.add('modal-select-ts');}}}});}}
 function openNew(){{document.getElementById('newModal').classList.add('on');initModalTS();setTimeout(()=>{{const s=document.getElementById('nt-sum');if(s)s.focus();}},60);}}
 function closeNew(){{document.getElementById('newModal').classList.remove('on');}}
 document.addEventListener('keydown',e=>{{if(e.key!=='Escape')return;if(document.getElementById('confirmModal').classList.contains('on'))confirmResolve(false);else if(document.getElementById('newModal').classList.contains('on'))closeNew();}});
@@ -587,7 +624,7 @@ async function submitNew(){{
   if(!sum){{notify('Summary is required.','warning');g('nt-sum').focus();return;}}
   const btn=g('nt-submit'),orig=btn.innerHTML;btn.disabled=true;btn.innerHTML='<span class="spin" style="border-color:rgba(255,255,255,.5);border-top-color:#fff"></span> Creating…';
   const comp=g('nt-comp').value;
-  const payload={{summary:sum,description:g('nt-desc').value,issuetype:g('nt-type').value,fixVersion:g('nt-fix').value,components:comp?[comp]:[],assignee:g('nt-asg').value}};
+  const payload={{summary:sum,description:g('nt-desc').value,issuetype:g('nt-type').value,fixVersion:g('nt-fix').value,components:comp?[comp]:[],assignee:g('nt-asg').value,priority:g('nt-pri').value}};
   try{{
     const r=await fetch('/api/create-issue',{{method:'POST',headers:{{'Content-Type':'application/json'}},body:JSON.stringify(payload)}});
     const d=await r.json();
@@ -683,6 +720,8 @@ def do_create_issue(payload):
         fields["components"] = [{"name": c} for c in comps]
     if payload.get("assignee"):
         fields["assignee"] = {"name": payload["assignee"]}
+    if payload.get("priority"):
+        fields["priority"] = {"name": payload["priority"]}
     r = SESSION.post(f"{JIRA_URL}/rest/api/2/issue", json={"fields": fields}, timeout=60)
     if r.status_code >= 300:
         return {"ok": False, "status": r.status_code, "error": r.text[:400]}

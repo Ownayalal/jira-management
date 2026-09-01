@@ -69,6 +69,10 @@ USERS = [{"name": "alice", "displayName": "Alice A"}, {"name": "bob", "displayNa
 PROJECT_META = {"issueTypes": [{"name": "Story", "subtask": False},
                                {"name": "Bug", "subtask": False},
                                {"name": "Sub-task", "subtask": True}]}
+PROJECT_STATUSES = [
+    {"name": "Story", "statuses": [{"name": "New"}, {"name": "In Progress"}, {"name": "Ready for UAT"}, {"name": "Done"}]},
+    {"name": "Bug", "statuses": [{"name": "New"}, {"name": "Blocked"}, {"name": "Ready for UAT"}, {"name": "Cancelled"}]},
+]
 
 
 def fake_api_get(path):
@@ -82,11 +86,13 @@ def fake_api_get(path):
         return USERS
     if path == f"/rest/api/2/project/{PROJECT}":
         return PROJECT_META
+    if path == f"/rest/api/2/project/{PROJECT}/statuses":
+        return PROJECT_STATUSES
     raise AssertionError(f"unexpected api_get path: {path}")
 
 
 def _clear_caches(mod):
-    for name in ("_VCACHE", "_AVCACHE", "_AVMCACHE", "_AVOCACHE", "_CCACHE", "_UCACHE", "_TCACHE", "_AUCACHE", "_FCACHE"):
+    for name in ("_VCACHE", "_AVCACHE", "_AVMCACHE", "_AVOCACHE", "_CCACHE", "_UCACHE", "_TCACHE", "_AUCACHE", "_FCACHE", "_SCACHE"):
         c = getattr(mod, name, None)
         if c is not None:
             c["t"] = 0.0
@@ -206,6 +212,8 @@ def test_homepage_renders():
     assert 'onclick="bulkReporter()"' in body
     assert 'id="bulkpriority"' in body
     assert 'onclick="bulkPriority()"' in body
+    assert 'id="nt-pri"' in body
+    assert '— default —' in body
     assert 'id="reporterOptions"' in body
     assert 'class="reporter"' in body
     assert "AI Status" not in body
@@ -225,6 +233,8 @@ def test_status_filter_preselects_explicit_status_jql():
 
     assert '<option value="In Progress" selected>In Progress (1)</option>' in ctx["opts"]
     assert '<option value="Done" selected>' not in ctx["opts"]
+    assert '<option value="Ready for UAT">Ready for UAT (0)</option>' in ctx["opts"]
+    assert '<option value="Ready for UAT">Ready for UAT</option>' in ctx["bulk_status_opts"]
 
 
 def test_status_lists_follow_workflow_order(monkeypatch):
@@ -263,16 +273,23 @@ def test_static_css_served():
     assert r.status_code == 200
     assert "text/css" in r.headers["content-type"]
     assert ":root" in r.text
+    assert "body:has(#t){height:100dvh;overflow:hidden}" in r.text
+    assert "position:sticky;top:0;z-index:40" in r.text
     assert "#toast" in r.text and "z-index:1000" in r.text
     assert "select.lnk-type" in r.text
     assert ".ts-wrapper.lnk-type" in r.text
     assert ".lnk-add .ts-wrapper.lnk-type" in r.text
     assert ".modal-detail" in r.text
+    assert ".fld input[type=text],.fld textarea,.fld select" in r.text
+    assert "appearance:none" in r.text
+    assert ".modal .ts-wrapper.modal-select-ts .ts-control" in r.text
     assert ".act-change{display:flex" in r.text
     assert 'grid-template-areas:"title issue date start hours minutes add"' in r.text
     assert ".tempo-add-comment{grid-area:comment}" in r.text
     assert ".tempo-field textarea" in r.text
     assert ".tempo-add-btn" in r.text
+    assert ".tempo-edit-btn" in r.text
+    assert ".tempo-duration-edit" in r.text
     assert ".comp-add" in r.text
     assert ".comp-row" in r.text
     assert ".save-view-dialog" in r.text
@@ -282,9 +299,15 @@ def test_static_css_served():
     assert "@keyframes ticket-skeleton" in r.text
     assert "body.ticket-list-loading-active #loadingOverlay.on{display:none}" in r.text
     assert "--ticket-list-top:0px" in r.text
-    assert "max-height:max(260px,calc(100vh - var(--ticket-list-top) - 10px))" in r.text
-    assert "#t thead{position:sticky;top:0;z-index:10}" in r.text
+    assert "--ticket-list-gap:8px" in r.text
+    assert "overscroll-behavior:contain" in r.text
+    assert "height:max(260px,calc(100dvh - var(--ticket-list-top) - var(--ticket-list-gap)))" in r.text
+    assert "max-height:none" in r.text
+    assert "#t thead{position:sticky;top:0;z-index:4}" in r.text
     assert "#t{margin-top:0;overflow:visible}" in r.text
+    assert ".ts-dropdown.ts-drop-up" in r.text
+    assert ".desc-table-wrap" in r.text
+    assert ".desc-table th,.desc-table td" in r.text
     assert ".cmt-mention-menu" in r.text
     assert ".cmt-mention-option" in r.text
 
@@ -296,6 +319,14 @@ def test_static_js_served():
     assert "noteDescModalClosed" in r.text
     assert "visibleCheckedRows" in r.text
     assert "function updateStickyTableHeaderOffset" in r.text
+    assert "function scheduleStickyTableHeaderOffset" in r.text
+    assert "function fitTomSelectDropdown" in r.text
+    assert "function openInlineTomSelect" in r.text
+    assert "function attachRowTomSelect" in r.text
+    assert "ts.dropdown.classList.toggle('ts-drop-up',up)" in r.text
+    assert "ts.dropdown_content.style.maxHeight=h+'px'" in r.text
+    assert "openInlineTomSelect(ts)" in r.text
+    assert "attachRowTomSelect(ts)" in r.text
     assert "document.querySelector('.wrap')" in r.text
     assert "setupStickyTableHeader();" in r.text
     assert "initBulkSelects" in r.text
@@ -322,28 +353,52 @@ def test_static_js_served():
     assert "_crNeedsReload" in r.text
     assert "function _textSearchTerm" in r.text
     assert "function searchIssueKey" in r.text
+    assert "function isExplicitIssueKeySearch" in r.text
+    assert "function searchTextTerm" in r.text
+    assert r"\d+\*)$" in r.text
+    assert '"2983*"' in r.text
+    assert '"2983" searches text plus YOBO-2983' in r.text
     assert "return m?'YOBO-'+m[1]:''" in r.text
+    assert "const localIdKey=searchIssueKey(rawSearch)" in r.text
+    assert "const explicitIdSearch=isExplicitIssueKeySearch(rawSearch)" in r.text
+    assert "if(explicitIdSearch)return ''" in r.text
+    assert 'project = YOBO AND key = "\'+_idKey+\'" ORDER BY updated DESC' in r.text
     assert "_idKey=searchIssueKey(raw)" in r.text
     assert "function bulkReporter" in r.text
     assert "function bulkPriority" in r.text
     assert "function addReporterEditors" in r.text
     assert "/api/reporter" in r.text
     assert "/api/priority" in r.text
+    assert "inst['#nt-pri']" in r.text
+    assert "priority:priority" in r.text
     assert "statuses.map(_q)" in r.text
     assert "types.map(_q)" in r.text
     assert "comps.map(_q)" in r.text
     assert '"status in (\'+statuses.map(v=>\'"\'+_q(v)+\'"\')' not in r.text
     assert "function uploadFilesForIssue" in r.text
+    assert "function uploadFailureMsg" in r.text
+    assert "Jira returned')!==0" in r.text
+    assert "headers['X-File-Type']=f.type" in r.text
+    assert "f.size>25*1024*1024" in r.text
+    assert "uploadErrors.join(' · ')" in r.text
     assert "aifilter" not in r.text
     assert "data.aistatus" not in r.text
     assert "summary-lookup-table" in r.text
     assert "openDescEditTab" in r.text
+    assert "const _JIRA_TEXT_STOP_WORDS=new Set" in r.text
+    assert "function _textSearchTokens" in r.text
     assert "function _textSearchWildcardTerm" in r.text
-    assert 'summary ~ "\'+term+\'"' in r.text
+    assert "function _textSearchClause" in r.text
+    assert 'field+\' ~ "\'+_q(w)+\'*"\'' in r.text
+    assert "_textSearchClause('summary',term)" in r.text
     assert 'summary ~ "\'+wild+\'"' in r.text
+    assert "_textSearchClause('description',term)" in r.text
     assert 'description ~ "\'+wild+\'"' in r.text
     assert "ticketEdit:" in r.text
+    assert "function parseJiraTableRow" in r.text
+    assert "desc-table-wrap" in r.text
     assert "function initModalSelect" in r.text
+    assert "ts.wrapper.classList.add('modal-select-ts')" in r.text
     assert "modalTSinit" not in r.text
     assert "function setupNewLinks" in r.text
     assert "function addNewLink" in r.text
@@ -424,6 +479,11 @@ def test_ticket_edit_js_served():
     assert "/api/summary" in r.text
     assert "/api/attach" in r.text
     assert "function teUploadFiles" in r.text
+    assert "function teUploadFailureMsg" in r.text
+    assert "Jira returned')!==0" in r.text
+    assert "headers['X-File-Type']=f.type" in r.text
+    assert "f.size>25*1024*1024" in r.text
+    assert "uploadNotes.join(' · ')" in r.text
     assert "teLoadCached" in r.text
     assert "Jira returned an empty description" in r.text
 
@@ -460,6 +520,7 @@ def test_tempo_page_renders_without_fetching_jira():
     assert '<textarea id="tempo-add-comment"' in body
     assert 'class="tempo-add-btn"' in body
     assert 'id="tempo-results"' in body
+    assert "<th>Actions</th>" in body
     assert "/static/js/tempo.js" in body
     assert "⏱️" in body
     assert 'id="tempo-add-date" type="date">' in body
@@ -473,6 +534,10 @@ def test_tempo_js_served():
     assert r.status_code == 200
     assert "loadTempo" in r.text
     assert "addTempo" in r.text
+    assert "startTempoEdit" in r.text
+    assert "saveTempoEdit" in r.text
+    assert "tempo-edit-btn" in r.text
+    assert "method:'PUT'" in r.text
     assert "minutes" in r.text
     assert "validateTempoIssue" in r.text
     assert "/api/tempo-worklogs" in r.text
@@ -626,6 +691,66 @@ def test_add_tempo_worklog_accepts_minutes_without_hours(monkeypatch):
     assert result["ok"] is True
     assert result["hours"] == 0.25
     assert seen["body"]["timeSpentSeconds"] == 900
+
+
+def test_tempo_update_worklog_endpoint_wiring(monkeypatch):
+    seen = {}
+
+    def fake_update(payload):
+        seen["payload"] = payload
+        return {"ok": True, "issue": "YOBO-127", "id": "60002", "hours": 1.25}
+
+    monkeypatch.setattr(jc, "do_update_tempo_worklog", fake_update, raising=False)
+
+    r = client.put("/api/tempo-worklog", json={
+        "issue": "YOBO-127",
+        "id": "60002",
+        "date": "2026-08-05",
+        "time": "10:15",
+        "hours": 1,
+        "minutes": 15,
+        "comment": "Updated work",
+    })
+
+    assert r.status_code == 200
+    assert r.json()["id"] == "60002"
+    assert seen["payload"]["time"] == "10:15"
+    assert seen["payload"]["minutes"] == 15
+
+
+def test_update_tempo_worklog_writes_existing_worklog(monkeypatch):
+    seen = {}
+
+    class Resp:
+        status_code = 200
+
+        def raise_for_status(self):
+            pass
+
+    def fake_put(url, json=None, timeout=0):
+        seen.update(url=url, body=json, timeout=timeout)
+        return Resp()
+
+    monkeypatch.setattr(jc.SESSION, "put", fake_put)
+
+    result = jc.do_update_tempo_worklog({
+        "issue": "YOBO-127",
+        "id": "60002",
+        "date": "2026-08-05",
+        "time": "10:15",
+        "hours": 1,
+        "minutes": 15,
+        "comment": "Updated work",
+        "visibility": {"type": "group", "value": "jira-users"},
+    })
+
+    assert result["ok"] is True
+    assert result["hours"] == 1.25
+    assert "/rest/api/2/issue/YOBO-127/worklog/60002?adjustEstimate=leave" in seen["url"]
+    assert seen["body"]["started"] == "2026-08-05T10:15:00.000+0000"
+    assert seen["body"]["timeSpentSeconds"] == 4500
+    assert seen["body"]["comment"] == "Updated work"
+    assert seen["body"]["visibility"]["value"] == "jira-users"
 
 def test_hot_api_routes_offload_blocking_jira_calls():
     with open(os.path.join(ROOT, "app", "routes", "api.py"), encoding="utf-8") as f:
@@ -874,10 +999,11 @@ def test_create_epic_sends_epic_name_field(monkeypatch):
 
     monkeypatch.setattr(jc.SESSION, "post", fake_post)
 
-    result = jc.do_create_issue({"summary": "Daily insight message", "issuetype": "Epic"})
+    result = jc.do_create_issue({"summary": "Daily insight message", "issuetype": "Epic", "priority": "2 - High"})
 
     assert result == {"ok": True, "key": "YOBO-10"}
     assert seen["body"]["fields"]["customfield_10103"] == "Daily insight message"
+    assert seen["body"]["fields"]["priority"] == {"name": "2 - High"}
 
 
 def test_create_issue_recovers_after_read_timeout(monkeypatch):
@@ -1381,17 +1507,18 @@ def test_version_rfd_to_pv_moves_only_ready(monkeypatch):
 
 def test_attach_endpoint_wiring(monkeypatch):
     seen = {}
-    def fake_attach(key, filename, data, size=None):
-        seen.update(key=key, filename=filename, n=len(data.read()), size=size)
+    def fake_attach(key, filename, data, size=None, content_type=None):
+        seen.update(key=key, filename=filename, n=len(data.read()), size=size, content_type=content_type)
         return {"ok": True}
     monkeypatch.setattr(jc, "do_attach", fake_attach)
     r = client.post("/api/attach?key=YOBO-1", content=b"filebytes",
-                    headers={"X-Filename": "report%20final.pdf"})
+                    headers={"X-Filename": "report%20final.pdf", "X-File-Type": "video/mp4"})
     assert r.status_code == 200
     assert seen["key"] == "YOBO-1"
     assert seen["filename"] == "report final.pdf"  # URL-decoded
     assert seen["n"] == len(b"filebytes")
     assert seen["size"] == len(b"filebytes")
+    assert seen["content_type"] == "video/mp4"
 
 
 def test_do_attach_uses_upload_session_without_json_content_type(monkeypatch):
@@ -1411,7 +1538,8 @@ def test_do_attach_uses_upload_session_without_json_content_type(monkeypatch):
 
     assert result == {"ok": True, "size": 5}
     assert seen["url"].endswith("/rest/api/2/issue/YOBO-1/attachments")
-    assert seen["files"]["file"][0] == "screen.png"
+    assert seen["files"]["file"][:2] == ("screen.png", b"image")
+    assert seen["files"]["file"][2] == "application/octet-stream"
     assert "Content-Type" not in jc.UPLOAD_SESSION.headers
 
 
@@ -1452,9 +1580,29 @@ def test_do_attach_retries_gateway_error_and_cleans_html(monkeypatch):
 
     assert result["ok"] is False
     assert result["status"] == 502
-    assert result["error"] == "Jira returned 502: 502 Bad Gateway"
+    assert result["error"] == "Jira returned 502: 502 Bad Gateway. Please retry the attachment upload."
     assert "<html>" not in result["error"]
     assert len(calls) == 3
+
+
+def test_clean_jira_error_includes_json_messages():
+    msg = jc._clean_jira_error(
+        '{"errorMessages":["Attachment exceeds upload limit"],"errors":{"file":"video/mp4 rejected"}}',
+        400,
+    )
+
+    assert msg == "Jira returned 400: Attachment exceeds upload limit video/mp4 rejected"
+
+
+def test_clean_jira_error_gives_large_file_guidance():
+    msg = jc._clean_jira_error(
+        "<html><head><title>Request Entity Too Large</title></head></html>",
+        413,
+    )
+
+    assert "Jira returned 413" in msg
+    assert "too large for Jira" in msg
+    assert "compress the video" in msg
 
 
 def test_delete_attachment_client_calls_jira(monkeypatch):

@@ -75,8 +75,10 @@ def _status_filter_values(jql):
 
 def _ordered_statuses(statuses):
     wanted = set(statuses)
-    known = [status for status in STATUS_COLORS if status in wanted]
-    extra = sorted(status for status in wanted if status not in STATUS_COLORS)
+    project_statuses = getattr(jc, "project_status_names", lambda: [])()
+    order = list(STATUS_COLORS) + [s for s in project_statuses if s not in STATUS_COLORS]
+    known = [status for status in order if status in wanted]
+    extra = sorted(status for status in wanted if status not in order)
     return known + extra
 
 
@@ -127,8 +129,11 @@ def build_context(jql, maxr):
     except Exception: type_opts = '<option value="Story" selected>Story</option>'
     try: create_ver_opts = jc.all_version_options_grouped()   # unreleased + released, grouped
     except Exception: create_ver_opts = ""
+    try: project_statuses = jc.project_status_names()
+    except Exception: project_statuses = list(STATUS_COLORS)
+    status_colors = jc.status_colors_for(project_statuses)
     # Target statuses for the bulk status-change control.
-    bulk_status_opts = "".join(f'<option value="{esc(s)}">{esc(s)}</option>' for s in STATUS_COLORS)
+    bulk_status_opts = "".join(f'<option value="{esc(s)}">{esc(s)}</option>' for s in project_statuses)
     err = ""; issues = []; total = 0
     try:
         data = jc.jira_search(jql, maxr); issues = data["issues"]; total = data.get("total", len(issues))
@@ -137,7 +142,7 @@ def build_context(jql, maxr):
     except Exception as e:
         err = f"Jira fetch failed: {e}"
     cnt = Counter(i["fields"]["status"]["name"] for i in issues)
-    chips = "".join(f'<span class="chip" style="background:{STATUS_COLORS.get(s,"#42526e")}">{esc(s)} <b>{cnt[s]}</b></span>' for s in _ordered_statuses(cnt))
+    chips = "".join(f'<span class="chip" style="background:{status_colors.get(s,"#42526e")}">{esc(s)} <b>{cnt[s]}</b></span>' for s in _ordered_statuses(cnt))
     rows = []
     for it in issues:
         f = it["fields"]; k = it["key"]; st = f["status"]["name"]
@@ -156,7 +161,7 @@ def build_context(jql, maxr):
                    f'{esc(rep.get("displayName","")) or "<span class=muted>—</span>"}</td>')
         rows.append(f"""<tr data-status="{esc(st)}" data-type="{esc(tname)}"><td class="sel"><input type="checkbox" class="rowsel" data-key="{esc(k)}"></td><td class="key">{type_icon(tname)}<a href="{JIRA_URL}/browse/{k}" target="_blank">{k}</a></td>
         <td class="type" data-key="{esc(k)}" data-type="{esc(tname)}" title="Click to change type">{esc(tname)}</td><td class="summary">{esc(f.get('summary',''))}</td>
-        <td><span class="badge" style="background:{STATUS_COLORS.get(st,'#42526e')}">{esc(st)}</span></td>
+        <td><span class="badge" style="background:{status_colors.get(st,'#42526e')}">{esc(st)}</span></td>
         <td class="prio" data-key="{esc(k)}" data-pri="{esc(pri)}" title="Click to change priority"><span class="pri" style="color:{PRI_COLORS.get(pri,'#7a869a')}">{esc(pri) or '<span class=muted>—</span>'}</span></td>
         {asgcell}{repcell}
         <td class="comp" data-key="{esc(k)}" data-comp="{esc(', '.join(c.get('name','') for c in (f.get('components') or [])))}" title="Click to edit components">{names(f.get('components')) or '<span class=muted>—</span>'}</td>
@@ -168,7 +173,7 @@ def build_context(jql, maxr):
         <td class="date">{fmt_dt(f.get('duedate')) or '<span class=muted>—</span>'}</td><td class="desc">{desc_cell}</td></tr>""")
     now = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     status_sel = _status_filter_values(jql)
-    status_names = _ordered_statuses(set(cnt) | set(status_sel))
+    status_names = _ordered_statuses(set(cnt) | set(status_sel) | set(project_statuses))
     status_sel_set = set(status_sel)
     opts = "".join(f'<option value="{esc(s)}"{" selected" if s in status_sel_set else ""}>{esc(s)} ({cnt[s]})</option>' for s in status_names)
     capped = total > len(issues)
@@ -199,7 +204,7 @@ def build_context(jql, maxr):
         "create_ver_opts": create_ver_opts, "comp_opts": comp_opts,
         "user_opts": user_opts, "maxr": maxr, "asg_filter_opts": asg_filter_opts,
         "type_filter_opts": type_filter_opts, "bulk_status_opts": bulk_status_opts,
-        "status_colors": STATUS_COLORS,
+        "status_colors": status_colors,
         "user_opts_asg": jc.assignee_filter_options(""),
         "type_icons": {k: list(v) for k, v in TYPE_ICONS.items()},
         "type_edit_opts": jc.type_filter_options(),

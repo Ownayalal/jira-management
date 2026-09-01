@@ -48,6 +48,7 @@ STATUS_COLORS = {"New":"#42526e","Assigned":"#5243aa","In Progress":"#0052cc","R
     "Blocked":"#c0173e","Done":"#006644","Cancelled":"#97a0af"}
 PRI_COLORS = {"1 - Highest":"#cd1317","2 - High":"#d04437","3 - Medium":"#e2900f","4 - Low":"#57a55a","5 - Lowest":"#7a869a"}
 TEMPO_CONFIRM = "MOVE_TEMPO_DATES"
+STATUS_FALLBACK_COLORS = ["#42526e", "#0052cc", "#6554c0", "#008da6", "#00857a", "#ff8b00", "#c0173e", "#006644", "#97a0af"]
 
 
 def api_get(path):
@@ -66,6 +67,39 @@ def api_put(path, body):
 def jira_search(jql, maxr=200):
     q = urllib.parse.urlencode({"jql": jql, "maxResults": maxr, "fields": LIST_FIELDS})
     return api_get(f"/rest/api/2/search?{q}")
+
+
+_SCACHE = {"t": 0.0, "list": None}
+def project_status_names():
+    """Statuses available to this project from Jira metadata, preserving local workflow order first."""
+    if _SCACHE["list"] is not None and (time.monotonic() - _SCACHE["t"]) < 600:
+        return _SCACHE["list"]
+    seen = set()
+    names = []
+    try:
+        data = api_get(f"/rest/api/2/project/{PROJECT}/statuses")
+        for issue_type in data or []:
+            for status in issue_type.get("statuses") or []:
+                nm = (status.get("name") or "").strip()
+                if nm and nm not in seen:
+                    seen.add(nm); names.append(nm)
+    except Exception:
+        names = []
+    ordered = [s for s in STATUS_COLORS if s in seen]
+    extra = sorted(s for s in names if s not in STATUS_COLORS)
+    if not ordered and not extra:
+        ordered = list(STATUS_COLORS)
+    _SCACHE["list"] = ordered + extra
+    _SCACHE["t"] = time.monotonic()
+    return _SCACHE["list"]
+
+
+def status_colors_for(statuses=()):
+    out = dict(STATUS_COLORS)
+    for i, status in enumerate(statuses or []):
+        if status and status not in out:
+            out[status] = STATUS_FALLBACK_COLORS[i % len(STATUS_FALLBACK_COLORS)]
+    return out
 
 
 def _parse_day(value):
@@ -284,6 +318,60 @@ def do_add_tempo_worklog(payload):
         "issue": issue,
         "id": str(data.get("id") or ""),
         "started": data.get("started") or started,
+        "hours": round(seconds / 3600, 2),
+        "seconds": seconds,
+    }
+
+
+def do_update_tempo_worklog(payload):
+    issue = (payload.get("issue") or "").strip().upper()
+    worklog_id = str(payload.get("id") or "").strip()
+    if not re.match(r"^[A-Z][A-Z0-9]+-\d+$", issue):
+        return {"ok": False, "error": "Issue key is required, e.g. YOBO-127"}
+    if not re.match(r"^\d+$", worklog_id):
+        return {"ok": False, "error": "Worklog id is required"}
+    day = (payload.get("date") or "").strip()
+    try:
+        _parse_day(day)
+    except Exception:
+        return {"ok": False, "error": "Date is required in YYYY-MM-DD format"}
+    try:
+        hours = float(payload.get("hours") or 0)
+    except Exception:
+        return {"ok": False, "error": "Hours must be a number"}
+    try:
+        minutes = int(payload.get("minutes") or 0)
+    except Exception:
+        return {"ok": False, "error": "Minutes must be a whole number"}
+    if hours < 0:
+        return {"ok": False, "error": "Hours cannot be negative"}
+    if minutes < 0 or minutes > 59:
+        return {"ok": False, "error": "Minutes must be between 0 and 59"}
+    seconds = int(round(hours * 3600)) + (minutes * 60)
+    if seconds <= 0:
+        return {"ok": False, "error": "Enter hours or minutes greater than 0"}
+    try:
+        started = _tempo_started_from_parts(day, payload.get("time"))
+    except ValueError as e:
+        return {"ok": False, "error": str(e)}
+    body = {
+        "comment": (payload.get("comment") or "").strip(),
+        "started": started,
+        "timeSpentSeconds": seconds,
+    }
+    if payload.get("visibility"):
+        body["visibility"] = payload["visibility"]
+    r = SESSION.put(
+        f"{JIRA_URL}/rest/api/2/issue/{issue}/worklog/{worklog_id}?adjustEstimate=leave",
+        json=body,
+        timeout=60,
+    )
+    r.raise_for_status()
+    return {
+        "ok": True,
+        "issue": issue,
+        "id": worklog_id,
+        "started": started,
         "hours": round(seconds / 3600, 2),
         "seconds": seconds,
     }
@@ -628,6 +716,8 @@ def do_create_issue(payload):
         fields["components"] = [{"name": c} for c in comps]
     if payload.get("assignee"):
         fields["assignee"] = {"name": payload["assignee"]}
+    if payload.get("priority"):
+        fields["priority"] = {"name": payload["priority"]}
     try:
         r = SESSION.post(f"{JIRA_URL}/rest/api/2/issue", json={"fields": fields}, timeout=(10, 180))
     except requests.exceptions.Timeout:
@@ -676,24 +766,30 @@ def do_duplicate_issue(payload):
     return {"ok": True, "key": newkey, "summary": summary, "source": key}
 
 
-def do_attach(key, filename, data, size=None):
+def do_attach(key, filename, data, size=None, content_type=None):
     # Use the upload session, not SESSION: multipart must not inherit application/json.
     if not key:
         return {"ok": False, "error": "missing issue key"}
     upload_name = filename or "upload.bin"
+    upload_type = content_type or "application/octet-stream"
     last = None
     for attempt in range(3):
         if hasattr(data, "seek"):
             data.seek(0)
         try:
             r = UPLOAD_SESSION.post(f"{JIRA_URL}/rest/api/2/issue/{key}/attachments",
-                                    files={"file": (upload_name, data)}, timeout=(10, 300))
+                                    files={"file": (upload_name, data, upload_type)}, timeout=(30, 900))
         except requests.exceptions.Timeout:
             if _recover_attachment(key, upload_name, size):
                 return {"ok": True, "size": size, "recovered": True,
                         "warning": "Jira timed out after receiving the attachment; recovered it from the issue."}
             last = {"ok": False, "timeout": True, "size": size,
-                    "error": "Jira timed out while uploading the attachment. It may still appear on the ticket."}
+                    "error": "Jira timed out while uploading the attachment. Large videos can take several minutes; it may still appear on the ticket."}
+        except requests.exceptions.RequestException as e:
+            if _recover_attachment(key, upload_name, size):
+                return {"ok": True, "size": size, "recovered": True,
+                        "warning": "Jira connection dropped after receiving the attachment; recovered it from the issue."}
+            last = {"ok": False, "size": size, "retry": True, "error": _clean_upload_exception(e)}
         else:
             if r.status_code < 300:
                 return {"ok": True, "size": size}
@@ -701,7 +797,7 @@ def do_attach(key, filename, data, size=None):
                 return {"ok": True, "size": size, "recovered": True,
                         "warning": f"Jira returned {r.status_code}, but the attachment is present on the issue."}
             last = {"ok": False, "status": r.status_code, "error": _clean_jira_error(r.text, r.status_code), "size": size}
-        if attempt < 2 and (last.get("timeout") or last.get("status") in (502, 503, 504)):
+        if attempt < 2 and (last.get("timeout") or last.get("retry") or last.get("status") in (502, 503, 504)):
             time.sleep(0.8 * (attempt + 1))
             continue
         break
@@ -710,17 +806,45 @@ def do_attach(key, filename, data, size=None):
 
 def _clean_jira_error(text, status=None):
     text = text or ""
+    msg = ""
+    try:
+        payload = json.loads(text)
+        messages = payload.get("errorMessages") or []
+        errors = payload.get("errors") or {}
+        if isinstance(errors, dict):
+            messages.extend(str(v) for v in errors.values() if v)
+        elif errors:
+            messages.append(str(errors))
+        msg = " ".join(str(m) for m in messages if m).strip()
+    except Exception:
+        msg = ""
     title = re.search(r"<title>\s*(.*?)\s*</title>", text, re.I | re.S)
     h1 = re.search(r"<h1>\s*(.*?)\s*</h1>", text, re.I | re.S)
-    if title or h1:
+    if not msg and (title or h1):
         msg = title.group(1) if title else h1.group(1)
         msg = re.sub(r"\s+", " ", html.unescape(msg)).strip()
-        return f"Jira returned {status}: {msg}" if status else msg
-    msg = re.sub(r"<[^>]+>", " ", text)
-    msg = re.sub(r"\s+", " ", html.unescape(msg)).strip()
+    if not msg:
+        msg = re.sub(r"<[^>]+>", " ", text)
+        msg = re.sub(r"\s+", " ", html.unescape(msg)).strip()
+    lower = msg.lower()
+    if status == 413 or "request entity too large" in lower or "too large" in lower:
+        detail = msg or "Request Entity Too Large"
+        return f"Jira returned {status}: {detail}. The file is too large for Jira; compress the video or upload it elsewhere and paste the link."
+    if status == 415 or "unsupported media" in lower:
+        detail = msg or "Unsupported Media Type"
+        return f"Jira returned {status}: {detail}. Jira did not accept this file type."
     if status in (502, 503, 504):
-        return f"Jira gateway error {status}. Please retry the attachment upload."
-    return msg[:800] if msg else f"Jira returned HTTP {status}"
+        detail = msg or f"gateway error {status}"
+        return f"Jira returned {status}: {detail}. Please retry the attachment upload."
+    detail = msg[:800] if msg else f"HTTP {status}"
+    return f"Jira returned {status}: {detail}" if status else detail
+
+
+def _clean_upload_exception(exc):
+    msg = re.sub(r"\s+", " ", str(exc or "")).strip()
+    if not msg:
+        msg = exc.__class__.__name__
+    return f"Attachment upload connection failed: {msg[:300]}"
 
 
 def _recover_attachment(key, filename, size=None):

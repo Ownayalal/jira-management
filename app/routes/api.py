@@ -375,6 +375,18 @@ async def add_tempo_worklog(request: Request):
     return _respond(result)
 
 
+@router.put("/api/tempo-worklog")
+async def update_tempo_worklog(request: Request):
+    try:
+        payload = json.loads(await request.body() or b"{}")
+        result = await _jira(jc.do_update_tempo_worklog, payload)
+    except requests.exceptions.HTTPError as e:
+        result = {"ok": False, "status": e.response.status_code, "error": e.response.text[:300]}
+    except Exception as e:
+        result = {"ok": False, "error": str(e)}
+    return _respond(result)
+
+
 @router.post("/api/create-version")
 async def create_version(request: Request):
     try:
@@ -536,9 +548,10 @@ async def attach(request: Request):
     try:
         key = request.query_params.get("key", "")
         fn = urllib.parse.unquote(request.headers.get("X-Filename", "upload.bin"))
+        content_type = request.headers.get("X-File-Type") or request.headers.get("Content-Type") or "application/octet-stream"
         data, size = await _upload_to_tempfile(request)
         try:
-            result = await _jira(jc.do_attach, key, fn, data, size)
+            result = await _jira(jc.do_attach, key, fn, data, size, content_type)
         finally:
             data.close()
     except requests.exceptions.HTTPError as e:

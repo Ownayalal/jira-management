@@ -123,9 +123,10 @@
         <label class="fld"><span>Type</span><select id="nt-type">{{ type_opts|safe }}</select></label>
         <label class="fld"><span>Fix version</span><select id="nt-fix"><option value="">— none —</option>{{ create_ver_opts|safe }}</select></label>
       </div>
-      <div class="fld-row">
+      <div class="fld-row fld-row-3">
         <label class="fld"><span>Component</span><select id="nt-comp" multiple placeholder="— none —">{{ comp_opts|safe }}</select></label>
         <label class="fld"><span>Assignee</span><select id="nt-asg"><option value="">— unassigned —</option>{{ user_opts|safe }}</select></label>
+        <label class="fld"><span>Priority</span><select id="nt-pri"><option value="">— default —</option>{{ pri_edit_opts|safe }}</select></label>
       </div>
       <label class="fld"><span>Linked issues</span>
         <div class="lnk-add nt-link-add">
