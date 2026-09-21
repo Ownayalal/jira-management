@@ -55,7 +55,7 @@ if Retry:
 FIELDS = "summary,description,status,assignee,reporter,priority,issuetype,fixVersions,versions,components,labels,created,updated,duedate,resolution"
 STATUS_COLORS = {"New":"#42526e","Assigned":"#5243aa","In Progress":"#0052cc","Ready for Code Review":"#0747a6",
     "Ready for Test":"#6554c0","Under Testing":"#ff8b00","Ready for Deploy":"#00857a","Pending Verification":"#008da6",
-    "Blocked":"#c0173e","Done":"#006644","Cancelled":"#97a0af"}
+    "Prod Tested":"#007f73","Blocked":"#c0173e","Done":"#006644","Cancelled":"#97a0af"}
 PRI_COLORS = {"1 - Highest":"#cd1317","2 - High":"#d04437","3 - Medium":"#e2900f","4 - Low":"#57a55a","5 - Lowest":"#7a869a"}
 STATUS_FALLBACK_COLORS = ["#42526e", "#0052cc", "#6554c0", "#008da6", "#00857a", "#ff8b00", "#c0173e", "#006644", "#97a0af"]
 

@@ -20,7 +20,7 @@ def index(request: Request):
         maxr = max(1, min(1000, int(qp.get("max", "200"))))
     except Exception:
         maxr = 200
-    ctx = build_context(jql, maxr)
+    ctx = build_context(jql, maxr, qp.get("search"))
     return templates.TemplateResponse(request, "index.html", ctx)
 
 

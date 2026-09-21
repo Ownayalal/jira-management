@@ -399,6 +399,18 @@ async def create_version(request: Request):
     return _respond(result)
 
 
+@router.post("/api/create-versions-bulk")
+async def create_versions_bulk(request: Request):
+    try:
+        payload = json.loads(await request.body() or b"{}")
+        result = await _jira(jc.do_create_versions_bulk, payload)
+    except requests.exceptions.HTTPError as e:
+        result = {"ok": False, "status": e.response.status_code, "error": e.response.text[:300]}
+    except Exception as e:
+        result = {"ok": False, "error": str(e)}
+    return _respond(result)
+
+
 @router.post("/api/create-component")
 async def create_component(request: Request):
     try:

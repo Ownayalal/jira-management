@@ -45,7 +45,7 @@ DETAIL_FIELDS = "description,attachment,comment,summary,issuelinks,status,priori
 FIELDS = LIST_FIELDS
 STATUS_COLORS = {"New":"#42526e","Assigned":"#5243aa","In Progress":"#0052cc","Ready for Code Review":"#0747a6",
     "Ready for Test":"#6554c0","Under Testing":"#ff8b00","Ready for Deploy":"#00857a","Pending Verification":"#008da6",
-    "Blocked":"#c0173e","Done":"#006644","Cancelled":"#97a0af"}
+    "Prod Tested":"#007f73","Blocked":"#c0173e","Done":"#006644","Cancelled":"#97a0af"}
 PRI_COLORS = {"1 - Highest":"#cd1317","2 - High":"#d04437","3 - Medium":"#e2900f","4 - Low":"#57a55a","5 - Lowest":"#7a869a"}
 TEMPO_CONFIRM = "MOVE_TEMPO_DATES"
 STATUS_FALLBACK_COLORS = ["#42526e", "#0052cc", "#6554c0", "#008da6", "#00857a", "#ff8b00", "#c0173e", "#006644", "#97a0af"]
@@ -618,7 +618,8 @@ def all_version_options_grouped():
             for prod in sorted(p for (r, p) in buckets if r == released):
                 label = ("Released · " if released else "Unreleased · ") + prod
                 names_ = sorted(buckets[(released, prod)], key=_vkey)
-                out += f'<optgroup label="{esc(label)}">' + "".join(f'<option value="{esc(n)}">{esc(n)}</option>' for n in names_) + "</optgroup>"
+                rel_attr = "1" if released else "0"
+                out += f'<optgroup label="{esc(label)}">' + "".join(f'<option value="{esc(n)}" data-released="{rel_attr}">{esc(n)}</option>' for n in names_) + "</optgroup>"
         _AVOCACHE["html"] = out; _AVOCACHE["t"] = time.monotonic()
         return out
     except Exception:
@@ -956,40 +957,44 @@ DONE_FORWARD_PATH = [
     "Under Testing",
     "Ready for Deploy",
     "Pending Verification",
+    "Prod Tested",
     "Done",
 ]
 
 
-def _next_done_forward_transition(transitions, visited):
+def _next_forward_transition(transitions, target, visited):
     rank = {name.lower(): i for i, name in enumerate(DONE_FORWARD_PATH)}
+    target_rank = rank.get(target.lower())
+    if target_rank is None:
+        return None
     candidates = []
     for t in transitions:
         name = _transition_target(t)
         low = name.lower()
-        if low in rank and low not in visited and low != "done":
+        if low in rank and rank[low] <= target_rank and low not in visited and low != target.lower():
             candidates.append((rank[low], t))
     return max(candidates, key=lambda item: item[0])[1] if candidates else None
 
 
-def _transition_to_done_via_forward_path(key, transitions):
+def _transition_to_status_via_forward_path(key, target, transitions):
     path = []
     visited = set()
     menu = transitions
-    for _ in range(8):
-        to_done = _transition_match(menu, "Done")
-        if to_done:
-            res = _apply_transition_id(key, to_done["id"])
+    for _ in range(len(DONE_FORWARD_PATH) + 1):
+        direct = _transition_match(menu, target)
+        if direct:
+            res = _apply_transition_id(key, direct["id"])
             if not res.get("ok"):
                 return {"ok": False, "now": path[-1] if path else None,
-                        "status": res.get("status"), "error": res.get("error") or "Done transition failed"}
-            return {"ok": True, "now": "Done", "path": path + ["Done"]}
+                        "status": res.get("status"), "error": res.get("error") or f"{target} transition failed"}
+            return {"ok": True, "now": target, "path": path + [target]}
 
-        nxt = _next_done_forward_transition(menu, visited)
+        nxt = _next_forward_transition(menu, target, visited)
         if not nxt:
             now = path[-1] if path else None
             prefix = f"Moved to {' -> '.join(path)}, but " if path else ""
             return {"ok": False, "now": now,
-                    "error": f"{prefix}no safe forward transition path to Done was available. Available: {_transition_names(menu)}"}
+                    "error": f"{prefix}no safe forward transition path to {target} was available. Available: {_transition_names(menu)}"}
         name = _transition_target(nxt)
         res = _apply_transition_id(key, nxt["id"])
         if not res.get("ok"):
@@ -999,16 +1004,16 @@ def _transition_to_done_via_forward_path(key, transitions):
         visited.add(name.lower())
         menu = _transition_menu(key)
     return {"ok": False, "now": path[-1] if path else None,
-            "error": f"Stopped after too many transitions while trying to reach Done. Path: {' -> '.join(path)}"}
+            "error": f"Stopped after too many transitions while trying to reach {target}. Path: {' -> '.join(path)}"}
 
 
 def do_transition(payload):
     """Move an issue to a target status.
 
     Jira only allows valid workflow transitions. For target New, use a path
-    through Blocked when Jira does not expose a direct transition. For Done,
-    walk only through known forward progress statuses and never through New,
-    Blocked, or Cancelled.
+    through Blocked when Jira does not expose a direct transition. For forward
+    workflow moves, walk only through known forward progress statuses and never
+    through New, Blocked, or Cancelled.
     """
     key = payload.get("key"); target = (payload.get("status") or "").strip()
     if not key or not target:
@@ -1021,11 +1026,11 @@ def do_transition(payload):
             if not result.get("ok"):
                 return result
             path = result.get("path") or ["New"]
-        elif target.lower() == "done":
-            result = _transition_to_done_via_forward_path(key, trans)
+        elif target.lower() in {s.lower() for s in DONE_FORWARD_PATH}:
+            result = _transition_to_status_via_forward_path(key, target, trans)
             if not result.get("ok"):
                 return result
-            path = result.get("path") or ["Done"]
+            path = result.get("path") or [target]
         else:
             return {"ok": False, "error": f"No direct transition to '{target}' from here. Available: {_transition_names(trans)}"}
     else:
@@ -1717,12 +1722,14 @@ def do_delete_version(payload):
     vid = payload.get("id")
     if not vid:
         return {"ok": False, "error": "missing version id"}
-    params = {}
+    body = {}
     move_to = payload.get("moveFixIssuesTo")
     if move_to:
-        params["moveFixIssuesTo"] = f"{JIRA_URL}/rest/api/2/version/{move_to}"
-    q = ("?" + urllib.parse.urlencode(params)) if params else ""
-    r = SESSION.delete(f"{JIRA_URL}/rest/api/2/version/{vid}{q}", timeout=60)
+        try:
+            body["moveFixIssuesTo"] = int(move_to)
+        except Exception:
+            return {"ok": False, "error": "move target version id is invalid"}
+    r = SESSION.post(f"{JIRA_URL}/rest/api/2/version/{vid}/removeAndSwap", json=body, timeout=60)
     if r.status_code >= 300:
         return {"ok": False, "status": r.status_code, "error": r.text[:400]}
     invalidate_version_caches()
@@ -1751,7 +1758,8 @@ def fix_version_filter_options(selected=""):
             label = ("Released · " if released else "Unreleased · ") + prod
             out += f'<optgroup label="{esc(label)}">'
             for n in sorted(buckets[(released, prod)], key=_vkey):
-                out += f'<option value="{esc(n)}"{" selected" if n == selected else ""}>{esc(n)}</option>'
+                rel_attr = "1" if released else "0"
+                out += f'<option value="{esc(n)}"{" selected" if n == selected else ""} data-released="{rel_attr}">{esc(n)}</option>'
             out += "</optgroup>"
     return out
 
@@ -1782,6 +1790,80 @@ def do_create_version(payload):
         ts = datetime.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ")
         f.write(f"{ts}\t-\tCREATE_VERSION\t\t{name}\n")
     return {"ok": True, "version": r.json()}
+
+
+def _bulk_version_names(payload):
+    raw = payload.get("names")
+    if raw is None:
+        raw = payload.get("text", "")
+    if isinstance(raw, str):
+        candidates = raw.splitlines()
+    else:
+        candidates = raw or []
+    names_ = []
+    seen = set()
+    for item in candidates:
+        name = str(item or "").strip()
+        if not name:
+            continue
+        key = name.lower()
+        if key in seen:
+            names_.append({"name": name, "ok": True, "skipped": True, "note": "duplicate in paste"})
+            continue
+        seen.add(key)
+        names_.append({"name": name})
+    return names_
+
+
+def do_create_versions_bulk(payload):
+    """Create multiple versions one-by-one; Jira has no bulk create endpoint."""
+    rows = _bulk_version_names(payload)
+    pending = [r for r in rows if not r.get("skipped")]
+    if not pending:
+        return {"ok": False, "error": "Add at least one version name.", "rows": rows,
+                "counts": {"created": 0, "skipped": len([r for r in rows if r.get("skipped")]), "failed": 0, "total": len(rows)}}
+    if len(pending) > 100:
+        return {"ok": False, "error": "Bulk create is limited to 100 new version names at a time.", "rows": rows,
+                "counts": {"created": 0, "skipped": len([r for r in rows if r.get("skipped")]), "failed": 0, "total": len(rows)}}
+    try:
+        existing = {v.get("name", "").strip().lower() for v in api_get(f"/rest/api/2/project/{PROJECT}/versions")}
+    except Exception:
+        existing = set()
+    released = bool(payload.get("released"))
+    release_date = (payload.get("releaseDate") or "").strip()
+    created = failed = 0
+    for row in rows:
+        name = row["name"]
+        if row.get("skipped"):
+            continue
+        if name.lower() in existing:
+            row.update({"ok": True, "skipped": True, "note": "already exists"})
+            continue
+        body = {"name": name, "project": PROJECT, "released": released}
+        if release_date:
+            body["releaseDate"] = release_date
+        if payload.get("description"):
+            body["description"] = payload["description"]
+        r = SESSION.post(f"{JIRA_URL}/rest/api/2/version", json=body, timeout=60)
+        if r.status_code >= 300:
+            failed += 1
+            row.update({"ok": False, "status": r.status_code, "error": r.text[:400]})
+            continue
+        created += 1
+        try:
+            version = r.json()
+        except Exception:
+            version = {}
+        existing.add(name.lower())
+        row.update({"ok": True, "created": True, "id": version.get("id")})
+    skipped = len([r for r in rows if r.get("skipped")])
+    if created:
+        invalidate_version_caches()
+        with open(EDIT_LOG, "a") as f:
+            ts = datetime.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ")
+            f.write(f"{ts}\t-\tCREATE_VERSION_BULK\t\tcreated={created} skipped={skipped} failed={failed}\n")
+    return {"ok": failed == 0, "rows": rows,
+            "counts": {"created": created, "skipped": skipped, "failed": failed, "total": len(rows)}}
 
 
 def do_create_component(payload):

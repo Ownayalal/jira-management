@@ -141,6 +141,45 @@ async function saveVModal(){
   }catch(e){toast('Error: '+e,false);btn.disabled=false;}
 }
 
+// ── bulk create modal ───────────────────────────────────────────────────────
+function openBulkCreate(){
+  _g('vb-names').value='';_g('vb-date').value='';_g('vb-released').checked=false;_g('vb-result').innerHTML='';
+  _g('vbulkModal').classList.add('on');lucide.createIcons();setTimeout(()=>_g('vb-names').focus(),50);
+}
+function closeBulkCreate(){_g('vbulkModal').classList.remove('on');}
+function bulkVersionNames(){
+  return (_g('vb-names').value||'').split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+}
+function renderBulkResult(data){
+  const box=_g('vb-result'),rows=data.rows||[],c=data.counts||{};
+  if(!rows.length){box.innerHTML='';return;}
+  let html='<div class="vb-summary"><span>Created <b>'+(c.created||0)+'</b></span><span>Skipped <b>'+(c.skipped||0)+'</b></span><span>Failed <b>'+(c.failed||0)+'</b></span></div>';
+  html+='<div class="vb-list">';
+  rows.forEach(r=>{
+    const cls=r.created?'ok':(r.skipped?'skip':'fail');
+    const note=r.created?'created':(r.skipped?(r.note||'skipped'):(r.error||r.status||'failed'));
+    html+='<div class="vb-row '+cls+'"><b>'+_esc(r.name||'')+'</b><span>'+_esc(note)+'</span></div>';
+  });
+  html+='</div>';
+  box.innerHTML=html;
+}
+async function saveBulkCreate(){
+  const names=bulkVersionNames(),btn=_g('vb-save');
+  if(!names.length){toast('Add at least one version name.',false);_g('vb-names').focus();return;}
+  btn.disabled=true;btn.innerHTML='<i data-lucide="loader-circle"></i>Creating...';lucide.createIcons();
+  const payload={names:names,released:_g('vb-released').checked};
+  const dv=_g('vb-date').value;if(dv)payload.releaseDate=dv;
+  try{
+    const r=await fetch('/api/create-versions-bulk',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+    const d=await r.json();renderBulkResult(d);
+    const c=d.counts||{};
+    if(d.ok){toast('Created '+(c.created||0)+' version(s)'+(c.skipped?' · '+c.skipped+' skipped':''),true);setTimeout(()=>location.reload(),700);}
+    else{toast('Bulk create finished with '+(c.failed||0)+' failed',false);btn.disabled=false;btn.innerHTML='<i data-lucide="check-check"></i> Create versions';lucide.createIcons();}
+  }catch(e){
+    toast('Error: '+e,false);btn.disabled=false;btn.innerHTML='<i data-lucide="check-check"></i> Create versions';lucide.createIcons();
+  }
+}
+
 // ── delete flow ─────────────────────────────────────────────────────────────
 function deleteVersion(){
   if(!_vmCard)return;
@@ -172,6 +211,7 @@ async function confirmDelete(){
 document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;
   if(_g('vrnModal').classList.contains('on'))closeReleaseNotes();
   else if(_g('vrfdModal').classList.contains('on'))closeReleaseMove();
+  else if(_g('vbulkModal').classList.contains('on'))closeBulkCreate();
   else if(_g('vdelModal').classList.contains('on'))closeVDel();
   else if(_g('vmodal').classList.contains('on'))closeVModal();});
 

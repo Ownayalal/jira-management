@@ -19,6 +19,7 @@
     <label class="vp-chk"><input type="checkbox" id="vshowarch" onchange="filterVersions()"> show archived</label>
     <a class="savebtn" href="/release-notes" style="margin-left:auto"><i data-lucide="sparkles"></i>Notes prompt</a>
     <a class="savebtn" href="/workload"><i data-lucide="users"></i>Workload</a>
+    <button type="button" class="savebtn" onclick="openBulkCreate()"><i data-lucide="list-plus"></i>Bulk create</button>
     <button type="button" class="newbtn" onclick="openCreate()"><i data-lucide="plus"></i>New version</button>
   </div>
   <div class="vp-reorder-hint"><i data-lucide="move"></i> Drag cards to reorder versions (saves to Jira) · click a product header to collapse it, drag its header to reorder groups.</div>
@@ -55,6 +56,27 @@
     </div>
   </section>
 {% endfor %}
+</div>
+
+<!-- bulk create versions modal -->
+<div id="vbulkModal" class="modal-bg" onclick="if(event.target===this)closeBulkCreate()">
+  <div class="modal modal-sm" role="dialog" aria-modal="true">
+    <div class="modal-h"><span class="modal-t"><i data-lucide="list-plus"></i> Bulk create versions</span><button type="button" class="modal-x" onclick="closeBulkCreate()" aria-label="Close"><i data-lucide="x"></i></button></div>
+    <div class="modal-b">
+      <label class="fld"><span>Version names <em>*</em></span><textarea id="vb-names" class="vb-names" placeholder="Agent 1.3&#10;Merchant Portal 1.32&#10;CRM 1.13"></textarea></label>
+      <div class="fld-row">
+        <label class="fld"><span>Release date</span><input id="vb-date" type="date"></label>
+        <div class="fld"><span>Status</span>
+          <div class="vm-toggles">
+            <label class="vp-chk"><input type="checkbox" id="vb-released"> released</label>
+          </div>
+        </div>
+      </div>
+      <div id="vb-result" class="vb-result" aria-live="polite"></div>
+    </div>
+    <div class="modal-f"><button type="button" class="btn-ghost" onclick="closeBulkCreate()">Cancel</button>
+      <button type="button" id="vb-save" onclick="saveBulkCreate()"><i data-lucide="check-check"></i> Create versions</button></div>
+  </div>
 </div>
 
 <!-- released-version Ready for Deploy -> Pending Verification modal -->

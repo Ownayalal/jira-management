@@ -73,6 +73,18 @@ def _status_filter_values(jql):
     return []
 
 
+def _global_search_value(jql, explicit_search=None):
+    if explicit_search is not None:
+        return explicit_search
+    matches = re.findall(r'summary\s*~\s*"([^"]+)"', jql, re.I)
+    if not matches:
+        return ""
+    for value in matches:
+        if " " in value and "*" not in value:
+            return value
+    return matches[0]
+
+
 def _ordered_statuses(statuses):
     wanted = set(statuses)
     project_statuses = getattr(jc, "project_status_names", lambda: [])()
@@ -82,7 +94,7 @@ def _ordered_statuses(statuses):
     return known + extra
 
 
-def build_context(jql, maxr):
+def build_context(jql, maxr, search=None):
     try:
         # per-row change + bulk dropdowns: a clear option first, then all versions grouped
         vopts = '<option value="__NONE__">— No fix version —</option>' + jc.all_version_options_grouped()
@@ -101,8 +113,7 @@ def build_context(jql, maxr):
     try: comp_filter_opts = jc.component_options(comp_sel)   # pre-selected — for the filter
     except Exception: comp_filter_opts = ""
     # Global summary search — pre-fill the box + "include description" from the current JQL.
-    _mgs = re.search(r'summary\s*~\s*"([^"]+)"', jql, re.I)
-    gsearch_val = _mgs.group(1) if _mgs else ""   # raw — the template auto-escapes it
+    gsearch_val = _global_search_value(jql, search)   # raw — the template auto-escapes it
     gsdesc_checked = " checked" if re.search(r'description\s*~', jql, re.I) else ""
     # Assignee filter — pre-select the assignee in the current JQL (or the Unassigned sentinel).
     _ma = re.search(r'assignee\s*=\s*"([^"]+)"', jql, re.I)

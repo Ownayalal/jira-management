@@ -29,7 +29,11 @@ function jqlHasStatusClause(){
 function statusTransitionHint(status){
   const s=String(status||'').toLowerCase();
   if(s==='new')return 'If Jira has no direct transition to New, this app will reset through Blocked automatically.';
-  if(s==='done')return 'This can move through forward workflow statuses to reach Done, but never through New, Blocked, or Cancelled. Done tickets may disappear from open-only views.';
+  const forward=['assigned','in progress','ready for code review','ready for test','under testing','ready for deploy','pending verification','prod tested','done'];
+  if(forward.includes(s)){
+    const tail=s==='done'?' Done tickets may disappear from open-only views.':'';
+    return 'This can move through forward workflow statuses to reach '+status+', but never through New, Blocked, or Cancelled.'+tail;
+  }
   return 'Only issues with a direct workflow transition to this status will change; others are reported.';
 }
 function isDoneTarget(status){return String(status||'').toLowerCase()==='done';}
@@ -989,6 +993,16 @@ function versionTsOptions(opts){
   return Object.assign({
     lockOptgroupOrder:true,
     sortField:[{field:'$order'}],
+    render:{
+      item:function(data,escape){
+        const rel=String(data.released||data['data-released']||'')==='1'||String(data.optgroup||'').indexOf('Released')===0;
+        return '<div>'+escape(data.text||data.value||'')+(rel?'<span class="ver-rel-tag">Released</span>':'')+'</div>';
+      },
+      option:function(data,escape){
+        const rel=String(data.released||data['data-released']||'')==='1'||String(data.optgroup||'').indexOf('Released')===0;
+        return '<div>'+escape(data.text||data.value||'')+(rel?'<span class="ver-rel-tag">Released</span>':'')+'</div>';
+      },
+    },
     score:function(search){
       const score=this.getScoreFunction(search);
       return function(item){return score(item)>0?1:0;};
@@ -2114,7 +2128,7 @@ function applyFilters(){
   const term=searchTextTerm(rawSearch,explicitIdSearch);
   if(_idKey&&explicitIdSearch&&!term){
     showLoading();
-    location.href='/?jql='+encodeURIComponent('project = YOBO AND key = "'+_idKey+'" ORDER BY updated DESC')+'&max='+APP.maxr+'';
+    location.href='/?jql='+encodeURIComponent('project = YOBO AND key = "'+_idKey+'" ORDER BY updated DESC')+'&max='+APP.maxr+(rawSearch?'&search='+encodeURIComponent(rawSearch):'');
     return;
   }
   const clauses=['project = YOBO'];
@@ -2153,7 +2167,7 @@ function applyFilters(){
     clauses.push(parts.length>1?'('+parts.join(' OR ')+')':parts[0]);
   }
   showLoading();
-  location.href='/?jql='+encodeURIComponent(clauses.join(' AND ')+' ORDER BY updated DESC')+'&max='+APP.maxr+'';
+  location.href='/?jql='+encodeURIComponent(clauses.join(' AND ')+' ORDER BY updated DESC')+'&max='+APP.maxr+(rawSearch?'&search='+encodeURIComponent(rawSearch):'');
 }
 function searchIssueKey(raw){
   const m=(raw||'').trim().match(/^(?:yobo-)?(\d+)\*?$/i);

@@ -151,6 +151,31 @@ def test_fragments_match_monolith(monkeypatch, jql, maxr):
             assert frag in old_html, f"fragment '{key}' diverged from monolith"
 
 
+def test_generated_jql_prefills_full_search_phrase(monkeypatch):
+    monkeypatch.setattr(jc, "api_get", fake_api_get)
+    _clear_caches(jc)
+    jql = (
+        'project = YOBO AND ((summary ~ "facebook*" AND summary ~ "connector*" '
+        'AND summary ~ "access*" AND summary ~ "scope*" AND summary ~ "should*" '
+        'AND summary ~ "hardcoded*") OR summary ~ "facebook connector access scope should not be hardcoded") '
+        'ORDER BY updated DESC'
+    )
+
+    ctx = rendering.build_context(jql, 200)
+
+    assert ctx["gsearch_val"] == "facebook connector access scope should not be hardcoded"
+
+
+def test_explicit_search_param_controls_prefill(monkeypatch):
+    monkeypatch.setattr(jc, "api_get", fake_api_get)
+    _clear_caches(jc)
+
+    r = client.get('/?jql=project%20%3D%20YOBO%20AND%20summary%20~%20%22facebook*%22&search=facebook*')
+
+    assert r.status_code == 200
+    assert 'id="gsearch" type="search" value="facebook*"' in r.text
+
+
 def test_helpers_match_monolith():
     ls = _load_monolith()
     if ls is None:
@@ -214,6 +239,7 @@ def test_homepage_renders():
     assert 'onclick="bulkPriority()"' in body
     assert 'id="nt-pri"' in body
     assert '— default —' in body
+    assert 'data-released="1"' in body
     assert 'id="reporterOptions"' in body
     assert 'class="reporter"' in body
     assert "AI Status" not in body
@@ -308,6 +334,7 @@ def test_static_css_served():
     assert ".ts-dropdown.ts-drop-up" in r.text
     assert ".desc-table-wrap" in r.text
     assert ".desc-table th,.desc-table td" in r.text
+    assert ".ver-rel-tag" in r.text
     assert ".cmt-mention-menu" in r.text
     assert ".cmt-mention-option" in r.text
 
@@ -361,6 +388,7 @@ def test_static_js_served():
     assert "return m?'YOBO-'+m[1]:''" in r.text
     assert "const localIdKey=searchIssueKey(rawSearch)" in r.text
     assert "const explicitIdSearch=isExplicitIssueKeySearch(rawSearch)" in r.text
+    assert "'&search='+encodeURIComponent(rawSearch)" in r.text
     assert "if(explicitIdSearch)return ''" in r.text
     assert 'project = YOBO AND key = "\'+_idKey+\'" ORDER BY updated DESC' in r.text
     assert "_idKey=searchIssueKey(raw)" in r.text
@@ -433,6 +461,8 @@ def test_static_js_served():
     assert "never through New, Blocked, or Cancelled" in r.text
     assert "function versionTsOptions" in r.text
     assert "lockOptgroupOrder:true" in r.text
+    assert "ver-rel-tag" in r.text
+    assert "data.released||data['data-released']" in r.text
     assert "function applyRowStatus" in r.text
     assert "function statusSortIndex" in r.text
     assert "dataset.status" in r.text
@@ -495,6 +525,10 @@ def test_versions_page_selects_use_tomselect():
     assert "/static/vendor/tom-select.complete.min.js" in body
     assert 'id="vprod"' in body
     assert 'id="vstatus"' in body
+    assert 'onclick="openBulkCreate()"' in body
+    assert 'id="vbulkModal"' in body
+    assert 'id="vb-names"' in body
+    assert 'id="vb-save" onclick="saveBulkCreate()"' in body
 
 
 def test_versions_js_initializes_tomselect_dropdowns():
@@ -504,6 +538,9 @@ def test_versions_js_initializes_tomselect_dropdowns():
     assert "new TomSelect" in r.text
     assert "function initMoveSelect" in r.text
     assert "function selectVal" in r.text
+    assert "function openBulkCreate" in r.text
+    assert "function saveBulkCreate" in r.text
+    assert "/api/create-versions-bulk" in r.text
 
 
 def test_tempo_page_renders_without_fetching_jira():
@@ -954,6 +991,103 @@ def test_version_cache_invalidation_clears_stored_values():
     assert jc._AVMCACHE["list"] is None
 
 
+def test_delete_version_uses_remove_and_swap_endpoint(monkeypatch, tmp_path):
+    seen = {}
+
+    class Resp:
+        status_code = 204
+        text = ""
+
+    def fake_post(url, json=None, timeout=0):
+        seen["url"] = url
+        seen["body"] = json
+        return Resp()
+
+    monkeypatch.setattr(jc.SESSION, "post", fake_post)
+    monkeypatch.setattr(jc, "EDIT_LOG", str(tmp_path / "edit.log"))
+
+    result = jc.do_delete_version({"id": "11101"})
+
+    assert result["ok"] is True
+    assert seen["url"].endswith("/rest/api/2/version/11101/removeAndSwap")
+    assert seen["body"] == {}
+
+
+def test_delete_version_can_move_fix_issues_to_another_version(monkeypatch, tmp_path):
+    seen = {}
+
+    class Resp:
+        status_code = 204
+        text = ""
+
+    def fake_post(url, json=None, timeout=0):
+        seen["url"] = url
+        seen["body"] = json
+        return Resp()
+
+    monkeypatch.setattr(jc.SESSION, "post", fake_post)
+    monkeypatch.setattr(jc, "EDIT_LOG", str(tmp_path / "edit.log"))
+
+    result = jc.do_delete_version({"id": "11101", "moveFixIssuesTo": "11102"})
+
+    assert result["ok"] is True
+    assert seen["url"].endswith("/rest/api/2/version/11101/removeAndSwap")
+    assert seen["body"] == {"moveFixIssuesTo": 11102}
+
+
+def test_create_versions_bulk_skips_existing_and_duplicate_names(monkeypatch, tmp_path):
+    posted = []
+
+    def fake_get(path):
+        assert path == f"/rest/api/2/project/{PROJECT}/versions"
+        return [{"name": "Agent 1.2", "archived": False, "released": False}]
+
+    class Resp:
+        status_code = 201
+        text = ""
+
+        def __init__(self, idx):
+            self.idx = idx
+
+        def json(self):
+            return {"id": str(9000 + self.idx)}
+
+    def fake_post(url, json=None, timeout=0):
+        posted.append(json)
+        return Resp(len(posted))
+
+    monkeypatch.setattr(jc, "api_get", fake_get)
+    monkeypatch.setattr(jc.SESSION, "post", fake_post)
+    monkeypatch.setattr(jc, "EDIT_LOG", str(tmp_path / "edit.log"))
+
+    result = jc.do_create_versions_bulk({
+        "names": ["Agent 1.2", "Agent 1.3", "Agent 1.3", "CRM 1.4"],
+        "releaseDate": "2026-09-30",
+        "released": False,
+    })
+
+    assert result["ok"] is True
+    assert result["counts"] == {"created": 2, "skipped": 2, "failed": 0, "total": 4}
+    assert [p["name"] for p in posted] == ["Agent 1.3", "CRM 1.4"]
+    assert all(p["project"] == PROJECT for p in posted)
+    assert all(p["releaseDate"] == "2026-09-30" for p in posted)
+    assert result["rows"][0]["note"] == "already exists"
+    assert result["rows"][2]["note"] == "duplicate in paste"
+
+
+def test_create_versions_bulk_endpoint_wiring(monkeypatch):
+    monkeypatch.setattr(jc, "do_create_versions_bulk", lambda p: {
+        "ok": True,
+        "counts": {"created": len(p["names"]), "skipped": 0, "failed": 0, "total": len(p["names"])},
+        "rows": [{"name": name, "ok": True, "created": True} for name in p["names"]],
+    })
+
+    r = client.post("/api/create-versions-bulk", json={"names": ["Agent 1.3", "CRM 1.4"]})
+
+    assert r.status_code == 200
+    assert r.json()["counts"]["created"] == 2
+
+
 def test_unknown_path_404():
     assert client.get("/nope").status_code == 404
 
@@ -1388,6 +1522,98 @@ def test_transition_to_done_can_walk_forward(monkeypatch):
     assert data["now"] == "Done"
     assert data["path"] == ["In Progress", "Ready for Test", "Done"]
     assert calls == ["51", "81", "171"]
+
+
+def test_transition_to_ready_for_deploy_can_walk_forward(monkeypatch):
+    calls = []
+    transition_menus = [
+        {"transitions": [
+            {"id": "31", "name": "Assign", "to": {"name": "Assigned"}},
+            {"id": "191", "name": "Block", "to": {"name": "Blocked"}},
+            {"id": "211", "name": "Cancel", "to": {"name": "Cancelled"}},
+        ]},
+        {"transitions": [
+            {"id": "51", "name": "Start Progress", "to": {"name": "In Progress"}},
+        ]},
+        {"transitions": [
+            {"id": "61", "name": "Ready for Code Review", "to": {"name": "Ready for Code Review"}},
+        ]},
+        {"transitions": [
+            {"id": "81", "name": "Ready for Test", "to": {"name": "Ready for Test"}},
+        ]},
+        {"transitions": [
+            {"id": "101", "name": "Under Testing", "to": {"name": "Under Testing"}},
+        ]},
+        {"transitions": [
+            {"id": "151", "name": "Ready for Deploy", "to": {"name": "Ready for Deploy"}},
+        ]},
+    ]
+
+    def fake_get(path):
+        assert path == "/rest/api/2/issue/YOBO-7/transitions"
+        return transition_menus.pop(0)
+
+    class Resp:
+        status_code = 204
+        text = ""
+
+    def fake_post(url, json=None, timeout=0):
+        calls.append(json["transition"]["id"])
+        return Resp()
+
+    monkeypatch.setattr(jc, "api_get", fake_get)
+    monkeypatch.setattr(jc.SESSION, "post", fake_post)
+
+    data = jc.do_transition({"key": "YOBO-7", "status": "Ready for Deploy"})
+
+    assert data["ok"] is True
+    assert data["now"] == "Ready for Deploy"
+    assert data["path"] == [
+        "Assigned",
+        "In Progress",
+        "Ready for Code Review",
+        "Ready for Test",
+        "Under Testing",
+        "Ready for Deploy",
+    ]
+    assert calls == ["31", "51", "61", "81", "101", "151"]
+
+
+def test_transition_to_prod_tested_can_walk_forward(monkeypatch):
+    calls = []
+    transition_menus = [
+        {"transitions": [
+            {"id": "151", "name": "Ready for Deploy", "to": {"name": "Ready for Deploy"}},
+        ]},
+        {"transitions": [
+            {"id": "161", "name": "Pending Verification", "to": {"name": "Pending Verification"}},
+        ]},
+        {"transitions": [
+            {"id": "165", "name": "Prod Tested", "to": {"name": "Prod Tested"}},
+        ]},
+    ]
+
+    def fake_get(path):
+        assert path == "/rest/api/2/issue/YOBO-7/transitions"
+        return transition_menus.pop(0)
+
+    class Resp:
+        status_code = 204
+        text = ""
+
+    def fake_post(url, json=None, timeout=0):
+        calls.append(json["transition"]["id"])
+        return Resp()
+
+    monkeypatch.setattr(jc, "api_get", fake_get)
+    monkeypatch.setattr(jc.SESSION, "post", fake_post)
+
+    data = jc.do_transition({"key": "YOBO-7", "status": "Prod Tested"})
+
+    assert data["ok"] is True
+    assert data["now"] == "Prod Tested"
+    assert data["path"] == ["Ready for Deploy", "Pending Verification", "Prod Tested"]
+    assert calls == ["151", "161", "165"]
 
 
 def test_version_release_preview_endpoint_wiring(monkeypatch):
