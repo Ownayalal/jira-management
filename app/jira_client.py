@@ -475,10 +475,17 @@ def component_names():
 
 
 def component_options(selected=()):
-    """<option>s for components; marks any in `selected` as selected (for the filter)."""
+    """<option>s for real components; marks any in `selected` as selected."""
     sel = set(selected)
     return "".join(f'<option value="{esc(n)}"{" selected" if n in sel else ""}>{esc(n)}</option>'
                    for n in component_names())
+
+
+def component_filter_options(selected=()):
+    """Component-filter options, including a sentinel for issues with no component."""
+    sel = set(selected)
+    empty = " selected" if "__NONE__" in sel else ""
+    return f'<option value="__NONE__"{empty}>— No component —</option>' + component_options(sel)
 
 
 def invalidate_component_caches():
@@ -492,7 +499,7 @@ def component_options_payload(fresh=False, selected=()):
         invalidate_component_caches()
     selected = selected or []
     opts = component_options()
-    return {"ok": True, "options": opts, "filterOptions": component_options(selected)}
+    return {"ok": True, "options": opts, "filterOptions": component_filter_options(selected)}
 
 
 def list_components_full():

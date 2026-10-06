@@ -154,10 +154,16 @@ def component_names():
     return names
 
 def component_options(selected=()):
-    """<option>s for components; marks any in `selected` as selected (for the filter)."""
+    """<option>s for real components; marks any in `selected` as selected."""
     sel = set(selected)
     return "".join(f'<option value="{esc(n)}"{" selected" if n in sel else ""}>{esc(n)}</option>'
                    for n in component_names())
+
+def component_filter_options(selected=()):
+    """Component-filter options, including a sentinel for issues with no component."""
+    sel = set(selected)
+    empty = " selected" if "__NONE__" in sel else ""
+    return f'<option value="__NONE__"{empty}>— No component —</option>' + component_options(sel)
 
 _UCACHE = {"t": 0.0, "html": None}
 def assignable_users():
@@ -247,7 +253,9 @@ def render(jql, maxr):
     else:
         _mc1 = re.search(r'component\s*=\s*"([^"]+)"', jql, re.I)
         comp_sel = [_mc1.group(1)] if _mc1 else []
-    try: comp_filter_opts = component_options(comp_sel)   # pre-selected — for the filter
+    if re.search(r'component\s+is\s+EMPTY', jql, re.I):
+        comp_sel.insert(0, "__NONE__")
+    try: comp_filter_opts = component_filter_options(comp_sel)   # pre-selected — for the filter
     except Exception: comp_filter_opts = ""
     # Global summary search — pre-fill the box + "include description" from the current JQL.
     _mgs = re.search(r'summary\s*~\s*"([^"]+)"', jql, re.I)

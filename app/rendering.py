@@ -110,7 +110,9 @@ def build_context(jql, maxr, search=None):
     else:
         _mc1 = re.search(r'component\s*=\s*"([^"]+)"', jql, re.I)
         comp_sel = [_mc1.group(1)] if _mc1 else []
-    try: comp_filter_opts = jc.component_options(comp_sel)   # pre-selected — for the filter
+    if re.search(r'component\s+is\s+EMPTY', jql, re.I):
+        comp_sel.insert(0, "__NONE__")
+    try: comp_filter_opts = jc.component_filter_options(comp_sel)   # pre-selected — for the filter
     except Exception: comp_filter_opts = ""
     # Global summary search — pre-fill the box + "include description" from the current JQL.
     gsearch_val = _global_search_value(jql, search)   # raw — the template auto-escapes it

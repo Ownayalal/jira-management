@@ -2151,7 +2151,12 @@ function applyFilters(){
   const cEl=document.getElementById('compfilter');
   let comps=cEl?(cEl.tomselect?cEl.tomselect.getValue():[...cEl.selectedOptions].map(o=>o.value)):[];
   if(!Array.isArray(comps))comps=comps?[comps]:[];
-  if(comps.length)clauses.push('component in ('+comps.map(_q).join(', ')+')');
+  const noComponent=comps.includes('__NONE__');
+  comps=comps.filter(c=>c!=='__NONE__');
+  const componentClause=comps.length?'component in ('+comps.map(_q).join(', ')+')':'';
+  if(noComponent&&componentClause)clauses.push('(component is EMPTY OR '+componentClause+')');
+  else if(noComponent)clauses.push('component is EMPTY');
+  else if(componentClause)clauses.push(componentClause);
   if(term||_idKey){
     const inc=document.getElementById('gsdesc').checked,parts=[];
     if(_idKey)parts.push('key = "'+_idKey+'"');                    // exact ticket-id match for numeric/key searches

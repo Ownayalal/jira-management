@@ -376,6 +376,8 @@ def test_static_js_served():
     assert "if(_openOnly&&!inJql&&!hasStatus){applyFilters();return;}" in r.text
     assert 'status not in ("Done", "Cancelled")' in r.text
     assert "fixVersion is EMPTY" in r.text
+    assert "const noComponent=comps.includes('__NONE__')" in r.text
+    assert "component is EMPTY" in r.text
     assert "reloadAfterCreate" in r.text
     assert "_crNeedsReload" in r.text
     assert "function _textSearchTerm" in r.text
@@ -862,8 +864,29 @@ def test_component_options_endpoint_returns_fresh_dropdown_options():
     assert r.status_code == 200
     data = r.json()
     assert data["ok"] is True
+    assert '<option value="__NONE__">— No component —</option>' in data["filterOptions"]
     assert 'value="API" selected' in data["filterOptions"]
     assert 'value="UI"' in data["options"]
+    assert "__NONE__" not in data["options"]
+
+    empty = client.get("/api/component-options?selected=__NONE__").json()
+    assert '<option value="__NONE__" selected>— No component —</option>' in empty["filterOptions"]
+
+
+def test_component_filter_preselects_no_component_from_jql():
+    ctx = rendering.build_context(
+        "project = YOBO AND component is EMPTY ORDER BY updated DESC", 200
+    )
+    assert '<option value="__NONE__" selected>— No component —</option>' in ctx["comp_filter_opts"]
+    assert "component is EMPTY" in ctx["jql"]
+
+
+def test_component_filter_preselects_empty_and_named_components_from_jql():
+    ctx = rendering.build_context(
+        'project = YOBO AND (component is EMPTY OR component in ("API")) ORDER BY updated DESC', 200
+    )
+    assert '<option value="__NONE__" selected>— No component —</option>' in ctx["comp_filter_opts"]
+    assert '<option value="API" selected>API</option>' in ctx["comp_filter_opts"]
 
 
 def test_assignable_user_options_skip_inactive_users(monkeypatch):
