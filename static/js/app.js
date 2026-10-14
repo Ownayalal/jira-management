@@ -29,10 +29,10 @@ function jqlHasStatusClause(){
 function statusTransitionHint(status){
   const s=String(status||'').toLowerCase();
   if(s==='new')return 'If Jira has no direct transition to New, this app will reset through Blocked automatically.';
-  const forward=['assigned','in progress','ready for code review','ready for test','under testing','ready for deploy','pending verification','prod tested','done'];
+  const forward=['ready for dev','assigned','in progress','ready for code review','ready for test','under testing','ready for deploy','prod tested','pending verification','done'];
   if(forward.includes(s)){
     const tail=s==='done'?' Done tickets may disappear from open-only views.':'';
-    return 'This can move through forward workflow statuses to reach '+status+', but never through New, Blocked, or Cancelled.'+tail;
+    return 'The app uses Jira’s API to move through the intermediate workflow statuses, verifying each step until it reaches '+status+'. For Lynn’s account, pickup may temporarily assign the issue to Lynn, then restore its original assignee. The move stops on detected conflicting edits; moves are never through New, Blocked, or Cancelled.'+tail;
   }
   return 'Only issues with a direct workflow transition to this status will change; others are reported.';
 }

@@ -1,0 +1,56 @@
+{
+  "status": "implemented_account_specific_pickup",
+  "summary": "Move Jira issues step by step to the selected status",
+  "requested_behavior": "Use existing Jira API transitions one step at a time until reaching the exact selected destination, including Ready for Code Review, Ready for Deploy and Prod Tested; no workflow edits",
+  "scope": {
+    "ui_only": false,
+    "backend_changes": "Yes: destination traversal, Lynn-only temporary self-assignment/restore and observed-edit conflict checks",
+    "database_changes_required": false,
+    "repositories": [
+      {
+        "path": "/Users/mac/Desktop/folder/jira-management",
+        "reason": "Forward workflow path, UI hints and transition result verification"
+      }
+    ],
+    "approval_status": "Approved by user: local fix without tickets; latest instruction requests making it work for Lynn and errors on other edits"
+  },
+  "jira": {
+    "proposed_new_ticket_count": 0,
+    "project": "YOBO",
+    "type": "Bug",
+    "priority": "Medium",
+    "summary": "Move Jira issues step by step to the selected status",
+    "component_id": "10801",
+    "component_name": "Others",
+    "fix_version": null,
+    "assignee": "lynn.li",
+    "duplicate_search": "No likely duplicate; YMS-333 unrelated"
+  },
+  "base": {
+    "preferred": "origin/develop",
+    "proposed_exception": "origin/main",
+    "inspected_sha": "031a51e823f0d67f49e1ae39a47b225aac456a56",
+    "freshness_verified": true,
+    "fetch_outcome": "origin/main fetched successfully; ref and FETCH_HEAD agree"
+  },
+  "worktree": "docs/tasks/jira-status-moves/implementation",
+  "branch_template": "fix/<actual-Jira-key>-ready-for-dev-status-moves",
+  "remote": "origin",
+  "limitations": [
+    "Live selected issue not changed during testing; retry in the app is needed to verify its exact condition",
+    "Snapshot checks detect observed conflicts and local same-issue requests are serialized; Jira API provides no atomic transaction spanning external edits",
+    "The local app shares its server-side Jira token; account restriction checks Jira actor lynn.li, not the physical browser user"
+  ],
+  "completed": [
+    "Read-only code, Jira permissions, transitions, changelog and duplicate checks"
+  ],
+  "code_edits_completed": true,
+  "jira_writes_completed": false,
+  "tests": {
+    "pytest": "110 passed",
+    "javascript_syntax": "passed",
+    "diff_whitespace": "passed",
+    "browser_smoke": "Passed against simulated self-assignee-only pickup: temporarily lynn.li -> Assigned -> restored stanley.ma -> In Progress -> Ready for Code Review -> Ready for Test -> Under Testing -> Ready for Deploy, with success toast"
+  },
+  "user_override": "User explicitly approved a local project fix without Jira tickets. Surgical local edits preserve unrelated work; no staging, commit or push."
+}

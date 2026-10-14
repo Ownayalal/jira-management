@@ -3,7 +3,8 @@
 This is a straight extraction of the logic that used to live in live_server.py;
 behaviour is intentionally unchanged (same endpoints, same caches, same audit log).
 """
-import re, time, html, datetime, warnings, urllib.parse, json, os
+import re, time, html, datetime, warnings, urllib.parse, json, os, threading
+from difflib import SequenceMatcher
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import requests
 from requests.adapters import HTTPAdapter
@@ -43,9 +44,9 @@ EPIC_NAME_FIELD = env_val("JIRA_EPIC_NAME_FIELD", "customfield_10103")
 LIST_FIELDS = "summary,status,assignee,reporter,priority,issuetype,fixVersions,components,labels,issuelinks,created,updated,duedate,resolution"
 DETAIL_FIELDS = "description,attachment,comment,summary,issuelinks,status,priority,issuetype,assignee,fixVersions,components,created,creator"
 FIELDS = LIST_FIELDS
-STATUS_COLORS = {"New":"#42526e","Assigned":"#5243aa","In Progress":"#0052cc","Ready for Code Review":"#0747a6",
-    "Ready for Test":"#6554c0","Under Testing":"#ff8b00","Ready for Deploy":"#00857a","Pending Verification":"#008da6",
-    "Prod Tested":"#007f73","Blocked":"#c0173e","Done":"#006644","Cancelled":"#97a0af"}
+STATUS_COLORS = {"New":"#42526e","Ready for Dev":"#a05a00","Assigned":"#5243aa","In Progress":"#0052cc","Ready for Code Review":"#0747a6",
+    "Ready for Test":"#6554c0","Under Testing":"#ff8b00","Ready for Deploy":"#00857a","Prod Tested":"#007f73",
+    "Pending Verification":"#008da6","Blocked":"#c0173e","Done":"#006644","Cancelled":"#97a0af"}
 PRI_COLORS = {"1 - Highest":"#cd1317","2 - High":"#d04437","3 - Medium":"#e2900f","4 - Low":"#57a55a","5 - Lowest":"#7a869a"}
 TEMPO_CONFIRM = "MOVE_TEMPO_DATES"
 STATUS_FALLBACK_COLORS = ["#42526e", "#0052cc", "#6554c0", "#008da6", "#00857a", "#ff8b00", "#c0173e", "#006644", "#97a0af"]
@@ -926,11 +927,111 @@ def _transition_target(t):
     return ((t.get("to") or {}).get("name") or "").strip()
 
 
-def _apply_transition_id(key, transition_id):
+def _issue_status(key):
+    data = api_get(f"/rest/api/2/issue/{key}?fields=status")
+    return ((data.get("fields") or {}).get("status") or {}).get("name") or ""
+
+
+_STATUS_CONTEXT = threading.local()
+_STATUS_LOCKS = {}
+_STATUS_LOCKS_GUARD = threading.Lock()
+
+
+class _StatusConflict(Exception):
+    pass
+
+
+def _transition_snapshot(key):
+    fields = api_get(f"/rest/api/2/issue/{key}?fields=status,assignee,updated").get("fields") or {}
+    return {"status": (fields.get("status") or {}).get("name") or "",
+            "assignee": (fields.get("assignee") or {}).get("name"),
+            "updated": fields.get("updated")}
+
+
+def _check_transition_state(key):
+    context = getattr(_STATUS_CONTEXT, "value", None)
+    if context is None:
+        return None
+    actual = _transition_snapshot(key)
+    if actual != context["expected"]:
+        raise _StatusConflict("The issue changed while this move was running. Stopped to preserve the other edit; refresh before retrying.")
+    return actual
+
+
+def _record_transition_state(key, expected_status, expected_assignee):
+    context = getattr(_STATUS_CONTEXT, "value", None)
+    if context is None:
+        return
+    actual = _transition_snapshot(key)
+    if (actual["status"].casefold() != expected_status.casefold()
+            or actual["assignee"] != expected_assignee):
+        raise _StatusConflict("The issue's status or assignment changed unexpectedly. Stopped without overwriting it.")
+    context["expected"] = actual
+
+
+def _write_transition_assignee(key, assignee):
+    before = _check_transition_state(key)
+    try:
+        api_put(f"/rest/api/2/issue/{key}", {"fields": {"assignee": {"name": assignee} if assignee else None}})
+    except Exception:
+        # A lost response can still mean the write applied. Reconcile before cleanup.
+        actual = _transition_snapshot(key)
+        if actual["status"] == before["status"] and actual["assignee"] == assignee:
+            _STATUS_CONTEXT.value["expected"] = actual
+        raise
+    _record_transition_state(key, before["status"], assignee)
+
+
+def _restore_pickup_assignee(key):
+    context = getattr(_STATUS_CONTEXT, "value", None)
+    pickup = context.get("pickup") if context else None
+    if not pickup:
+        return
+    actual = _check_transition_state(key)
+    if actual["assignee"] == pickup["original"]:
+        context["pickup"] = None
+        return
+    if actual["assignee"] != "lynn.li":
+        raise _StatusConflict("Assignment changed during pickup; the new assignee was preserved.")
+    _write_transition_assignee(key, pickup["original"])
+    context["pickup"] = None
+
+
+def _prepare_lynn_pickup(key):
+    context = getattr(_STATUS_CONTEXT, "value", None)
+    actor = api_get("/rest/api/2/myself").get("name")
+    if context is None or actor != "lynn.li":
+        return {"ok": False, "error": "Automatic pickup is enabled only for Lynn's Jira account (lynn.li)."}
+    snapshot = _check_transition_state(key)
+    if snapshot["status"] != "Ready for Dev" or snapshot["assignee"] == actor:
+        return {"ok": False, "error": "Jira is not offering pickup even with the current assignment; no further assignment changes were made."}
+    context["pickup"] = {"original": snapshot["assignee"]}
+    _write_transition_assignee(key, actor)
+    menu = _transition_menu(key)
+    if not _transition_match(menu, "Assigned"):
+        return {"ok": False, "error": "Jira still does not offer the Assigned step after self-assignment. The original assignee will be restored."}
+    return {"ok": True, "menu": menu}
+
+
+def _apply_transition_id(key, transition_id, expected_status=None):
+    before = _check_transition_state(key)
     r = SESSION.post(f"{JIRA_URL}/rest/api/2/issue/{key}/transitions",
                      json={"transition": {"id": transition_id}}, timeout=60)
     if r.status_code >= 300:
         return {"ok": False, "status": r.status_code, "error": r.text[:300]}
+    if expected_status:
+        try:
+            now = _issue_status(key)
+        except Exception as exc:
+            return {"ok": False, "now": None, "error": f"Jira accepted the transition, but its resulting status could not be verified. Refresh the issue before retrying: {exc}"}
+        if now.casefold() != expected_status.casefold():
+            return {"ok": False, "now": now,
+                    "error": f"Jira accepted the transition to {expected_status}, but the issue is still in {now or 'an unknown status'}."}
+        if before:
+            _record_transition_state(key, now, before["assignee"])
+            if before["status"] == "Ready for Dev" and now == "Assigned":
+                _restore_pickup_assignee(key)
+        return {"ok": True, "now": now}
     return {"ok": True}
 
 
@@ -942,7 +1043,7 @@ def _transition_to_new_via_blocked(key, transitions):
     blocked = _transition_match(transitions, "Blocked")
     if not blocked:
         return {"ok": False, "error": f"No direct transition to 'New' from here. Available: {_transition_names(transitions)}"}
-    res = _apply_transition_id(key, blocked["id"])
+    res = _apply_transition_id(key, blocked["id"], "Blocked")
     if not res.get("ok"):
         return res
     after_blocked = _transition_menu(key)
@@ -950,21 +1051,22 @@ def _transition_to_new_via_blocked(key, transitions):
     if not to_new:
         return {"ok": False, "now": "Blocked",
                 "error": f"Moved to Blocked, but no transition to New was available. Available: {_transition_names(after_blocked)}"}
-    res = _apply_transition_id(key, to_new["id"])
+    res = _apply_transition_id(key, to_new["id"], "New")
     if not res.get("ok"):
-        return {"ok": False, "now": "Blocked", "status": res.get("status"), "error": res.get("error") or "New transition failed"}
+        return {"ok": False, "now": res.get("now") or "Blocked", "status": res.get("status"), "error": res.get("error") or "New transition failed"}
     return {"ok": True, "now": "New", "path": ["Blocked", "New"]}
 
 
 DONE_FORWARD_PATH = [
+    "Ready for Dev",
     "Assigned",
     "In Progress",
     "Ready for Code Review",
     "Ready for Test",
     "Under Testing",
     "Ready for Deploy",
-    "Pending Verification",
     "Prod Tested",
+    "Pending Verification",
     "Done",
 ]
 
@@ -975,46 +1077,61 @@ def _next_forward_transition(transitions, target, visited):
     if target_rank is None:
         return None
     candidates = []
+    current_rank = max((rank.get(s, -1) for s in visited), default=-1)
     for t in transitions:
         name = _transition_target(t)
         low = name.lower()
-        if low in rank and rank[low] <= target_rank and low not in visited and low != target.lower():
+        if low in rank and current_rank < rank[low] <= target_rank and low not in visited and low != target.lower():
             candidates.append((rank[low], t))
-    return max(candidates, key=lambda item: item[0])[1] if candidates else None
+    return min(candidates, key=lambda item: item[0])[1] if candidates else None
 
 
-def _transition_to_status_via_forward_path(key, target, transitions):
+def _transition_to_status_via_forward_path(key, target, transitions, current=""):
     path = []
-    visited = set()
+    visited = {current.casefold()} if current else set()
     menu = transitions
     for _ in range(len(DONE_FORWARD_PATH) + 1):
         direct = _transition_match(menu, target)
         if direct:
-            res = _apply_transition_id(key, direct["id"])
+            res = _apply_transition_id(key, direct["id"], _transition_target(direct))
             if not res.get("ok"):
-                return {"ok": False, "now": path[-1] if path else None,
+                return {"ok": False, "now": res.get("now", path[-1] if path else current), "path": path,
                         "status": res.get("status"), "error": res.get("error") or f"{target} transition failed"}
-            return {"ok": True, "now": target, "path": path + [target]}
+            return {"ok": True, "now": res["now"], "path": path + [res["now"]]}
 
         nxt = _next_forward_transition(menu, target, visited)
+        if not nxt and (path[-1] if path else current) == "Ready for Dev":
+            pickup = _prepare_lynn_pickup(key)
+            if pickup.get("ok"):
+                menu = pickup["menu"]
+                direct = _transition_match(menu, target)
+                nxt = direct or _next_forward_transition(menu, target, visited)
+            elif getattr(_STATUS_CONTEXT, "value", None):
+                return {"ok": False, "now": "Ready for Dev", "path": path, "error": pickup["error"]}
         if not nxt:
-            now = path[-1] if path else None
+            now = path[-1] if path else current
             prefix = f"Moved to {' -> '.join(path)}, but " if path else ""
-            return {"ok": False, "now": now,
-                    "error": f"{prefix}no safe forward transition path to {target} was available. Available: {_transition_names(menu)}"}
+            return {"ok": False, "now": now, "path": path,
+                    "error": f"{prefix}no safe forward transition path to {target} was available. Jira offers from {now or 'the current status'}: {_transition_names(menu)}"}
         name = _transition_target(nxt)
-        res = _apply_transition_id(key, nxt["id"])
+        res = _apply_transition_id(key, nxt["id"], name)
         if not res.get("ok"):
-            return {"ok": False, "now": path[-1] if path else None,
+            return {"ok": False, "now": res.get("now", path[-1] if path else current), "path": path,
                     "status": res.get("status"), "error": res.get("error") or f"{name} transition failed"}
         path.append(name)
         visited.add(name.lower())
-        menu = _transition_menu(key)
+        if name.casefold() == target.casefold():
+            return {"ok": True, "now": name, "path": path}
+        try:
+            menu = _transition_menu(key)
+        except Exception as exc:
+            return {"ok": False, "now": name, "path": path,
+                    "error": f"Moved to {name}, but the next Jira transitions could not be loaded: {exc}"}
     return {"ok": False, "now": path[-1] if path else None,
             "error": f"Stopped after too many transitions while trying to reach {target}. Path: {' -> '.join(path)}"}
 
 
-def do_transition(payload):
+def _do_transition(payload):
     """Move an issue to a target status.
 
     Jira only allows valid workflow transitions. For target New, use a path
@@ -1025,6 +1142,9 @@ def do_transition(payload):
     key = payload.get("key"); target = (payload.get("status") or "").strip()
     if not key or not target:
         return {"ok": False, "error": "missing key or status"}
+    current = _issue_status(key)
+    if current.casefold() == target.casefold():
+        return {"ok": True, "now": current, "path": []}
     trans = _transition_menu(key)
     match = _transition_match(trans, target)
     if not match:
@@ -1034,21 +1154,52 @@ def do_transition(payload):
                 return result
             path = result.get("path") or ["New"]
         elif target.lower() in {s.lower() for s in DONE_FORWARD_PATH}:
-            result = _transition_to_status_via_forward_path(key, target, trans)
+            result = _transition_to_status_via_forward_path(key, target, trans, current)
             if not result.get("ok"):
                 return result
             path = result.get("path") or [target]
         else:
-            return {"ok": False, "error": f"No direct transition to '{target}' from here. Available: {_transition_names(trans)}"}
+            return {"ok": False, "now": current, "path": [], "error": f"No direct transition to '{target}' from here. Available: {_transition_names(trans)}"}
     else:
-        result = _apply_transition_id(key, match["id"])
+        result = _apply_transition_id(key, match["id"], _transition_target(match))
         if not result.get("ok"):
             return result
         path = [target]
     with open(EDIT_LOG, "a") as f:
         ts = datetime.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ")
         f.write(f"{ts}\t{key}\tstatus\t->\t[{target}]\n")
-    return {"ok": True, "now": target, "path": path}
+    return {"ok": True, "now": result["now"], "path": path}
+
+
+def do_transition(payload):
+    """Serialize local moves and stop on observed external edits; preserve ownership."""
+    key = payload.get("key")
+    if not key or not (payload.get("status") or "").strip():
+        return {"ok": False, "error": "missing key or status"}
+    with _STATUS_LOCKS_GUARD:
+        lock = _STATUS_LOCKS.setdefault(key, threading.Lock())
+    if not lock.acquire(blocking=False):
+        return {"ok": False, "error": "Another status move for this issue is already running. Wait for it to finish."}
+    result = None
+    try:
+        _STATUS_CONTEXT.value = {"expected": _transition_snapshot(key), "pickup": None}
+        result = _do_transition(payload)
+    except Exception as exc:
+        try:
+            now = _issue_status(key)
+        except Exception:
+            now = None
+        result = {"ok": False, "now": now, "error": str(exc)}
+    finally:
+        try:
+            _restore_pickup_assignee(key)
+        except Exception as exc:
+            result = {**(result or {}), "ok": False,
+                      "error": ((result or {}).get("error") or "Status move stopped")
+                               + f" Original assignment could not be restored safely: {exc}"}
+        _STATUS_CONTEXT.value = None
+        lock.release()
+    return result
 
 
 def do_set_assignee(payload):
@@ -1289,6 +1440,65 @@ def _lookup_search_terms(query):
     return terms
 
 
+def _lookup_words(text):
+    normalized = re.sub(r"[^\w\s]+", " ", text or "")
+    return [w.casefold() for w in normalized.split()
+            if w.casefold() not in _LOOKUP_TEXT_STOP_WORDS]
+
+
+def _lookup_fuzzy_query(query):
+    """Build one bounded Jira query that can find tickets whose summaries were renamed."""
+    words = _lookup_words(query)
+    if len(words) < 3:
+        return ""
+    anchors = []
+    for size in (3, 2):
+        for idx in range(len(words) - size + 1):
+            anchor = " ".join(words[idx:idx + size])
+            if anchor not in anchors:
+                anchors.append(anchor)
+        if anchors:
+            break
+    clauses = " OR ".join(f"summary ~ {_jql_quote(anchor)}" for anchor in anchors[:8])
+    return f"project = {PROJECT} AND ({clauses}) ORDER BY updated DESC"
+
+
+def _lookup_similarity(query, summary):
+    query_norm = _lookup_norm(query)
+    summary_norm = _lookup_norm(summary)
+    query_words = set(_lookup_words(query))
+    summary_words = set(_lookup_words(summary))
+    common = len(query_words & summary_words)
+    if not query_words or not summary_words:
+        return 0.0, common, 0.0
+    coverage = common / min(len(query_words), len(summary_words))
+    dice = (2 * common) / (len(query_words) + len(summary_words))
+    sequence = SequenceMatcher(None, query_norm, summary_norm).ratio()
+    return (0.55 * sequence) + (0.45 * dice), common, coverage
+
+
+def _lookup_fuzzy_result(line_no, raw_line, query, issues):
+    ranked = []
+    for issue in issues:
+        snap = _lookup_issue_snapshot(issue)
+        score, common, coverage = _lookup_similarity(query, snap["summary"])
+        if common >= 3 and coverage >= 0.55 and score >= 0.64:
+            ranked.append((score, snap))
+    ranked.sort(key=lambda item: item[0], reverse=True)
+    if not ranked:
+        return None
+
+    best_score, best = ranked[0]
+    close = [snap for score, snap in ranked if best_score - score < 0.08]
+    if len(close) > 1:
+        keys = ", ".join(s["key"] for s in close)
+        return {"lineNo": line_no, "input": raw_line, "query": query, "matchType": "ambiguous",
+                "resolved": False, "matchCount": len(close),
+                "note": f"{len(close)} similar renamed-summary matches: {keys}", "candidates": close}
+    return {"lineNo": line_no, "input": raw_line, "query": query, "matchType": "partial", "resolved": True,
+            "matchCount": 1, "note": f"similar renamed-summary match ({best_score:.0%})", **best}
+
+
 def _lookup_issue_snapshot(issue):
     f = issue.get("fields") or {}
     st = (f.get("status") or {}).get("name") or ""
@@ -1347,6 +1557,18 @@ def _lookup_one_issue(entry, max_candidates=50):
                 continue
             return {"lineNo": line_no, "input": raw_line, "query": query, "matchType": "error", "resolved": False,
                     "note": str(e)}
+
+    if not issues:
+        fuzzy_jql = _lookup_fuzzy_query(query)
+        if fuzzy_jql:
+            try:
+                fuzzy_data = jira_search(fuzzy_jql, maxr=max_candidates)
+                fuzzy = _lookup_fuzzy_result(line_no, raw_line, query, fuzzy_data.get("issues") or [])
+                if fuzzy:
+                    return fuzzy
+            except Exception as e:
+                return {"lineNo": line_no, "input": raw_line, "query": query, "matchType": "error",
+                        "resolved": False, "note": str(e)}
 
     snaps = [_lookup_issue_snapshot(i) for i in issues]
     exact = [s for s in snaps if _lookup_norm(s["summary"]) == _lookup_norm(query)]

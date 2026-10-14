@@ -1293,6 +1293,57 @@ def test_summary_lookup_retries_without_jira_text_stop_words(monkeypatch):
     assert row["key"] == "YOBO-3261"
 
 
+def test_summary_lookup_fuzzy_matches_renamed_ticket(monkeypatch):
+    calls = []
+    issue = {
+        "key": "YOBO-3596",
+        "fields": {
+            "summary": "Welcome invited users on their first WhatsApp chat with Yobo",
+            "status": {"name": "New"},
+            "assignee": None,
+            "fixVersions": [{"name": "Merchant Portal 1.34"}],
+        },
+    }
+
+    def fake_search(jql, maxr=200):
+        calls.append(jql)
+        if " OR " in jql and 'summary ~ "welcome invited users"' in jql:
+            return {"issues": [issue]}
+        return {"issues": []}
+
+    monkeypatch.setattr(jc, "jira_search", fake_search)
+
+    row = jc._lookup_one_issue((1, "Welcome invited users into their existing business on WhatsApp"))
+
+    assert len(calls) == 3
+    assert row["matchType"] == "partial"
+    assert row["resolved"] is True
+    assert row["key"] == "YOBO-3596"
+    assert row["note"].startswith("similar renamed-summary match")
+
+
+def test_summary_lookup_fuzzy_rejects_weak_candidate(monkeypatch):
+    issue = {
+        "key": "YOBO-99",
+        "fields": {
+            "summary": "Invite administrators to review monthly business reports",
+            "status": {"name": "New"},
+            "assignee": None,
+            "fixVersions": [],
+        },
+    }
+
+    def fake_search(jql, maxr=200):
+        return {"issues": [issue]} if " OR " in jql else {"issues": []}
+
+    monkeypatch.setattr(jc, "jira_search", fake_search)
+
+    row = jc._lookup_one_issue((1, "Welcome invited users into their existing business on WhatsApp"))
+
+    assert row["matchType"] == "missing"
+    assert row["resolved"] is False
+
+
 def test_summary_lookup_recovers_from_jql_special_character_error(monkeypatch):
     calls = []
     issue = {
@@ -1380,6 +1431,16 @@ def test_issue_detail_includes_editable_fields(monkeypatch):
     assert data["activity"][0]["items"][0]["field"] == "status"
 
 
+def _mock_transition_status(monkeypatch, transition_menus, calls, initial="New"):
+    destinations = {t["id"]: t["to"]["name"]
+                    for menu in transition_menus for t in menu["transitions"]}
+    monkeypatch.setattr(jc, "_issue_status",
+                        lambda key: destinations[calls[-1]] if calls else initial)
+    monkeypatch.setattr(jc, "_transition_snapshot", lambda key: {
+        "status": destinations[calls[-1]] if calls else initial,
+        "assignee": "lynn.li", "updated": str(len(calls))})
+
+
 def test_transition_to_new_uses_blocked_reset_path(monkeypatch):
     calls = []
     transition_menus = [
@@ -1391,6 +1452,8 @@ def test_transition_to_new_uses_blocked_reset_path(monkeypatch):
             {"id": "311", "name": "Unblocked", "to": {"name": "New"}},
         ]},
     ]
+
+    _mock_transition_status(monkeypatch, transition_menus, calls, initial="Cancelled")
 
     def fake_get(path):
         assert path == "/rest/api/2/issue/YOBO-7/transitions"
@@ -1426,6 +1489,8 @@ def test_transition_to_new_reports_partial_reset_failure(monkeypatch):
         ]},
     ]
 
+    _mock_transition_status(monkeypatch, transition_menus, calls, initial="Cancelled")
+
     monkeypatch.setattr(jc, "api_get", lambda path: transition_menus.pop(0))
 
     class Resp:
@@ -1454,6 +1519,8 @@ def test_transition_to_done_refuses_reset_to_new(monkeypatch):
             {"id": "311", "name": "Cancelled", "to": {"name": "Cancelled"}},
         ]},
     ]
+
+    _mock_transition_status(monkeypatch, transition_menus, calls, initial="New")
 
     def fake_get(path):
         assert path == "/rest/api/2/issue/YOBO-7/transitions"
@@ -1485,6 +1552,8 @@ def test_transition_to_done_uses_direct_transition(monkeypatch):
             {"id": "191", "name": "Block", "to": {"name": "Blocked"}},
         ]},
     ]
+
+    _mock_transition_status(monkeypatch, transition_menus, calls, initial="New")
 
     def fake_get(path):
         assert path == "/rest/api/2/issue/YOBO-7/transitions"
@@ -1523,6 +1592,8 @@ def test_transition_to_done_can_walk_forward(monkeypatch):
             {"id": "171", "name": "Close", "to": {"name": "Done"}},
         ]},
     ]
+
+    _mock_transition_status(monkeypatch, transition_menus, calls, initial="New")
 
     def fake_get(path):
         assert path == "/rest/api/2/issue/YOBO-7/transitions"
@@ -1572,6 +1643,8 @@ def test_transition_to_ready_for_deploy_can_walk_forward(monkeypatch):
         ]},
     ]
 
+    _mock_transition_status(monkeypatch, transition_menus, calls, initial="New")
+
     def fake_get(path):
         assert path == "/rest/api/2/issue/YOBO-7/transitions"
         return transition_menus.pop(0)
@@ -1609,12 +1682,11 @@ def test_transition_to_prod_tested_can_walk_forward(monkeypatch):
             {"id": "151", "name": "Ready for Deploy", "to": {"name": "Ready for Deploy"}},
         ]},
         {"transitions": [
-            {"id": "161", "name": "Pending Verification", "to": {"name": "Pending Verification"}},
-        ]},
-        {"transitions": [
             {"id": "165", "name": "Prod Tested", "to": {"name": "Prod Tested"}},
         ]},
     ]
+
+    _mock_transition_status(monkeypatch, transition_menus, calls, initial="New")
 
     def fake_get(path):
         assert path == "/rest/api/2/issue/YOBO-7/transitions"
@@ -1635,8 +1707,8 @@ def test_transition_to_prod_tested_can_walk_forward(monkeypatch):
 
     assert data["ok"] is True
     assert data["now"] == "Prod Tested"
-    assert data["path"] == ["Ready for Deploy", "Pending Verification", "Prod Tested"]
-    assert calls == ["151", "161", "165"]
+    assert data["path"] == ["Ready for Deploy", "Prod Tested"]
+    assert calls == ["151", "165"]
 
 
 def test_version_release_preview_endpoint_wiring(monkeypatch):
