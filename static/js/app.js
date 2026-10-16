@@ -1118,8 +1118,47 @@ async function addNewLink(){
   if(_newLinks.some(l=>l.target===target&&l.type===t.type&&l.dir===t.dir)){toast('That link is already queued.',false);return;}
   _newLinks.push({target:target,type:t.type,dir:t.dir,label:t.label});if(inp)inp.value='';renderNewLinks();
 }
-function openNew(){document.getElementById('newModal').classList.add('on');initModalTS();setupDropzone();setupNewLinks();const nf=document.getElementById('nt-file');if(nf)nf.value='';const nl=document.getElementById('nt-filelist');if(nl)nl.innerHTML='';setTimeout(()=>{const s=document.getElementById('nt-sum');if(s)s.focus();},60);}
-function closeNew(){document.getElementById('newModal').classList.remove('on');}
+let _newSubmitting=false,_newStatusRequest=0;
+function newStatusChanged(){
+  const status=document.getElementById('nt-status').value;
+  document.getElementById('nt-ready-review').hidden=status!=='Ready for Dev';
+  document.getElementById('nt-ready-final').checked=false;
+  document.getElementById('nt-status-hint').textContent=status?'Create the ticket, then move it through Jira’s available workflow steps.':'Use Jira’s initial status.';
+}
+async function loadNewStatuses(){
+  const select=document.getElementById('nt-status'),type=document.getElementById('nt-type').value;
+  const request=++_newStatusRequest,previous=select.value;
+  select.disabled=true;select.replaceChildren(new Option('New (Jira default)',''));
+  newStatusChanged();
+  document.getElementById('nt-status-retry').hidden=true;
+  document.getElementById('nt-status-hint').textContent='Loading status options… You can still create in Jira’s default status.';
+  try{
+    const r=await fetch('/api/create-statuses?issuetype='+encodeURIComponent(type));const d=await r.json();
+    if(request!==_newStatusRequest)return;
+    if(!d.ok||!Array.isArray(d.statuses)||!d.statuses.length)throw new Error('No status options');
+    d.statuses.forEach(s=>select.add(new Option(s,s)));
+    if(previous&&d.statuses.includes(previous))select.value=previous;
+    select.disabled=false;newStatusChanged();
+    if(previous&&!select.value)document.getElementById('nt-status-hint').textContent='The previous status is unavailable for this type. Reset to Jira’s default status.';
+  }catch(e){
+    if(request!==_newStatusRequest)return;
+    document.getElementById('nt-status-hint').textContent='Status options could not be loaded. You can create in Jira’s default status, or retry.';
+    document.getElementById('nt-status-retry').hidden=false;
+  }
+}
+function openNew(){
+  if(_newSubmitting)return;
+  document.getElementById('newModal').classList.add('on');initModalTS();setupDropzone();setupNewLinks();
+  const type=document.getElementById('nt-type');
+  if(!type._statusWired){
+    type._statusWired=true;type.addEventListener('change',loadNewStatuses);
+    ['nt-sum','nt-desc'].forEach(id=>document.getElementById(id).addEventListener('input',()=>{document.getElementById('nt-ready-final').checked=false;}));
+  }
+  loadNewStatuses();
+  const nf=document.getElementById('nt-file');if(nf)nf.value='';const nl=document.getElementById('nt-filelist');if(nl)nl.innerHTML='';
+  setTimeout(()=>{const s=document.getElementById('nt-sum');if(s)s.focus();},60);
+}
+function closeNew(force){if(_newSubmitting&&!force)return;document.getElementById('newModal').classList.remove('on');}
 function openSummaryLookup(){
   const m=document.getElementById('summaryLookupModal');if(!m)return;
   m.classList.add('on');
@@ -1364,18 +1403,29 @@ function copyLookupReport(){
 function copyAging(){copyLookupReport();}
 document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(document.getElementById('confirmModal').classList.contains('on'))confirmResolve(false);else if(document.getElementById('summaryLookupModal').classList.contains('on'))closeSummaryLookup();else if(document.getElementById('descModal').classList.contains('on')){if(!_descEditing())closeDesc();}else if(document.getElementById('createdModal').classList.contains('on'))closeCreated();else if(document.getElementById('componentsModal').classList.contains('on'))closeComponents();else if(document.getElementById('versionsModal').classList.contains('on'))closeVersions();else if(document.getElementById('newModal').classList.contains('on'))closeNew();});
 async function submitNew(){
+  if(_newSubmitting)return;
   const g=id=>document.getElementById(id);
   const sum=g('nt-sum').value.trim();
   if(!sum){notify('Summary is required.','warning');g('nt-sum').focus();return;}
-  const btn=g('nt-submit'),orig=btn.innerHTML;btn.disabled=true;btn.innerHTML='<span class="spin" style="border-color:rgba(255,255,255,.5);border-top-color:#fff"></span> Creating…';
+  const status=g('nt-status').value;
+  if(status==='Ready for Dev'&&(!g('nt-ready-final').checked||!g('nt-desc').value.trim())){
+    notify('Review the description and acceptance criteria and resolve open decisions before selecting Ready for Dev.','warning');
+    (!g('nt-desc').value.trim()?g('nt-desc'):g('nt-ready-final')).focus();return;
+  }
+  const btn=g('nt-submit'),orig=btn.innerHTML;_newSubmitting=true;btn.disabled=true;btn.innerHTML='<span class="spin" style="border-color:rgba(255,255,255,.5);border-top-color:#fff"></span> '+(status?'Creating and setting status…':'Creating…');
   const ce=g('nt-comp'),comps=ce.tomselect?(ce.tomselect.getValue()||[]):[...ce.selectedOptions].map(o=>o.value).filter(Boolean);
   const pe=g('nt-pri'),priority=pe?(pe.tomselect?pe.tomselect.getValue():pe.value):'';
-  const payload={summary:sum,description:g('nt-desc').value,issuetype:g('nt-type').value,fixVersion:g('nt-fix').value,components:comps,assignee:g('nt-asg').value,priority:priority};
+  const payload={summary:sum,description:g('nt-desc').value,issuetype:g('nt-type').value,fixVersion:g('nt-fix').value,components:comps,assignee:g('nt-asg').value,priority:priority,status:status,requirementsFinal:g('nt-ready-final').checked,verifyStatus:true};
+  const files=[...g('nt-file').files],links=_newLinks.slice();let createdKey='',creationMessage='';
   try{
     const r=await fetch('/api/create-issue',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
     const d=await r.json();
-    if(!d.ok){toast('Create failed: '+(d.error||d.status),false);btn.disabled=false;btn.innerHTML=orig;return;}
-    const key=d.key,files=[...g('nt-file').files],links=_newLinks.slice();let aok=0,afail=0,uploadErrors=[],lok=0,lfail=0,linkErrors=[];
+    if(!d.key){toast('Create failed: '+(d.error||d.status||'No issue key returned. Search before retrying.'),false);return;}
+    const key=d.key;createdKey=key;
+    creationMessage='Current verified status: '+(d.currentStatus||'unverified — open the existing ticket to check')+'.';
+    if(d.warning)creationMessage+=' '+d.warning;
+    if(!d.ok&&d.error)creationMessage+=' '+d.error;
+    let aok=0,afail=0,uploadErrors=[],lok=0,lfail=0,linkErrors=[];
     if(files.length){
       const uploaded=await uploadFilesForIssue(key,files,(done,total)=>{
         btn.innerHTML='<span class="spin" style="border-color:rgba(255,255,255,.5);border-top-color:#fff"></span> Uploading '+done+'/'+total+'…';
@@ -1395,17 +1445,20 @@ async function submitNew(){
       }catch(e){lfail++;linkErrors.push(l.target+': '+e);}
     }
     _newLinks=[];renderNewLinks();
-    closeNew();
-    let msgBits=[];
+    closeNew(true);
+    let msgBits=[creationMessage];
     if(files.length)msgBits.push(aok+' / '+files.length+' file(s) attached'+(afail?' · '+afail+' failed':''));
     if(links.length)msgBits.push(lok+' / '+links.length+' link(s) created'+(lfail?' · '+lfail+' failed':''));
-    if(d.warning)msgBits.push(d.warning);
     let amsg=msgBits.join(' · ');
     if(uploadErrors.length)amsg+=' · '+uploadErrors.join(' · ');
     if(linkErrors.length)amsg+=' · '+linkErrors.slice(0,2).join(' · ')+(linkErrors.length>2?' · …':'');
     showCreated(key,amsg,sum);
-    btn.disabled=false;btn.innerHTML=orig;
-  }catch(e){toast('Create error: '+e,false);btn.disabled=false;btn.innerHTML=orig;}
+  }catch(e){
+    if(createdKey){
+      _newLinks=[];renderNewLinks();closeNew(true);
+      showCreated(createdKey,creationMessage+' Finishing attachments or links failed: '+e+'. Open this existing ticket; do not create another.',sum);
+    }else{toast('Creation response could not be confirmed. The ticket may already exist; search Jira before retrying. '+e,false);}
+  }finally{_newSubmitting=false;btn.disabled=false;btn.innerHTML=orig;}
 }
 let _crKey='',_crSummary='',_crNeedsReload=false;
 function showCreated(key,msg,summary){
