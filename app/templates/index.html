@@ -121,8 +121,11 @@
         <textarea id="nt-desc" rows="4" placeholder="Steps, context, acceptance criteria…"></textarea></label>
       <div class="fld-row">
         <label class="fld"><span>Type</span><select id="nt-type">{{ type_opts|safe }}</select></label>
-        <label class="fld"><span>Fix version</span><select id="nt-fix"><option value="">— none —</option>{{ create_ver_opts|safe }}</select></label>
+        <label class="fld"><span>Status</span><select id="nt-status" aria-describedby="nt-status-hint" onchange="newStatusChanged()"><option value="">New (Jira default)</option></select></label>
       </div>
+      <div class="nt-status-note" aria-live="polite"><span id="nt-status-hint">Use Jira’s initial status.</span> <button type="button" class="btn-ghost" id="nt-status-retry" onclick="loadNewStatuses()" hidden>Retry</button></div>
+      <label class="nt-ready-review" id="nt-ready-review" hidden><input type="checkbox" id="nt-ready-final"> <span>I have reviewed the description and acceptance criteria. Requirements are final, with no open questions or decisions.</span></label>
+      <label class="fld"><span>Fix version</span><select id="nt-fix"><option value="">— none —</option>{{ create_ver_opts|safe }}</select></label>
       <div class="fld-row fld-row-3">
         <label class="fld"><span>Component</span><select id="nt-comp" multiple placeholder="— none —">{{ comp_opts|safe }}</select></label>
         <label class="fld"><span>Assignee</span><select id="nt-asg"><option value="">— unassigned —</option>{{ user_opts|safe }}</select></label>

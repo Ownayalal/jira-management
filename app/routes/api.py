@@ -60,6 +60,15 @@ async def fixversion_bulk(request: Request):
     return _respond(result)
 
 
+@router.get("/api/create-statuses")
+async def create_statuses(issuetype: str = Query(...)):
+    try:
+        statuses = await _jira(jc.create_status_names, issuetype)
+        return JSONResponse(content={"ok": True, "statuses": statuses})
+    except Exception:
+        return JSONResponse(content={"ok": False, "error": "Status options could not be loaded. Retry, or use Jira's default status."}, status_code=502)
+
+
 @router.post("/api/create-issue")
 async def create_issue(request: Request):
     try:

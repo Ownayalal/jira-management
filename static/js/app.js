@@ -1,4 +1,6 @@
 const rows=[...document.querySelectorAll('#t tbody tr')],q=document.getElementById('q'),sf=document.getElementById('statusFilter'),c=document.getElementById('count');
+const _initialViewStatuses=sf?[...sf.selectedOptions].map(o=>o.value).filter(Boolean):[];
+if(q)q.value=new URLSearchParams(location.search).get('within')||'';
 const JIRA_BASE=APP.jira;
 const REQUIRED_STATUS_COLORS={"Blocked":"#c0173e"};
 let _idKey='';              // resolved ticket-id key for the current global search (e.g. "YOBO-2983")
@@ -24,7 +26,7 @@ function jqlHasOpenOnly(){
 }
 function jqlHasStatusClause(){
   const jql=String((APP&&APP.jql)||document.querySelector('.jqlview')?.textContent||'');
-  return /\bstatus\s*(?:=|in\b|not\s+in\b)/i.test(jql);
+  return /\bstatus\s*(?:!?=|in\b|not\s+in\b|was\b|changed\b|is\b)/i.test(jql);
 }
 function statusTransitionHint(status){
   const s=String(status||'').toLowerCase();
@@ -81,8 +83,9 @@ function initOpenOnly(){
   const inJql=jqlHasOpenOnly();
   const hasStatus=jqlHasStatusClause();
   let remembered=false;try{remembered=localStorage.getItem('jiraOpenOnly')==='1';}catch(_){}
-  setOpenOnly(inJql||(!hasStatus&&remembered),{skipFilter:true,noPersist:hasStatus&&!inJql});
-  if(_openOnly&&!inJql&&!hasStatus){applyFilters();return;}
+  const explicitQuery=new URLSearchParams(location.search).has('jql');
+  setOpenOnly(inJql||(!explicitQuery&&!hasStatus&&remembered),{skipFilter:true,noPersist:explicitQuery||hasStatus});
+  // Loading a view must never rebuild its query from the simpler dropdowns.
   filt();
 }
 document.querySelectorAll('#t th').forEach(th=>th.onclick=()=>{const i=[...th.parentNode.children].indexOf(th);if(i===0)return;const tb=document.querySelector('#t tbody'),a=th.dataset.a!=='1';th.dataset.a=a?'1':'0';[...tb.querySelectorAll('tr')].sort((x,y)=>{const p=sortCellValue(x,i),r=sortCellValue(y,i);let cmp=p.rank!==null&&r.rank!==null?p.rank-r.rank:p.text.localeCompare(r.text,0,{numeric:true});if(cmp===0)cmp=(x.querySelector('.rowsel')?.dataset.key||'').localeCompare(y.querySelector('.rowsel')?.dataset.key||'',0,{numeric:true});return a?cmp:-cmp;}).forEach(r=>tb.appendChild(r))});
@@ -951,18 +954,85 @@ async function descSave(){
   }catch(e){toast('Error: '+e,false);save.disabled=false;}
   save.disabled=false;
 }
+function savedViews(){
+  const views=JSON.parse(localStorage.getItem('jiraViews')||'[]');
+  if(!Array.isArray(views)||views.some(v=>!v||typeof v.name!=='string'||typeof v.jql!=='string'))throw new Error('Invalid saved views');
+  return views;
+}
+function splitViewOrder(jql){
+  let quote='',depth=0;
+  for(let i=0;i<jql.length;i++){
+    const ch=jql[i];
+    if(quote){if(ch==='\\'){i++;continue;}if(ch===quote)quote='';continue;}
+    if(ch==='"'||ch==="'"){quote=ch;continue;}
+    if(ch==='(')depth++;else if(ch===')')depth--;
+    if(!depth&&/\s/.test(ch)&&/^\s+ORDER\s+BY\b/i.test(jql.slice(i)))return [jql.slice(0,i).trim(),jql.slice(i).trim()];
+  }
+  return [jql.trim(),''];
+}
+function repairLegacyStatusJql(jql){
+  // Older filter links emitted bare status names. Repair only fully recognized,
+  // unquoted status lists, outside string literals; leave other JQL untouched.
+  const known=new Set(Object.keys(APP.statusColors||{}));let out='',quote='';
+  for(let i=0;i<jql.length;i++){
+    const ch=jql[i];
+    if(quote){out+=ch;if(ch==='\\'&&i+1<jql.length){out+=jql[++i];}else if(ch===quote)quote='';continue;}
+    if(ch==='"'||ch==="'"){quote=ch;out+=ch;continue;}
+    const match=(i===0||!/[\w]/.test(jql[i-1]))&&jql.slice(i).match(/^(status\s+(?:not\s+)?in\s*\()([^()]*)\)/i);
+    if(match&&!/["']/.test(match[2])){
+      const values=match[2].split(',').map(s=>s.trim());
+      if(values.length&&values.every(s=>known.has(s))){
+        out+=match[1]+values.map(jqlValue).join(', ')+')';i+=match[0].length-1;continue;
+      }
+    }
+    out+=ch;
+  }
+  return out;
+}
+function repairLegacyCurrentView(){
+  const original=String(APP.jql||''),repaired=repairLegacyStatusJql(original);
+  if(repaired===original)return;
+  const params=new URLSearchParams(location.search);params.set('jql',repaired);
+  showLoading();location.replace(location.pathname+'?'+params.toString()+location.hash);
+}
+function currentSavedView(){
+  // APP.jql is the executed query; the hidden editor may contain an unrun draft.
+  const base=repairLegacyStatusJql(String(APP.jql||'').trim()),[where,order]=splitViewOrder(base),extra=[];
+  const statuses=statusVals().slice().sort(),initial=_initialViewStatuses.slice().sort();
+  if(statuses.length&&JSON.stringify(statuses)!==JSON.stringify(initial))extra.push('status in ('+statuses.map(jqlValue).join(', ')+')');
+  if(_openOnly&&!jqlHasOpenOnly())extra.push('status not in ("Done", "Cancelled")');
+  const jql=extra.length?'('+where+') AND '+extra.join(' AND ')+(order?' '+order:''):base;
+  const view={jql:jql,max:APP.maxr,within:q?q.value:''};
+  const search=new URLSearchParams(location.search).get('search');if(search!==null)view.search=search;
+  return view;
+}
+function savedViewUrl(view){
+  const limit=Number(view.max),max=Number.isInteger(limit)&&limit>=1&&limit<=1000?limit:APP.maxr;
+  const params=new URLSearchParams({jql:repairLegacyStatusJql(view.jql),max:String(max)});
+  if(view.within)params.set('within',view.within);
+  if(typeof view.search==='string')params.set('search',view.search);
+  return '/?'+params.toString();
+}
 function loadViews(){
   const box=document.getElementById('savedviews');box.innerHTML='';
-  const v=JSON.parse(localStorage.getItem('jiraViews')||'[]');
-  v.forEach((it,i)=>{const a=document.createElement('a');a.className='savedview';a.href='/?jql='+encodeURIComponent(it.jql)+'&max='+APP.maxr+'';a.textContent=it.name;
-    const x=document.createElement('b');x.textContent='✕';x.title='remove';x.onclick=(e)=>{e.preventDefault();e.stopPropagation();const arr=JSON.parse(localStorage.getItem('jiraViews')||'[]');arr.splice(i,1);localStorage.setItem('jiraViews',JSON.stringify(arr));loadViews();};
-    a.appendChild(x);box.appendChild(a);});
+  try{
+    const current=savedViewUrl(currentSavedView());
+    savedViews().forEach((it,i)=>{
+      const a=document.createElement('a');a.className='savedview';a.href=savedViewUrl(it);a.textContent=it.name;a.title=it.jql;
+      if(a.getAttribute('href')===current){a.classList.add('on');a.setAttribute('aria-current','page');}
+      a.onclick=()=>{clearSavedFilterState();showLoading();};
+      const x=document.createElement('b');x.textContent='✕';x.title='remove';x.onclick=(e)=>{e.preventDefault();e.stopPropagation();try{const arr=savedViews();arr.splice(i,1);localStorage.setItem('jiraViews',JSON.stringify(arr));loadViews();}catch(_){notify('Saved views could not be updated. Your existing data was kept.','error');}};
+      a.appendChild(x);box.appendChild(a);
+    });
+  }catch(_){box.textContent='Saved views unavailable';box.setAttribute('role','status');}
 }
-async function saveView(){const jql=document.querySelector('input[name=jql]').value;if(!jql){notify('Nothing to save.','warning');return;}
+async function saveView(){
+  const view=currentSavedView();if(!view.jql){notify('Nothing to save.','warning');return;}
+  try{savedViews();}catch(_){notify('Saved views could not be read. Your existing data was kept.','error');return;}
   let name;
   if(window.Swal){const r=await Swal.fire({
     title:'Save current view',
-    html:'<div class="save-view-note">Store this JQL and limit as a quick view in this browser.</div>',
+    html:'<div class="save-view-note">Save the current filters, including selected statuses and the result limit. Use an existing name to update that view.</div><code class="save-view-query">'+_esc(view.jql)+'</code><div class="save-view-note">Limit: '+view.max+(view.within?' · Search within results: '+_esc(view.within):'')+'</div>',
     input:'text',
     inputLabel:'View name',
     inputPlaceholder:'e.g. Merchant Portal open bugs',
@@ -977,7 +1047,20 @@ async function saveView(){const jql=document.querySelector('input[name=jql]').va
   });name=(r.value||'').trim();}
   else{name=prompt('Name this saved view:');}
   if(!name)return;
-  const arr=JSON.parse(localStorage.getItem('jiraViews')||'[]');arr.push({name:name,jql:jql});localStorage.setItem('jiraViews',JSON.stringify(arr));loadViews();}
+  name=name.trim();if(!name)return;
+  try{
+    const arr=savedViews(),index=arr.findIndex(v=>v.name.trim().toLowerCase()===name.toLowerCase());
+    if(index>=0){
+      const ok=await confirmDialog({title:'Update saved view?',html:'Replace the saved filters for <b>'+_esc(arr[index].name)+'</b>?<code class="save-view-query">'+_esc(view.jql)+'</code>',confirm:'Update view'});
+      if(!ok)return;
+      // Preserve changes made in another tab while the confirmation was open.
+      const latest=savedViews();
+      if(JSON.stringify(latest)!==JSON.stringify(arr)){notify('Saved views changed in another tab. Try saving again.','warning');return;}
+      arr[index]={...view,name:name};
+    }else{arr.push({...view,name:name});}
+    localStorage.setItem('jiraViews',JSON.stringify(arr));loadViews();toast('View saved.',true);
+  }catch(_){notify('Saved view could not be stored. Your existing views were kept.','error');}
+}
 function initModalSelect(selector,opts){
   const el=document.querySelector(selector);
   if(!el||!window.TomSelect)return null;
@@ -1118,8 +1201,47 @@ async function addNewLink(){
   if(_newLinks.some(l=>l.target===target&&l.type===t.type&&l.dir===t.dir)){toast('That link is already queued.',false);return;}
   _newLinks.push({target:target,type:t.type,dir:t.dir,label:t.label});if(inp)inp.value='';renderNewLinks();
 }
-function openNew(){document.getElementById('newModal').classList.add('on');initModalTS();setupDropzone();setupNewLinks();const nf=document.getElementById('nt-file');if(nf)nf.value='';const nl=document.getElementById('nt-filelist');if(nl)nl.innerHTML='';setTimeout(()=>{const s=document.getElementById('nt-sum');if(s)s.focus();},60);}
-function closeNew(){document.getElementById('newModal').classList.remove('on');}
+let _newSubmitting=false,_newStatusRequest=0;
+function newStatusChanged(){
+  const status=document.getElementById('nt-status').value;
+  document.getElementById('nt-ready-review').hidden=status!=='Ready for Dev';
+  document.getElementById('nt-ready-final').checked=false;
+  document.getElementById('nt-status-hint').textContent=status?'Create the ticket, then move it through Jira’s available workflow steps.':'Use Jira’s initial status.';
+}
+async function loadNewStatuses(){
+  const select=document.getElementById('nt-status'),type=document.getElementById('nt-type').value;
+  const request=++_newStatusRequest,previous=select.value;
+  select.disabled=true;select.replaceChildren(new Option('New (Jira default)',''));
+  newStatusChanged();
+  document.getElementById('nt-status-retry').hidden=true;
+  document.getElementById('nt-status-hint').textContent='Loading status options… You can still create in Jira’s default status.';
+  try{
+    const r=await fetch('/api/create-statuses?issuetype='+encodeURIComponent(type));const d=await r.json();
+    if(request!==_newStatusRequest)return;
+    if(!d.ok||!Array.isArray(d.statuses)||!d.statuses.length)throw new Error('No status options');
+    d.statuses.forEach(s=>select.add(new Option(s,s)));
+    if(previous&&d.statuses.includes(previous))select.value=previous;
+    select.disabled=false;newStatusChanged();
+    if(previous&&!select.value)document.getElementById('nt-status-hint').textContent='The previous status is unavailable for this type. Reset to Jira’s default status.';
+  }catch(e){
+    if(request!==_newStatusRequest)return;
+    document.getElementById('nt-status-hint').textContent='Status options could not be loaded. You can create in Jira’s default status, or retry.';
+    document.getElementById('nt-status-retry').hidden=false;
+  }
+}
+function openNew(){
+  if(_newSubmitting)return;
+  document.getElementById('newModal').classList.add('on');initModalTS();setupDropzone();setupNewLinks();
+  const type=document.getElementById('nt-type');
+  if(!type._statusWired){
+    type._statusWired=true;type.addEventListener('change',loadNewStatuses);
+    ['nt-sum','nt-desc'].forEach(id=>document.getElementById(id).addEventListener('input',()=>{document.getElementById('nt-ready-final').checked=false;}));
+  }
+  loadNewStatuses();
+  const nf=document.getElementById('nt-file');if(nf)nf.value='';const nl=document.getElementById('nt-filelist');if(nl)nl.innerHTML='';
+  setTimeout(()=>{const s=document.getElementById('nt-sum');if(s)s.focus();},60);
+}
+function closeNew(force){if(_newSubmitting&&!force)return;document.getElementById('newModal').classList.remove('on');}
 function openSummaryLookup(){
   const m=document.getElementById('summaryLookupModal');if(!m)return;
   m.classList.add('on');
@@ -1364,18 +1486,29 @@ function copyLookupReport(){
 function copyAging(){copyLookupReport();}
 document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(document.getElementById('confirmModal').classList.contains('on'))confirmResolve(false);else if(document.getElementById('summaryLookupModal').classList.contains('on'))closeSummaryLookup();else if(document.getElementById('descModal').classList.contains('on')){if(!_descEditing())closeDesc();}else if(document.getElementById('createdModal').classList.contains('on'))closeCreated();else if(document.getElementById('componentsModal').classList.contains('on'))closeComponents();else if(document.getElementById('versionsModal').classList.contains('on'))closeVersions();else if(document.getElementById('newModal').classList.contains('on'))closeNew();});
 async function submitNew(){
+  if(_newSubmitting)return;
   const g=id=>document.getElementById(id);
   const sum=g('nt-sum').value.trim();
   if(!sum){notify('Summary is required.','warning');g('nt-sum').focus();return;}
-  const btn=g('nt-submit'),orig=btn.innerHTML;btn.disabled=true;btn.innerHTML='<span class="spin" style="border-color:rgba(255,255,255,.5);border-top-color:#fff"></span> Creating…';
+  const status=g('nt-status').value;
+  if(status==='Ready for Dev'&&(!g('nt-ready-final').checked||!g('nt-desc').value.trim())){
+    notify('Review the description and acceptance criteria and resolve open decisions before selecting Ready for Dev.','warning');
+    (!g('nt-desc').value.trim()?g('nt-desc'):g('nt-ready-final')).focus();return;
+  }
+  const btn=g('nt-submit'),orig=btn.innerHTML;_newSubmitting=true;btn.disabled=true;btn.innerHTML='<span class="spin" style="border-color:rgba(255,255,255,.5);border-top-color:#fff"></span> '+(status?'Creating and setting status…':'Creating…');
   const ce=g('nt-comp'),comps=ce.tomselect?(ce.tomselect.getValue()||[]):[...ce.selectedOptions].map(o=>o.value).filter(Boolean);
   const pe=g('nt-pri'),priority=pe?(pe.tomselect?pe.tomselect.getValue():pe.value):'';
-  const payload={summary:sum,description:g('nt-desc').value,issuetype:g('nt-type').value,fixVersion:g('nt-fix').value,components:comps,assignee:g('nt-asg').value,priority:priority};
+  const payload={summary:sum,description:g('nt-desc').value,issuetype:g('nt-type').value,fixVersion:g('nt-fix').value,components:comps,assignee:g('nt-asg').value,priority:priority,status:status,requirementsFinal:g('nt-ready-final').checked,verifyStatus:true};
+  const files=[...g('nt-file').files],links=_newLinks.slice();let createdKey='',creationMessage='';
   try{
     const r=await fetch('/api/create-issue',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
     const d=await r.json();
-    if(!d.ok){toast('Create failed: '+(d.error||d.status),false);btn.disabled=false;btn.innerHTML=orig;return;}
-    const key=d.key,files=[...g('nt-file').files],links=_newLinks.slice();let aok=0,afail=0,uploadErrors=[],lok=0,lfail=0,linkErrors=[];
+    if(!d.key){toast('Create failed: '+(d.error||d.status||'No issue key returned. Search before retrying.'),false);return;}
+    const key=d.key;createdKey=key;
+    creationMessage='Current verified status: '+(d.currentStatus||'unverified — open the existing ticket to check')+'.';
+    if(d.warning)creationMessage+=' '+d.warning;
+    if(!d.ok&&d.error)creationMessage+=' '+d.error;
+    let aok=0,afail=0,uploadErrors=[],lok=0,lfail=0,linkErrors=[];
     if(files.length){
       const uploaded=await uploadFilesForIssue(key,files,(done,total)=>{
         btn.innerHTML='<span class="spin" style="border-color:rgba(255,255,255,.5);border-top-color:#fff"></span> Uploading '+done+'/'+total+'…';
@@ -1395,17 +1528,20 @@ async function submitNew(){
       }catch(e){lfail++;linkErrors.push(l.target+': '+e);}
     }
     _newLinks=[];renderNewLinks();
-    closeNew();
-    let msgBits=[];
+    closeNew(true);
+    let msgBits=[creationMessage];
     if(files.length)msgBits.push(aok+' / '+files.length+' file(s) attached'+(afail?' · '+afail+' failed':''));
     if(links.length)msgBits.push(lok+' / '+links.length+' link(s) created'+(lfail?' · '+lfail+' failed':''));
-    if(d.warning)msgBits.push(d.warning);
     let amsg=msgBits.join(' · ');
     if(uploadErrors.length)amsg+=' · '+uploadErrors.join(' · ');
     if(linkErrors.length)amsg+=' · '+linkErrors.slice(0,2).join(' · ')+(linkErrors.length>2?' · …':'');
     showCreated(key,amsg,sum);
-    btn.disabled=false;btn.innerHTML=orig;
-  }catch(e){toast('Create error: '+e,false);btn.disabled=false;btn.innerHTML=orig;}
+  }catch(e){
+    if(createdKey){
+      _newLinks=[];renderNewLinks();closeNew(true);
+      showCreated(createdKey,creationMessage+' Finishing attachments or links failed: '+e+'. Open this existing ticket; do not create another.',sum);
+    }else{toast('Creation response could not be confirmed. The ticket may already exist; search Jira before retrying. '+e,false);}
+  }finally{_newSubmitting=false;btn.disabled=false;btn.innerHTML=orig;}
 }
 let _crKey='',_crSummary='',_crNeedsReload=false;
 function showCreated(key,msg,summary){
@@ -1592,7 +1728,7 @@ async function createVersion(){
   }catch(e){toast('Error: '+e,false);}
   btn.disabled=false;
 }
-applyColOrder();loadViews();initOpenOnly();updSel();addSummaryButtons();addKeyCopyButtons();addDescViewers();addStatusEditors();addAssigneeEditors();addReporterEditors();addTypeEditors();addComponentEditors();addPriorityEditors();setupColDrag();
+repairLegacyCurrentView();applyColOrder();loadViews();initOpenOnly();updSel();addSummaryButtons();addKeyCopyButtons();addDescViewers();addStatusEditors();addAssigneeEditors();addReporterEditors();addTypeEditors();addComponentEditors();addPriorityEditors();setupColDrag();
 try{if(window.lucide)lucide.createIcons();}catch(e){}
 function mkTS(el,opts){if(!window.TomSelect||el.tomselect)return null;const ph=(el.options[0]&&el.options[0].value==='')?el.options[0].text:'';return new TomSelect(el,Object.assign({allowEmptyOption:true,maxOptions:null,placeholder:ph},opts||{}));}
 function fitTomSelectDropdown(ts){
@@ -1795,6 +1931,7 @@ function setupColDrag(){
   });
 }
 function _q(s){return (s||'').replace(/"/g,'');}
+function jqlValue(s){return JSON.stringify(String(s));}
 function _textSearchTerm(s){
   return (s||'').replace(/[+\-&|!(){}\[\]^~*?:\\/"#]/g,' ').replace(/\s+/g,' ').trim();
 }
@@ -2142,18 +2279,18 @@ function applyFilters(){
   else if(asg)clauses.push('assignee = "'+_q(asg)+'"');
   let statuses=statusVals();
   if(!Array.isArray(statuses))statuses=statuses?[statuses]:[];
-  if(statuses.length)clauses.push('status in ('+statuses.map(_q).join(', ')+')');
+  if(statuses.length)clauses.push('status in ('+statuses.map(jqlValue).join(', ')+')');
   if(_openOnly)clauses.push('status not in ("Done", "Cancelled")');
   const tEl=document.getElementById('typefilter');
   let types=tEl?(tEl.tomselect?tEl.tomselect.getValue():[...tEl.selectedOptions].map(o=>o.value)):[];
   if(!Array.isArray(types))types=types?[types]:[];
-  if(types.length)clauses.push('issuetype in ('+types.map(_q).join(', ')+')');
+  if(types.length)clauses.push('issuetype in ('+types.map(jqlValue).join(', ')+')');
   const cEl=document.getElementById('compfilter');
   let comps=cEl?(cEl.tomselect?cEl.tomselect.getValue():[...cEl.selectedOptions].map(o=>o.value)):[];
   if(!Array.isArray(comps))comps=comps?[comps]:[];
   const noComponent=comps.includes('__NONE__');
   comps=comps.filter(c=>c!=='__NONE__');
-  const componentClause=comps.length?'component in ('+comps.map(_q).join(', ')+')':'';
+  const componentClause=comps.length?'component in ('+comps.map(jqlValue).join(', ')+')':'';
   if(noComponent&&componentClause)clauses.push('(component is EMPTY OR '+componentClause+')');
   else if(noComponent)clauses.push('component is EMPTY');
   else if(componentClause)clauses.push(componentClause);

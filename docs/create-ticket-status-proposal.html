@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Create ticket status — proposed UI</title>
+<style>
+:root{color-scheme:light;--ink:#392d35;--muted:#776b74;--line:#eadfe5;--pink:#ad456f;--paper:#fff;--wash:#fff4f8}
+*{box-sizing:border-box}body{margin:0;background:#f3eaf0;color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding:30px 18px}main{max-width:680px;margin:auto}.intro{margin-bottom:20px}.intro p{margin:4px 0;color:var(--muted)}.tag{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--pink);font-weight:750}h1{font-size:23px;margin:5px 0}h2{font-size:17px;margin:0}.modal{background:var(--paper);border:1px solid var(--line);border-radius:18px;box-shadow:0 24px 60px #62425720;overflow:hidden}.head,.foot{padding:16px 23px;background:var(--wash);display:flex;align-items:center;justify-content:space-between}.head{border-bottom:1px solid var(--line)}.body{padding:22px;display:grid;gap:17px}.row{display:grid;grid-template-columns:1fr 1fr;gap:14px}.triple{grid-template-columns:repeat(3,1fr)}label{display:grid;gap:6px;font-size:13px;font-weight:600}input,select,textarea{font:inherit;font-weight:400;border:1px solid #d9cbd3;border-radius:8px;padding:10px;width:100%;background:#fff;color:var(--ink)}textarea{resize:vertical}.status{border:1px solid #d9ad74;background:#fffaf0;border-radius:10px;padding:12px}.hint{font-size:12px;color:var(--muted);font-weight:400;margin:4px 0 0}.review{display:flex;align-items:flex-start;gap:9px;font-size:12px;line-height:1.5;font-weight:400;padding:11px;background:#fff6de;border-radius:8px;margin-top:8px}.review input{width:auto;margin:3px 0}.foot{justify-content:flex-end;gap:10px;border-top:1px solid var(--line)}button{font:inherit;border:1px solid #dbc8d2;background:#fff;padding:9px 15px;border-radius:8px;cursor:pointer;color:var(--ink)}button.primary{background:var(--pink);border-color:var(--pink);color:#fff}button:disabled{opacity:.5;cursor:wait}.drop{border:1px dashed #cbb7c2;border-radius:9px;padding:14px;text-align:center;color:var(--muted);font-size:13px}.states{display:flex;gap:7px;flex-wrap:wrap;margin:18px 0 10px}.states button{font-size:12px;padding:7px 10px}.notice{padding:13px 15px;border-radius:9px;font-size:13px;background:#edf6ef;color:#285539}.notice.warn{background:#fff2d9;color:#805115}.notice.error{background:#fff0f0;color:#9a2839}.notice a{color:inherit;font-weight:650}.badge{display:inline-block;background:#a05a00;color:white;padding:2px 8px;border-radius:5px;font-size:12px}.muted{color:var(--muted)}[hidden]{display:none!important}@media(max-width:560px){.row,.triple{grid-template-columns:1fr}body{padding:18px 10px}}
+</style>
+<main>
+<div class="intro"><span class="tag">Proposed UI · illustrative data · no Jira connection</span><h1>Choose status when creating a ticket</h1><p>Open Create ticket, complete the requirements, select a status, then create once.</p></div>
+<section class="modal" aria-label="Proposed Create ticket dialog">
+<header class="head"><h2>Create ticket</h2><span class="muted">YOBO</span></header>
+<div class="body">
+<label>Summary *<input value="Show the selected outlet on the order detail page"></label>
+<label>Description<textarea rows="3">Outcome: Staff can see which outlet owns the order.
+Acceptance criteria: Show the outlet name beside the order number. Show “Outlet unavailable” when no outlet is recorded.</textarea></label>
+<div class="row">
+<label>Type<select><option>Story</option><option>Bug</option><option>Task</option></select></label>
+<div class="status"><label for="status">Status<select id="status" onchange="updateStatus()"><option value="New">New (default)</option><option value="Ready for Dev" selected>Ready for Dev</option><option value="In Progress">In Progress</option><option value="Ready for Deploy">Ready for Deploy</option></select></label><p id="hint" class="hint"></p></div>
+</div>
+<label id="review" class="review"><input type="checkbox" id="final"> <span>I have reviewed the description and acceptance criteria. Requirements are final, with no open questions or decisions.</span></label>
+<label>Fix version<select><option>— none —</option><option>Example release</option></select></label>
+<div class="row triple"><label>Component<select><option>Merchant Portal</option></select></label><label>Assignee<select><option>— unassigned —</option></select></label><label>Priority<select><option>3 - Medium</option></select></label></div>
+<label>Linked issues<input placeholder="Search a ticket by key or summary…"></label>
+<label>Attachments<span class="drop">Drag files here, paste a screenshot, or browse</span></label>
+<div id="result" class="notice" aria-live="polite" hidden></div>
+</div>
+<footer class="foot"><button onclick="resetPreview()">Reset preview</button><button class="primary" id="create" onclick="simulate('success')">Create ticket</button></footer>
+</section>
+<nav class="states" aria-label="Preview states"><button onclick="simulate('loading')">Creating</button><button onclick="simulate('empty')">No status metadata</button><button onclick="simulate('permission')">Move denied</button><button onclick="simulate('partial')">Move failed</button><button onclick="simulate('success')">Success</button><button onclick="simulate('validation')">Requirements unresolved</button></nav>
+<p class="hint">This is an interactive design proposal. Status examples are illustrative; the implementation will use the selected issue type’s Jira metadata and validate each move. Existing attachment and link behavior stays part of the creation journey.</p>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+function updateStatus(){const ready=$('status').value==='Ready for Dev';$('review').hidden=!ready;$('final').checked=false;$('hint').textContent=$('status').value==='New'?'Use Jira’s initial status.':'Create the ticket, then move it through Jira’s available workflow steps.';}
+function resetPreview(){$('status').disabled=false;$('create').disabled=false;$('create').textContent='Create ticket';$('result').hidden=true;updateStatus();}
+function simulate(state){const r=$('result');r.hidden=false;r.className='notice';$('create').disabled=false;$('create').textContent='Create ticket';
+ if(state==='loading'){$('create').disabled=true;$('create').textContent='Creating and setting status…';r.textContent='Creating the ticket and checking its resulting status. Please wait.';return;}
+ if(state==='empty'){$('status').value='New';$('status').disabled=true;updateStatus();r.className+=' warn';r.textContent='Status options could not be loaded. You can create in Jira’s default status, or retry loading the options.';return;}
+ if(state==='validation'||(state==='success'&&$('status').value==='Ready for Dev'&&!$('final').checked)){r.className+=' error';r.textContent='Review the requirements and resolve open decisions before creating as Ready for Dev. Select New to keep a draft.';return;}
+ if(state==='permission'||state==='partial'){r.className+=' warn';r.textContent='EXAMPLE-123 was created. Current verified status: New. '+(state==='permission'?'Jira did not permit the requested move.':'The requested status could not be reached.')+' Open the existing ticket to continue; do not create another ticket.';return;}
+ r.textContent='EXAMPLE-123 created. Verified status: '+$('status').value+'.';
+}
+updateStatus();
+</script>
+</html>

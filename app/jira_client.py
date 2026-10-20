@@ -95,6 +95,16 @@ def project_status_names():
     return _SCACHE["list"]
 
 
+def create_status_names(issue_type):
+    """Use actual type-specific metadata; never invent choices on read failure."""
+    data = api_get(f"/rest/api/2/project/{PROJECT}/statuses")
+    for item in data or []:
+        if (item.get("name") or "").casefold() == issue_type.casefold():
+            names = {s["name"].strip() for s in item.get("statuses") or [] if s.get("name", "").strip()}
+            return [s for s in STATUS_COLORS if s in names] + sorted(names - STATUS_COLORS.keys())
+    return []
+
+
 def status_colors_for(statuses=()):
     out = dict(STATUS_COLORS)
     for i, status in enumerate(statuses or []):
@@ -703,11 +713,54 @@ def _recover_created_issue(summary, issue_type=None):
     return None
 
 
+def _finish_created_issue(key, target, warning="", verify=False):
+    """Once created, always preserve the key, including failed status/audit reads."""
+    result = {"ok": True, "key": key}
+    warnings = [warning] if warning else []
+    move = None
+    if target:
+        try:
+            move = do_transition({"key": key, "status": target})
+        except Exception as exc:
+            move = {"ok": False, "error": str(exc)}
+    if target or verify:
+        try:
+            result["currentStatus"] = _issue_status(key) or None
+        except Exception:
+            result["currentStatus"] = None
+        if target:
+            applied = bool(move.get("ok") and result["currentStatus"]
+                           and result["currentStatus"].casefold() == target.casefold())
+            result.update(requestedStatus=target, statusApplied=applied)
+            if not applied:
+                reason = move.get("error") or "The requested status could not be verified."
+                warnings.append(f"Ticket created, but the move to {target} did not complete: {reason} Open this existing ticket; do not create another.")
+        if not result["currentStatus"]:
+            warnings.append("The ticket's current status could not be verified. Open the existing ticket to check it.")
+    if warnings:
+        result["warning"] = " ".join(warnings)
+    return result
+
+
 def do_create_issue(payload):
     summary = (payload.get("summary") or "").strip()
     if not summary:
         return {"ok": False, "error": "Summary is required."}
     issue_type = payload.get("issuetype") or "Task"
+    target = (payload.get("status") or "").strip()
+    if target:
+        if target.casefold() == "ready for dev" and payload.get("requirementsFinal") is not True:
+            return {"ok": False, "error": "Review the description and acceptance criteria and resolve open decisions before selecting Ready for Dev."}
+        if target.casefold() == "ready for dev" and not (payload.get("description") or "").strip():
+            return {"ok": False, "error": "A description with final requirements and acceptance criteria is required for Ready for Dev."}
+        try:
+            choices = create_status_names(issue_type)
+        except Exception:
+            return {"ok": False, "error": "Could not validate status options. Retry loading them, or create in Jira's default status."}
+        canonical = next((s for s in choices if s.casefold() == target.casefold()), None)
+        if not canonical:
+            return {"ok": False, "error": f"Status {target} is not available for {issue_type}. Reload the status options."}
+        target = canonical
     fields = {"project": {"key": PROJECT}, "summary": summary,
               "issuetype": {"name": issue_type}}
     if str(issue_type).lower() == "epic" and EPIC_NAME_FIELD:
@@ -732,17 +785,24 @@ def do_create_issue(payload):
     except requests.exceptions.Timeout:
         key = _recover_created_issue(summary, issue_type)
         if key:
-            return {"ok": True, "key": key,
-                    "warning": "Jira timed out after creating the ticket; recovered it by exact summary search."}
+            return _finish_created_issue(key, target,
+                "Jira timed out after creating the ticket; recovered it by exact summary search.",
+                verify=payload.get("verifyStatus") is True)
         return {"ok": False, "timeout": True,
                 "error": "Jira timed out while creating the ticket. It may still have been created, so search before retrying."}
     if r.status_code >= 300:
         return {"ok": False, "status": r.status_code, "error": r.text[:400]}
     key = r.json().get("key")
-    with open(EDIT_LOG, "a") as f:
-        ts = datetime.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ")
-        f.write(f"{ts}\t{key}\tCREATE\t{fields['issuetype']['name']}\t{summary}\n")
-    return {"ok": True, "key": key}
+    if not key:
+        return {"ok": False, "error": "Jira accepted creation but returned no issue key. Search before retrying; the ticket may exist."}
+    warning = ""
+    try:
+        with open(EDIT_LOG, "a") as f:
+            ts = datetime.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ")
+            f.write(f"{ts}\t{key}\tCREATE\t{fields['issuetype']['name']}\t{summary}\n")
+    except OSError:
+        warning = "Ticket created, but the local audit log could not be written."
+    return _finish_created_issue(key, target, warning, verify=payload.get("verifyStatus") is True)
 
 
 def do_duplicate_issue(payload):
