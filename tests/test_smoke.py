@@ -373,7 +373,8 @@ def test_static_js_served():
     assert "clearSavedFilterState" in r.text
     assert "localStorage.getItem('jiraOpenOnly')" in r.text
     assert "const hasStatus=jqlHasStatusClause();" in r.text
-    assert "if(_openOnly&&!inJql&&!hasStatus){applyFilters();return;}" in r.text
+    assert "noPersist:explicitQuery||hasStatus" in r.text
+    assert "if(_openOnly&&!inJql&&!hasStatus){applyFilters();return;}" not in r.text
     assert 'status not in ("Done", "Cancelled")' in r.text
     assert "fixVersion is EMPTY" in r.text
     assert "const noComponent=comps.includes('__NONE__')" in r.text
@@ -401,9 +402,9 @@ def test_static_js_served():
     assert "/api/priority" in r.text
     assert "inst['#nt-pri']" in r.text
     assert "priority:priority" in r.text
-    assert "statuses.map(_q)" in r.text
-    assert "types.map(_q)" in r.text
-    assert "comps.map(_q)" in r.text
+    assert "statuses.map(jqlValue)" in r.text
+    assert "types.map(jqlValue)" in r.text
+    assert "comps.map(jqlValue)" in r.text
     assert '"status in (\'+statuses.map(v=>\'"\'+_q(v)+\'"\')' not in r.text
     assert "function uploadFilesForIssue" in r.text
     assert "function uploadFailureMsg" in r.text
