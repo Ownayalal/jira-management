@@ -970,9 +970,34 @@ function splitViewOrder(jql){
   }
   return [jql.trim(),''];
 }
+function repairLegacyStatusJql(jql){
+  // Older filter links emitted bare status names. Repair only fully recognized,
+  // unquoted status lists, outside string literals; leave other JQL untouched.
+  const known=new Set(Object.keys(APP.statusColors||{}));let out='',quote='';
+  for(let i=0;i<jql.length;i++){
+    const ch=jql[i];
+    if(quote){out+=ch;if(ch==='\\'&&i+1<jql.length){out+=jql[++i];}else if(ch===quote)quote='';continue;}
+    if(ch==='"'||ch==="'"){quote=ch;out+=ch;continue;}
+    const match=(i===0||!/[\w]/.test(jql[i-1]))&&jql.slice(i).match(/^(status\s+(?:not\s+)?in\s*\()([^()]*)\)/i);
+    if(match&&!/["']/.test(match[2])){
+      const values=match[2].split(',').map(s=>s.trim());
+      if(values.length&&values.every(s=>known.has(s))){
+        out+=match[1]+values.map(jqlValue).join(', ')+')';i+=match[0].length-1;continue;
+      }
+    }
+    out+=ch;
+  }
+  return out;
+}
+function repairLegacyCurrentView(){
+  const original=String(APP.jql||''),repaired=repairLegacyStatusJql(original);
+  if(repaired===original)return;
+  const params=new URLSearchParams(location.search);params.set('jql',repaired);
+  showLoading();location.replace(location.pathname+'?'+params.toString()+location.hash);
+}
 function currentSavedView(){
   // APP.jql is the executed query; the hidden editor may contain an unrun draft.
-  const base=String(APP.jql||'').trim(),[where,order]=splitViewOrder(base),extra=[];
+  const base=repairLegacyStatusJql(String(APP.jql||'').trim()),[where,order]=splitViewOrder(base),extra=[];
   const statuses=statusVals().slice().sort(),initial=_initialViewStatuses.slice().sort();
   if(statuses.length&&JSON.stringify(statuses)!==JSON.stringify(initial))extra.push('status in ('+statuses.map(jqlValue).join(', ')+')');
   if(_openOnly&&!jqlHasOpenOnly())extra.push('status not in ("Done", "Cancelled")');
@@ -983,7 +1008,7 @@ function currentSavedView(){
 }
 function savedViewUrl(view){
   const limit=Number(view.max),max=Number.isInteger(limit)&&limit>=1&&limit<=1000?limit:APP.maxr;
-  const params=new URLSearchParams({jql:view.jql,max:String(max)});
+  const params=new URLSearchParams({jql:repairLegacyStatusJql(view.jql),max:String(max)});
   if(view.within)params.set('within',view.within);
   if(typeof view.search==='string')params.set('search',view.search);
   return '/?'+params.toString();
@@ -1703,7 +1728,7 @@ async function createVersion(){
   }catch(e){toast('Error: '+e,false);}
   btn.disabled=false;
 }
-applyColOrder();loadViews();initOpenOnly();updSel();addSummaryButtons();addKeyCopyButtons();addDescViewers();addStatusEditors();addAssigneeEditors();addReporterEditors();addTypeEditors();addComponentEditors();addPriorityEditors();setupColDrag();
+repairLegacyCurrentView();applyColOrder();loadViews();initOpenOnly();updSel();addSummaryButtons();addKeyCopyButtons();addDescViewers();addStatusEditors();addAssigneeEditors();addReporterEditors();addTypeEditors();addComponentEditors();addPriorityEditors();setupColDrag();
 try{if(window.lucide)lucide.createIcons();}catch(e){}
 function mkTS(el,opts){if(!window.TomSelect||el.tomselect)return null;const ph=(el.options[0]&&el.options[0].value==='')?el.options[0].text:'';return new TomSelect(el,Object.assign({allowEmptyOption:true,maxOptions:null,placeholder:ph},opts||{}));}
 function fitTomSelectDropdown(ts){

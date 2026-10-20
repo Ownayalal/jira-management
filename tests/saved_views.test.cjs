@@ -8,7 +8,7 @@ function element(){return {children:[],attributes:{},classList:{values:new Set()
 function harness(options={}){
   const store=new Map(Object.entries(options.storage||{})),notices=[],dialog=[],box=element();
   const nodes={q:{value:options.within||''},gsearch:{value:''},gsdesc:{checked:false},fixfilter:{value:''},asgfilter:{value:'__UNASSIGNED__'},typefilter:{selectedOptions:[]},compfilter:{selectedOptions:[]}};
-  const ctx={URLSearchParams,APP:{jql:options.jql||'project = YOBO AND assignee is EMPTY ORDER BY updated DESC',maxr:options.max||200},_initialViewStatuses:options.initial||[],_openOnly:!!options.openOnly,_idKey:'',q:nodes.q,
+  const ctx={URLSearchParams,APP:{jql:options.jql||'project = YOBO AND assignee is EMPTY ORDER BY updated DESC',maxr:options.max||200,statusColors:{New:'#42526e','Ready for Dev':'#a05a00','Prod Tested':'#007f73',Done:'#006644',Cancelled:'#97a0af'}},_initialViewStatuses:options.initial||[],_openOnly:!!options.openOnly,_idKey:'',q:nodes.q,
     statusVals:()=>options.statuses||[],window:{Swal:true},location:{search:options.query===undefined?'?jql=explicit':options.query},
     document:{getElementById:id=>id==='savedviews'?box:nodes[id],querySelector:()=>({value:'UNRUN EDITOR DRAFT'}),createElement:element},
     localStorage:{getItem:k=>store.get(k)||null,setItem:(k,v)=>{if(options.writeFailure)throw Error('Storage denied');store.set(k,v);}},
@@ -79,4 +79,30 @@ test('Saved-view preview escapes JQL and local search HTML',async()=>{
 test('Filter button quotes multiword statuses, types and components',()=>{
   const h=harness({statuses:['Ready for Dev']});h.nodes.typefilter.selectedOptions=[{value:'New Feature'}];h.nodes.compfilter.selectedOptions=[{value:'Merchant Portal'}];
   vm.runInContext(section('function applyFilters()','function searchIssueKey('),h.ctx);h.ctx.applyFilters();const jql=new URL(h.ctx.location.href,'http://localhost').searchParams.get('jql');assert.ok(jql.includes('status in ("Ready for Dev")'));assert.ok(jql.includes('issuetype in ("New Feature")'));assert.ok(jql.includes('component in ("Merchant Portal")'));
+});
+test('Legacy saved links with bare multiword status lists are repaired',()=>{
+  const h=harness(),jql='project = YOBO AND assignee is EMPTY AND status in (Ready for Dev, New) ORDER BY updated DESC';
+  const url=new URL(h.ctx.savedViewUrl({jql,name:'Existing view'}),'http://localhost');
+  assert.equal(url.searchParams.get('jql'),'project = YOBO AND assignee is EMPTY AND status in ("Ready for Dev", "New") ORDER BY updated DESC');
+});
+test('Malformed current URL is repaired while other URL parameters are preserved',()=>{
+  const jql='project = YOBO AND assignee is EMPTY AND status in (Ready for Dev) ORDER BY updated DESC';
+  const h=harness({jql,query:'?jql='+encodeURIComponent(jql)+'&max=500&within=outlet'});let redirected='';
+  Object.assign(h.ctx.location,{pathname:'/',hash:'#tickets',replace:value=>{redirected=value;}});h.ctx.repairLegacyCurrentView();
+  const url=new URL(redirected,'http://localhost');assert.equal(url.searchParams.get('jql'),jql.replace('(Ready for Dev)','("Ready for Dev")'));assert.equal(url.searchParams.get('max'),'500');assert.equal(url.searchParams.get('within'),'outlet');assert.equal(url.hash,'#tickets');
+});
+test('Quoted status syntax is unchanged and never causes redirect loops',()=>{
+  const jql='project = YOBO AND status in ("Ready for Dev")',h=harness({jql});
+  assert.equal(h.ctx.repairLegacyStatusJql(jql),jql);h.ctx.location.replace=()=>assert.fail('Unexpected redirect');h.ctx.repairLegacyCurrentView();
+});
+test('Repair ignores status-like text inside quoted search values',()=>{
+  const h=harness(),jql='summary ~ "status in (Ready for Dev)" AND status in (Ready for Dev)';
+  assert.equal(h.ctx.repairLegacyStatusJql(jql),'summary ~ "status in (Ready for Dev)" AND status in ("Ready for Dev")');
+});
+test('Unknown, mixed quoted and incomplete status lists remain untouched',()=>{
+  const h=harness();for(const jql of ['status in (Unknown Status)','status in (Ready for Dev, Unknown)','status in ("New", Ready for Dev)','status in ()','customstatus in (Ready for Dev)'])assert.equal(h.ctx.repairLegacyStatusJql(jql),jql);
+});
+test('Re-saving a legacy query repairs its existing status clause',async()=>{
+  const h=harness({jql:'project = YOBO AND status in (Ready for Dev)',statuses:['Ready for Dev'],initial:['Ready for Dev']});
+  await h.ctx.saveView();assert.equal(h.views()[0].jql,'project = YOBO AND status in ("Ready for Dev")');
 });
