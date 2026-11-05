@@ -69,6 +69,17 @@ plus smoke tests for routing, templating, static files, and the write endpoints.
 
 ### Legacy fallback
 
+The FastAPI app supports the current workflow segment **Ready for Deploy → Prod Testing →
+Prod Tested → Pending Verification**. Status filters, inline/bulk controls and ticket
+creation place Prod Testing in workflow order. Explicit destination moves use Jira's
+available transitions and verify each intermediate result; Jira permissions still apply.
+
+The deprecated monolith below does not provide the modern status-transition endpoint.
+The historical `ut_to_pv.sh` and `rfd_to_pv.sh` helpers expect a direct transition from
+Ready for Deploy to Pending Verification and are incompatible with the new intermediate
+steps. Use the FastAPI app for status moves. These scripts are not updated by this fix;
+`ut_to_pv.sh` can stop after partially moving an issue to Ready for Deploy.
+
 The pre-refactor monolith still runs if ever needed:
 
 ```bash

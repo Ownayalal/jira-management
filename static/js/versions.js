@@ -217,7 +217,7 @@ document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;
 
 // ── released-version status move: Ready for Deploy -> Pending Verification ─
 function _esc(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
-function _statusBadge(st){const cols={'Ready for Deploy':'#00857a','Pending Verification':'#008da6','Done':'#006644','Cancelled':'#97a0af','In Progress':'#0052cc','Under Testing':'#ff8b00','Ready for Test':'#6554c0','New':'#42526e','Assigned':'#5243aa','Ready for Code Review':'#0747a6'};return '<span class="lookup-status" style="background:'+(cols[st]||'#42526e')+'">'+_esc(st||'—')+'</span>';}
+function _statusBadge(st){const cols={'Ready for Deploy':'#00857a','Prod Testing':'#087e9b','Pending Verification':'#008da6','Done':'#006644','Cancelled':'#97a0af','In Progress':'#0052cc','Under Testing':'#ff8b00','Ready for Test':'#6554c0','New':'#42526e','Assigned':'#5243aa','Ready for Code Review':'#0747a6'};return '<span class="lookup-status" style="background:'+(cols[st]||'#42526e')+'">'+_esc(st||'—')+'</span>';}
 function _ticketRows(rows,empty){
   if(!rows||!rows.length)return '<div class="lookup-empty">'+_esc(empty)+'</div>';
   let out='<div class="lookup-table-wrap"><table class="lookup-table"><thead><tr><th>Key</th><th>Summary</th><th>Status</th><th>Assignee</th><th>Note</th></tr></thead><tbody>';

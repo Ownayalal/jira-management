@@ -12,6 +12,7 @@ Two kinds of checks, all offline (Jira is mocked):
 Run:  .venv/bin/python -m pytest -q
 """
 import os
+import json
 import re
 import sys
 import time
@@ -232,7 +233,7 @@ def test_homepage_renders():
     assert 'id="nt-link-target"' in body
     assert 'id="nt-link-list"' in body
     assert '<option value="Blocked">Blocked</option>' in body
-    assert '"Blocked": "#c0173e"' in body or '"Blocked":"#c0173e"' in body
+    assert '["Blocked", "#c0173e"]' in body
     assert 'id="bulkreporter"' in body
     assert 'onclick="bulkReporter()"' in body
     assert 'id="bulkpriority"' in body
@@ -292,6 +293,32 @@ def test_status_lists_follow_workflow_order(monkeypatch):
     assert ctx["chips"].index(">New <b>1</b>") < ctx["chips"].index(">Assigned <b>1</b>")
     assert ctx["chips"].index(">Assigned <b>1</b>") < ctx["chips"].index(">Done <b>1</b>")
     assert ctx["chips"].index(">Done <b>1</b>") < ctx["chips"].index(">Custom QA <b>1</b>")
+
+
+def test_prod_testing_order_and_color_across_status_controls(monkeypatch):
+    production = ["Ready for Deploy", "Prod Testing", "Prod Tested"]
+    metadata = [{"name": "Story", "statuses": [{"name": s} for s in reversed(production)]}]
+    read = jc.api_get
+    monkeypatch.setattr(jc, "api_get", lambda path: metadata if path.endswith('/statuses') else read(path))
+    context = rendering.build_context('project = YOBO AND status = "Prod Testing"', 200)
+    assert jc.project_status_names() == production
+    assert jc.create_status_names('Story') == production
+    assert context['status_colors']['Prod Testing'] == '#087e9b'
+    for field in ('opts', 'bulk_status_opts'):
+        assert context[field].index('value="Ready for Deploy"') < context[field].index('value="Prod Testing"')
+        assert context[field].index('value="Prod Testing"') < context[field].index('value="Prod Tested"')
+    assert '<option value="Prod Testing" selected>' in context['opts']
+
+
+def test_page_preserves_status_order_for_inline_editor():
+    response = client.get('/?jql=project%20%3D%20YOBO')
+    assert response.status_code == 200
+    encoded = re.search(r'statusColors: Object.fromEntries\((\[.*?\])\), typeIcons:', response.text)
+    assert encoded is not None
+    pairs = json.loads(encoded.group(1))
+    statuses = [name for name, color in pairs]
+    assert statuses.index('Ready for Deploy') < statuses.index('Prod Testing') < statuses.index('Prod Tested')
+    assert dict(pairs)['Prod Testing'] == '#087e9b'
 
 
 def test_static_css_served():

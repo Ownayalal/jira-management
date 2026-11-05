@@ -1,0 +1,27 @@
+{
+  "status": "complete_local",
+  "approval": "User: pelase preoceed",
+  "task": "Support Prod Testing in Jira Management",
+  "scope": {
+    "uiOnly": false,
+    "backendChanges": true,
+    "schemaMigrations": [],
+    "dataMigrationsOrSeeds": [],
+    "environmentVariables": [],
+    "configurationChanges": [],
+    "deploymentOrder": [],
+    "repositories": [{"path": "/Users/mac/Desktop/folder/jira-management", "reason": "Owns the local Jira UI and transition orchestration"}]
+  },
+  "base": "b2f0adec38dc07d20729bd08c34aea0007a1b1bd",
+  "branch": "fix/prod-testing-compatibility-20261104",
+  "worktree": "/private/tmp/jira-management-prod-testing-20261104",
+  "jiraTickets": 0,
+  "jiraWrites": false,
+  "commitPushPrIncluded": false,
+  "applyVerifiedChangesToLocalCheckout": true,
+  "appliedFiles": 9,
+  "verification": {"pytestPassed": 146, "javascriptBehaviorTestsPassed": 24, "javascriptSyntax": "passed", "whitespace": "passed", "mockedBrowserPages": ["/", "/workload", "/versions"], "javascriptErrors": []},
+  "resourcesCleaned": true,
+  "commit": null,
+  "pushed": false
+}

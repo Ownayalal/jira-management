@@ -1,0 +1,93 @@
+{
+  "passed": true,
+  "windowId": 1936325971,
+  "targetId": "D769FCCA9E52EBBC1140F3B94177A8E9",
+  "pages": [
+    "/",
+    "/workload",
+    "/versions"
+  ],
+  "filterOrder": [
+    "New",
+    "Ready for Dev",
+    "Assigned",
+    "In Progress",
+    "Ready for Code Review",
+    "Ready for Test",
+    "Under Testing",
+    "Ready for Deploy",
+    "Prod Testing",
+    "Prod Tested",
+    "Pending Verification",
+    "Done"
+  ],
+  "createOptions": [
+    "",
+    "New",
+    "Ready for Dev",
+    "Assigned",
+    "In Progress",
+    "Ready for Code Review",
+    "Ready for Test",
+    "Under Testing",
+    "Ready for Deploy",
+    "Prod Testing",
+    "Prod Tested",
+    "Pending Verification",
+    "Done"
+  ],
+  "inlineOptions": [
+    "Blocked",
+    "New",
+    "Ready for Dev",
+    "Assigned",
+    "In Progress",
+    "Ready for Test",
+    "Under Testing",
+    "Ready for Deploy",
+    "Prod Testing",
+    "Prod Tested",
+    "Pending Verification",
+    "Done",
+    "Cancelled",
+    "Ready for Code Review"
+  ],
+  "move": {
+    "status": "Prod Testing",
+    "moves": [
+      "Ready for Test",
+      "Under Testing",
+      "Ready for Deploy",
+      "Prod Testing"
+    ],
+    "reads": [
+      "/rest/api/2/issue/YOBO-7?fields=status,assignee,updated",
+      "/rest/api/2/issue/YOBO-7?fields=status",
+      "/rest/api/2/issue/YOBO-7/transitions",
+      "/rest/api/2/issue/YOBO-7?fields=status,assignee,updated",
+      "/rest/api/2/issue/YOBO-7?fields=status",
+      "/rest/api/2/issue/YOBO-7?fields=status,assignee,updated",
+      "/rest/api/2/issue/YOBO-7/transitions",
+      "/rest/api/2/issue/YOBO-7?fields=status,assignee,updated",
+      "/rest/api/2/issue/YOBO-7?fields=status",
+      "/rest/api/2/issue/YOBO-7?fields=status,assignee,updated",
+      "/rest/api/2/issue/YOBO-7/transitions",
+      "/rest/api/2/issue/YOBO-7?fields=status,assignee,updated",
+      "/rest/api/2/issue/YOBO-7?fields=status",
+      "/rest/api/2/issue/YOBO-7?fields=status,assignee,updated",
+      "/rest/api/2/issue/YOBO-7/transitions",
+      "/rest/api/2/issue/YOBO-7?fields=status,assignee,updated",
+      "/rest/api/2/issue/YOBO-7?fields=status",
+      "/rest/api/2/issue/YOBO-7?fields=status,assignee,updated"
+    ],
+    "assignee": "lynn.li",
+    "updated": 4,
+    "assignments": []
+  },
+  "errors": {
+    "main": [],
+    "workload": [],
+    "versions": []
+  },
+  "screenshot": "/Users/mac/Desktop/folder/jira-management/docs/tasks/prod-testing-compatibility/prod-testing-browser.png"
+}

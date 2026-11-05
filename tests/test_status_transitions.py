@@ -5,7 +5,7 @@ import pytest
 
 SEQUENCE = ["New", "Ready for Dev", "Assigned", "In Progress",
             "Ready for Code Review", "Ready for Test", "Under Testing",
-            "Ready for Deploy", "Prod Tested", "Pending Verification", "Done"]
+            "Ready for Deploy", "Prod Testing", "Prod Tested", "Pending Verification", "Done"]
 
 
 def fake_workflow(monkeypatch, tmp_path, initial="New", stop_at=None, unchanged=False,
@@ -59,7 +59,7 @@ def fake_workflow(monkeypatch, tmp_path, initial="New", stop_at=None, unchanged=
 
 
 @pytest.mark.parametrize("destination", ["Ready for Dev", "Ready for Code Review",
-                                        "Ready for Deploy", "Prod Tested", "Pending Verification", "Done"])
+                                        "Ready for Deploy", "Prod Testing", "Prod Tested", "Pending Verification", "Done"])
 def test_moves_one_step_at_a_time_and_stops_at_selected_destination(monkeypatch, tmp_path, destination):
     state = fake_workflow(monkeypatch, tmp_path)
     result = jc.do_transition({"key": "YOBO-7", "status": destination})
@@ -76,6 +76,75 @@ def test_already_at_destination_performs_no_transition(monkeypatch, tmp_path):
     assert jc.do_transition({"key": "YOBO-7", "status": "prod tested"}) == {
         "ok": True, "now": "Prod Tested", "path": []}
     assert state["moves"] == []
+
+
+@pytest.mark.parametrize("destination", ["Prod Testing", "Prod Tested", "Pending Verification", "Done"])
+def test_post_deploy_moves_traverse_prod_testing(monkeypatch, tmp_path, destination):
+    state = fake_workflow(monkeypatch, tmp_path, initial="Ready for Deploy")
+    result = jc.do_transition({"key": "YOBO-7", "status": destination})
+    expected = SEQUENCE[SEQUENCE.index("Prod Testing"):SEQUENCE.index(destination) + 1]
+    assert result == {"ok": True, "now": destination, "path": expected}
+    assert state["moves"] == expected
+    assert state["assignments"] == []
+
+
+def test_missing_step_after_prod_testing_reports_partial_progress(monkeypatch, tmp_path):
+    state = fake_workflow(monkeypatch, tmp_path, initial="Ready for Deploy", stop_at="Prod Testing")
+    result = jc.do_transition({"key": "YOBO-7", "status": "Pending Verification"})
+    assert result["ok"] is False
+    assert result["now"] == "Prod Testing"
+    assert result["path"] == state["moves"] == ["Prod Testing"]
+    assert "no safe forward transition path" in result["error"]
+
+
+@pytest.mark.parametrize("denied", ["Prod Testing", "Prod Tested"])
+def test_denied_production_step_stops_at_verified_status(monkeypatch, tmp_path, denied):
+    state = fake_workflow(monkeypatch, tmp_path, initial="Ready for Deploy")
+    post = jc.SESSION.post
+
+    def deny(url, json, timeout):
+        if SEQUENCE[int(json["transition"]["id"])] == denied:
+            return type("Response", (), {"status_code": 403, "text": "Permission denied"})()
+        return post(url, json, timeout)
+
+    monkeypatch.setattr(jc.SESSION, "post", deny)
+    result = jc.do_transition({"key": "YOBO-7", "status": "Pending Verification"})
+    assert result["ok"] is False
+    assert "Permission denied" in result["error"]
+    expected = [] if denied == "Prod Testing" else ["Prod Testing"]
+    assert state["moves"] == result["path"] == expected
+    assert result["now"] == (expected[-1] if expected else "Ready for Deploy")
+
+
+def test_unchanged_prod_testing_transition_does_not_advance(monkeypatch, tmp_path):
+    state = fake_workflow(monkeypatch, tmp_path, initial="Ready for Deploy", unchanged=True)
+    result = jc.do_transition({"key": "YOBO-7", "status": "Prod Tested"})
+    assert result["ok"] is False
+    assert result["now"] == "Ready for Deploy"
+    assert result["path"] == []
+    assert state["moves"] == ["Prod Testing"]
+
+
+def test_older_workflow_without_prod_testing_still_reaches_destination(monkeypatch, tmp_path):
+    import sys
+    monkeypatch.setattr(sys.modules[__name__], "SEQUENCE", [s for s in SEQUENCE if s != "Prod Testing"])
+    state = fake_workflow(monkeypatch, tmp_path, initial="Ready for Deploy")
+    result = jc.do_transition({"key": "YOBO-7", "status": "Pending Verification"})
+    assert result == {"ok": True, "now": "Pending Verification", "path": ["Prod Tested", "Pending Verification"]}
+    assert state["moves"] == result["path"]
+
+
+def test_released_version_moves_through_prod_testing_and_preserves_review_rows(monkeypatch, tmp_path):
+    state = fake_workflow(monkeypatch, tmp_path, initial="Ready for Deploy")
+    review = [{"key": "YOBO-8", "status": "Prod Testing"}]
+    monkeypatch.setattr(jc, "version_release_preview", lambda payload: {
+        "ok": True, "version": "Example 1.0", "ready": [{"key": "YOBO-7", "status": "Ready for Deploy"}],
+        "review": review, "counts": {"total": 2, "ready": 1, "review": 1}})
+    result = jc.do_version_rfd_to_pv({"name": "Example 1.0"})
+    assert result["ok"] is True
+    assert result["updated"] == [{"key": "YOBO-7", "status": "Pending Verification"}]
+    assert result["review"] == review
+    assert state["moves"] == ["Prod Testing", "Prod Tested", "Pending Verification"]
 
 
 def test_stalled_path_reports_actual_partial_progress(monkeypatch, tmp_path):

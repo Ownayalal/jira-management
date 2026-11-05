@@ -8,7 +8,7 @@ function element(){return {children:[],attributes:{},classList:{values:new Set()
 function harness(options={}){
   const store=new Map(Object.entries(options.storage||{})),notices=[],dialog=[],box=element();
   const nodes={q:{value:options.within||''},gsearch:{value:''},gsdesc:{checked:false},fixfilter:{value:''},asgfilter:{value:'__UNASSIGNED__'},typefilter:{selectedOptions:[]},compfilter:{selectedOptions:[]}};
-  const ctx={URLSearchParams,APP:{jql:options.jql||'project = YOBO AND assignee is EMPTY ORDER BY updated DESC',maxr:options.max||200,statusColors:{New:'#42526e','Ready for Dev':'#a05a00','Prod Tested':'#007f73',Done:'#006644',Cancelled:'#97a0af'}},_initialViewStatuses:options.initial||[],_openOnly:!!options.openOnly,_idKey:'',q:nodes.q,
+  const ctx={URLSearchParams,APP:{jql:options.jql||'project = YOBO AND assignee is EMPTY ORDER BY updated DESC',maxr:options.max||200,statusColors:{New:'#42526e','Ready for Dev':'#a05a00','Prod Testing':'#087e9b','Prod Tested':'#007f73',Done:'#006644',Cancelled:'#97a0af'}},_initialViewStatuses:options.initial||[],_openOnly:!!options.openOnly,_idKey:'',q:nodes.q,
     statusVals:()=>options.statuses||[],window:{Swal:true},location:{search:options.query===undefined?'?jql=explicit':options.query},
     document:{getElementById:id=>id==='savedviews'?box:nodes[id],querySelector:()=>({value:'UNRUN EDITOR DRAFT'}),createElement:element},
     localStorage:{getItem:k=>store.get(k)||null,setItem:(k,v)=>{if(options.writeFailure)throw Error('Storage denied');store.set(k,v);}},
@@ -29,6 +29,23 @@ test('Save captures selected Ready for Dev on top of unassigned base query',asyn
   const h=harness({statuses:['Ready for Dev'],max:500});await h.ctx.saveView();
   const [v]=h.views();assert.equal(v.jql,'(project = YOBO AND assignee is EMPTY) AND status in ("Ready for Dev") ORDER BY updated DESC');assert.equal(v.max,500);
   assert.ok(h.dialog[0].html.includes('status in ("Ready for Dev")'));
+});
+
+test('Prod Testing saved view retains a quoted status and result limit',async()=>{
+  const h=harness({statuses:['Prod Testing'],max:500});await h.ctx.saveView();
+  const view=h.views()[0];
+  assert.equal(view.jql,'(project = YOBO AND assignee is EMPTY) AND status in ("Prod Testing") ORDER BY updated DESC');
+  assert.equal(new URL(h.ctx.savedViewUrl(view),'http://localhost').searchParams.get('jql'),view.jql);
+  assert.equal(view.max,500);
+});
+
+test('Legacy Prod Testing filter is repaired and forward move hint matches behavior',()=>{
+  const h=harness();
+  assert.equal(h.ctx.repairLegacyStatusJql('project = YOBO AND status in (Prod Testing)'),
+    'project = YOBO AND status in ("Prod Testing")');
+  vm.runInContext(section('function statusTransitionHint(', 'function isDoneTarget('),h.ctx);
+  assert.match(h.ctx.statusTransitionHint('Prod Testing'),/intermediate workflow statuses/);
+  assert.match(h.ctx.statusTransitionHint('Prod Testing'),/until it reaches Prod Testing/);
 });
 test('Save keeps executed history/date query rather than unrun editor draft',async()=>{
   const jql='project = YOBO AND status CHANGED TO "Prod Tested" AFTER "2026/10/13 00:00" ORDER BY updated DESC';

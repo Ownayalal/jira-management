@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Proposed Prod Testing status support</title>
+<style>
+  :root{color-scheme:light;--ink:#4a3a43;--line:#f1dfe8;--pink:#d85292;--prod:#087e9b}
+  *{box-sizing:border-box}body{margin:0;background:#fefafc;color:var(--ink);font:15px/1.5 Georgia,serif}
+  main{max-width:1040px;margin:48px auto;padding:0 24px}header{display:flex;justify-content:space-between;align-items:baseline;gap:20px}
+  h1{font-size:30px;font-weight:500;margin:0 0 28px}small{font:12px/1.5 Verdana,sans-serif;color:#786873}
+  .controls{display:flex;gap:12px;flex-wrap:wrap;align-items:end;margin-bottom:26px}label{font:12px Verdana,sans-serif;display:grid;gap:7px}
+  select,button{font:13px Verdana,sans-serif;padding:10px 14px;border:1px solid var(--line);border-radius:8px;background:white;color:var(--ink)}
+  button{background:var(--pink);color:white;cursor:pointer}.badge{display:inline-block;padding:4px 9px;border-radius:6px;color:white;font:12px Verdana,sans-serif}
+  table{border-collapse:collapse;width:100%;background:white}th,td{border-bottom:1px solid var(--line);padding:16px;text-align:left}th{font:12px Verdana,sans-serif;color:#786873}
+  .path{display:flex;gap:10px;flex-wrap:wrap;margin:26px 0}.path span{padding:7px 12px;border-bottom:2px solid var(--line);font:13px Verdana,sans-serif}.path .current{color:var(--prod);border-color:var(--prod);font-weight:bold}
+  output{display:block;min-height:48px;padding:14px 0;font:13px Verdana,sans-serif}button:focus-visible,select:focus-visible{outline:3px solid #087e9b;outline-offset:3px}
+  @media(max-width:600px){header{display:block}main{margin-top:24px}th,td{padding:10px}.summary{display:none}}
+</style>
+<main>
+<header><h1>Jira Management</h1><small>Proposed UI · illustrative data · no Jira connection</small></header>
+<div class="controls">
+  <label>Status filter<select id="filter"><option>All statuses</option><option>Ready for Deploy</option><option selected>Prod Testing</option><option>Prod Tested</option><option>Pending Verification</option><option>Done</option></select></label>
+  <label>Move selected to<select id="target"><option>Ready for Deploy</option><option selected>Prod Testing</option><option>Prod Tested</option><option>Pending Verification</option><option>Done</option></select></label>
+  <button id="move" type="button">Change status</button>
+</div>
+<table><thead><tr><th>Select</th><th>Issue</th><th class="summary">Summary</th><th>Status</th></tr></thead>
+<tbody id="rows"><tr><td><input type="checkbox" checked aria-label="Select illustrative issue"></td><td>EXAMPLE-1</td><td class="summary">Verify updated checkout</td><td><span id="badge" class="badge" style="background:var(--prod)">Prod Testing</span></td></tr></tbody></table>
+<div class="path" aria-label="Proposed status order"><span>Ready for Deploy</span><span class="current">Prod Testing</span><span>Prod Tested</span><span>Pending Verification</span><span>Done</span></div>
+<label>Preview state<select id="state"><option value="success">Success</option><option value="loading">Moving</option><option value="empty">No matching issues</option><option value="error">Transition unavailable</option></select></label>
+<output id="feedback" aria-live="polite">EXAMPLE-1 · Prod Testing</output>
+</main>
+<script>
+const state=document.getElementById('state'),feedback=document.getElementById('feedback'),move=document.getElementById('move'),rows=document.getElementById('rows');
+function preview(){const s=state.value;move.disabled=s==='loading'||s==='empty';rows.hidden=s==='empty';feedback.textContent=s==='loading'?'Moving EXAMPLE-1…':s==='empty'?'No matching issues.':s==='error'?'Move stopped. Last verified status: Prod Testing. Jira offers no permitted next step.':'EXAMPLE-1 · Prod Testing';}
+state.addEventListener('change',preview);
+move.addEventListener('click',()=>{if(state.value!=='success'){preview();return;}const target=document.getElementById('target').value;document.getElementById('badge').textContent=target;feedback.textContent='EXAMPLE-1 · '+target+' · Preview only';});
+</script>
+</html>

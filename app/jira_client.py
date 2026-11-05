@@ -45,7 +45,7 @@ LIST_FIELDS = "summary,status,assignee,reporter,priority,issuetype,fixVersions,c
 DETAIL_FIELDS = "description,attachment,comment,summary,issuelinks,status,priority,issuetype,assignee,fixVersions,components,created,creator"
 FIELDS = LIST_FIELDS
 STATUS_COLORS = {"New":"#42526e","Ready for Dev":"#a05a00","Assigned":"#5243aa","In Progress":"#0052cc","Ready for Code Review":"#0747a6",
-    "Ready for Test":"#6554c0","Under Testing":"#ff8b00","Ready for Deploy":"#00857a","Prod Tested":"#007f73",
+    "Ready for Test":"#6554c0","Under Testing":"#ff8b00","Ready for Deploy":"#00857a","Prod Testing":"#087e9b","Prod Tested":"#007f73",
     "Pending Verification":"#008da6","Blocked":"#c0173e","Done":"#006644","Cancelled":"#97a0af"}
 PRI_COLORS = {"1 - Highest":"#cd1317","2 - High":"#d04437","3 - Medium":"#e2900f","4 - Low":"#57a55a","5 - Lowest":"#7a869a"}
 TEMPO_CONFIRM = "MOVE_TEMPO_DATES"
@@ -1125,6 +1125,7 @@ DONE_FORWARD_PATH = [
     "Ready for Test",
     "Under Testing",
     "Ready for Deploy",
+    "Prod Testing",
     "Prod Tested",
     "Pending Verification",
     "Done",

@@ -1,0 +1,7 @@
+{
+  "mockServer": {"pid": 24540, "startTimeLocal": "2026-11-04 15:53:12 Asia/Singapore", "cwd": "/private/tmp/jira-management-prod-testing-20261104", "port": 18764, "stop": "Ctrl-C to its owned PTY after identity verification", "exitCode": 0, "pidAbsent": true, "portReleased": true},
+  "browserConnection": {"name": "jiraprodtesting20261104", "pid": 25805, "startTimeLocal": "2026-11-04 15:55:39 Asia/Singapore", "cwd": "/Users/mac/Desktop/folder/jira-management", "command": "python -m browser_harness.daemon", "stop": "Supported browser-use --reload scoped to the task-owned name", "pidAbsent": true},
+  "browser": {"targetId": "D769FCCA9E52EBBC1140F3B94177A8E9", "windowId": 1936325971, "exactTargetClosed": true, "targetAbsenceVerified": true, "firstTarget": "11EDBDC0B6CBFD416BD7EFBE13F584C1", "firstWindowId": 1936325958, "firstTargetAbsent": true, "firstWindowLookup": "Browser window not found"},
+  "retained": ["Verified uncommitted task worktree and evidence", "Pre-existing local app server", "Shared browser daemon, user tabs, CMUX sessions and monitors"],
+  "liveJiraWrites": false
+}

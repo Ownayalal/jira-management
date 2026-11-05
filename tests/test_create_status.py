@@ -35,7 +35,7 @@ def payload(status='', **extra):
                 issuetype='Story', status=status, requirementsFinal=True, verifyStatus=True, **extra)
 
 
-@pytest.mark.parametrize('target', ['New', 'Ready for Dev', 'Ready for Deploy'])
+@pytest.mark.parametrize('target', ['New', 'Ready for Dev', 'Ready for Deploy', 'Prod Testing', 'Pending Verification'])
 def test_create_then_reach_requested_status(creation, target):
     result = jc.do_create_issue(payload(target))
     assert result == {'ok': True, 'key': 'YOBO-7', 'currentStatus': target,

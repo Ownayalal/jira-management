@@ -289,5 +289,5 @@ Export CSV shows broken encoding"></textarea>
 <script src="/static/vendor/tom-select.complete.min.js"></script>
 <script src="/static/vendor/sweetalert2.all.min.js"></script>
 <script src="/static/vendor/lucide.min.js"></script>
-<script>window.APP={maxr: {{ maxr }}, jira: {{ jira_url|tojson }}, jql: {{ jql|tojson }}, statusColors: {{ status_colors|tojson }}, typeIcons: {{ type_icons|tojson }}, priColors: {{ pri_colors|tojson }}};</script>
+<script>window.APP={maxr: {{ maxr }}, jira: {{ jira_url|tojson }}, jql: {{ jql|tojson }}, statusColors: Object.fromEntries({{ status_colors.items()|list|tojson }}), typeIcons: {{ type_icons|tojson }}, priColors: {{ pri_colors|tojson }}};</script>
 <script src="/static/js/app.js"></script></body></html>

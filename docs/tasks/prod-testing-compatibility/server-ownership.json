@@ -1,0 +1,13 @@
+{
+  "task": "Prod Testing compatibility browser smoke",
+  "pid": 24540,
+  "startedAt": "2026-11-04T07:53:13.998627+00:00",
+  "command": [
+    "/Users/mac/Desktop/folder/jira-management/docs/tasks/prod-testing-compatibility/mock_server.py"
+  ],
+  "cwd": "/private/tmp/jira-management-prod-testing-20261104",
+  "port": 18764,
+  "worktree": "/private/tmp/jira-management-prod-testing-20261104",
+  "externalHttp": "disabled",
+  "database": "disabled"
+}
