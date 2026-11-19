@@ -12,6 +12,7 @@ import requests
 
 from .config import JIRA_URL
 from . import jira_client as jc
+from .search import search_issues
 from .jira_client import esc, fmt_dt, names, STATUS_COLORS, PRI_COLORS
 
 # Per-issue-type icon (lucide name) + colour — a Jira-style marker at the front of each row.
@@ -147,9 +148,11 @@ def build_context(jql, maxr, search=None):
     status_colors = jc.status_colors_for(project_statuses)
     # Target statuses for the bulk status-change control.
     bulk_status_opts = "".join(f'<option value="{esc(s)}">{esc(s)}</option>' for s in project_statuses)
-    err = ""; issues = []; total = 0
+    err = ""; issues = []; total = 0; recovery = {}
     try:
-        data = jc.jira_search(jql, maxr); issues = data["issues"]; total = data.get("total", len(issues))
+        data = search_issues(jql, maxr, search)
+        issues = data["issues"]; total = data.get("total", len(issues))
+        recovery = data.get("recovery") or {}
     except requests.exceptions.HTTPError as e:
         err = f"JQL error ({e.response.status_code}): " + (e.response.text[:400] if e.response is not None else "")
     except Exception as e:
@@ -195,6 +198,20 @@ def build_context(jql, maxr, search=None):
     qvbtns = "".join(f'<a class="qv" href="/?jql={urllib.parse.quote(j)}&max={maxr}" onclick="clearSavedFilterState();showLoading()">{esc(n)}</a>' for n, j in QV)
     maxopts = "".join(f'<option value="{m}"{" selected" if m==maxr else ""}>{m}</option>' for m in (100, 200, 500, 1000))
     errbanner = f'<div class="errbar">{esc(err)}</div>' if err else ""
+    search_feedback = None
+    if search and not err:
+        if recovery and issues:
+            search_feedback = {
+                "title": "Similar matches" if recovery.get("includeDescription") else "Similar titles",
+                "message": "No full-word matches. Showing similar matches in titles and descriptions." if recovery.get("includeDescription") else "No full-word matches. Showing similar titles.",
+            }
+        elif not issues:
+            search_feedback = {"title": "No relevant tickets found", "message": "Try fewer distinctive words or a ticket key."}
+        if recovery.get("candidateCapped"):
+            search_feedback = search_feedback or {}
+            search_feedback["limit"] = f"Checked {recovery['candidateCount']} recent candidates. More candidates exist; narrow the search for complete results."
+    elif search and err:
+        search_feedback = {"title": "Search could not finish", "message": "Your search and filters are preserved.", "retry": True}
     # Fix-version filter dropdown: option value = version name; pre-select the one in the current JQL.
     _mfv = re.search(r'fixVersion\s*=\s*"([^"]+)"', jql, re.I)
     cur_fv = _mfv.group(1) if _mfv else ("__NONE__" if re.search(r'fixVersion\s+is\s+EMPTY', jql, re.I) else "")
@@ -218,6 +235,7 @@ def build_context(jql, maxr, search=None):
         "user_opts": user_opts, "maxr": maxr, "asg_filter_opts": asg_filter_opts,
         "type_filter_opts": type_filter_opts, "bulk_status_opts": bulk_status_opts,
         "status_colors": status_colors,
+        "search_feedback": search_feedback,
         "user_opts_asg": jc.assignee_filter_options(""),
         "type_icons": {k: list(v) for k, v in TYPE_ICONS.items()},
         "type_edit_opts": jc.type_filter_options(),

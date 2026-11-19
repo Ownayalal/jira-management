@@ -1,0 +1,34 @@
+{
+  "verifiedAt": "2026-11-11T04:28:50.603054+00:00",
+  "server": {
+    "task": "Title search recovery browser fixture",
+    "pid": 45193,
+    "startedAt": "2026-11-11T04:21:38.836822+00:00",
+    "process": "Wed Nov 11 12:21:35 2026     /Library/Developer/CommandLineTools/Library/Frameworks/Python3.framework/Versions/3.9/Resources/Python.app/Contents/MacOS/Python /Users/mac/Desktop/folder/jira-management/docs/tasks/title-search-recovery/mock_server.py",
+    "cwd": "/private/tmp/jira-management-title-search-recovery-20261111",
+    "command": "/Users/mac/Desktop/folder/jira-management/docs/tasks/title-search-recovery/mock_server.py",
+    "port": 18767,
+    "exited": true,
+    "portReleased": true
+  },
+  "browser": {
+    "task": "Title search recovery desktop/mobile browser check",
+    "targetId": "96CC673536CE5529DFC37BF3C5E41C9B",
+    "windowId": 1936328590,
+    "createdAt": "2026-11-11T04:25:18.660227+00:00",
+    "daemonName": "jirasearch1111",
+    "daemonPid": 41173,
+    "closed": true,
+    "daemonProcess": "Wed Nov 11 12:17:38 2026     /Users/mac/.local/share/uv/tools/browser-use/bin/python -m browser_harness.daemon",
+    "daemonCwd": "/Users/mac/Desktop/folder/jira-management",
+    "closedAt": "2026-11-11T04:25:24.365008+00:00",
+    "daemonExited": true,
+    "allRecordedTargetsClosed": true
+  },
+  "verification": "ps found neither final owned PID; lsof found no listener; curl to port 18767 refused connection",
+  "retained": [
+    "isolated worktree and evidence",
+    "user/shared Chrome and daemons",
+    "existing app servers, monitors and CMUX sessions"
+  ]
+}

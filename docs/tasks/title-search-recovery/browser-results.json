@@ -1,0 +1,41 @@
+{
+  "passed": true,
+  "scenarios": [
+    {
+      "surface": "desktop",
+      "case": "reported query, keyboard submission, relevant result and issue link",
+      "errors": []
+    },
+    {
+      "surface": "desktop",
+      "case": "assignee filter retained during recovery"
+    },
+    {
+      "surface": "desktop",
+      "case": "exact issue key unchanged"
+    },
+    {
+      "surface": "desktop",
+      "case": "empty state, error state and successful retry"
+    },
+    {
+      "surface": "mobile",
+      "case": "reported query, keyboard submission, relevant result and issue link",
+      "errors": []
+    },
+    {
+      "surface": "mobile",
+      "case": "assignee filter retained during recovery"
+    },
+    {
+      "surface": "mobile",
+      "case": "exact issue key unchanged"
+    },
+    {
+      "surface": "mobile",
+      "case": "empty state, error state and successful retry"
+    }
+  ],
+  "surface": "Chrome desktop and mobile viewport emulation",
+  "interaction": "Actual DOM click and keyboard handlers; physical touch/device not verified"
+}

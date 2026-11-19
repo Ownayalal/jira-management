@@ -1,0 +1,42 @@
+{
+  "develop": "b2f0adec38dc07d20729bd08c34aea0007a1b1bd",
+  "baseline": "4bbd8fadbafb7ba52369f6565799f4419e4e4e2b",
+  "files": [
+    {
+      "file": "README.md",
+      "sha256": "400680845c91d1c2d63ebe7db7c535f225ceee8907139b4fd38ab2e0638438aa"
+    },
+    {
+      "file": "app/jira_client.py",
+      "sha256": "dec7873d8225df352874a152bbf37f0b5994cafb48eed501194127c9954af46b"
+    },
+    {
+      "file": "app/templates/index.html",
+      "sha256": "b5d834ee016f532e1440c1dac971b06e7af74ead86f7e90dad259b554d72c856"
+    },
+    {
+      "file": "static/js/app.js",
+      "sha256": "7073b5eb353146034aee739e8b75d1fa41dbbe6db24f83252fea4b8b80ec2b5a"
+    },
+    {
+      "file": "static/js/versions.js",
+      "sha256": "391d41207e4379b4da3e991d2d7d11dc042846f04e2300e1e25c87d30e18b3a6"
+    },
+    {
+      "file": "tests/saved_views.test.cjs",
+      "sha256": "1015546b707444077a9808fe8979a4b59d2ca1c567f42026ce280fff76588dce"
+    },
+    {
+      "file": "tests/test_create_status.py",
+      "sha256": "f53cb3550b5f3d6823e782dc2ca29f164a45abad212f0f9f1691565bd3f031ee"
+    },
+    {
+      "file": "tests/test_smoke.py",
+      "sha256": "5400e040428998d0d701a99b0d6fc1f29b170a662ceaca52beb9956c056a7142"
+    },
+    {
+      "file": "tests/test_status_transitions.py",
+      "sha256": "8ac1bf102b09da64c54967af67d2da79dcfa585456799abd29818bf34668cd1c"
+    }
+  ]
+}

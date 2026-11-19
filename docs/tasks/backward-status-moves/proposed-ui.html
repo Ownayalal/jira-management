@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Proposed backward status move</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#fff8fb;color:#4a3a43;font:15px/1.5 Verdana,sans-serif}main{max-width:700px;margin:48px auto;padding:20px}small{color:#836c79;font-size:12px}h1{font:500 28px Georgia,serif;margin:8px 0 24px}.dialog{background:white;border:1px solid #f3deea;border-radius:16px;overflow:hidden;box-shadow:0 24px 60px -35px #9a5377}header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:18px 20px;border-bottom:1px solid #f3deea}h2{font-size:17px;margin:0}.body{padding:20px}.field{display:grid;gap:8px;margin-bottom:20px;font-size:12px}select,button{font:inherit;min-height:44px;border-radius:8px;padding:9px 14px;border:1px solid #e7bdcf;color:inherit;background:white}select{width:100%}.route{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 18px;padding:0;list-style:none}.route li{font-size:12px;padding:5px 9px;background:#f8f1f5;border-radius:6px}.route li:first-child{background:#e2f1f5;color:#126778}.route li:last-child{background:#0052cc;color:white}.route li.reset{background:#fce3eb;color:#a61c40}.note{font-size:13px;color:#725b68;margin:0}footer{display:flex;justify-content:flex-end;gap:10px;background:#fff8fb;padding:16px 20px;border-top:1px solid #f3deea}button{cursor:pointer}.primary{background:#d5508b;border-color:#d5508b;color:white}button:focus-visible,select:focus-visible{outline:3px solid #087e9b;outline-offset:3px}output{display:block;font-size:13px;margin-top:18px;min-height:44px}.states{margin-top:24px}@media(max-width:480px){main{margin:0;padding:16px}.dialog{width:100%}header,.body,footer{padding:16px}footer{display:grid;grid-template-columns:1fr 1fr}footer button{width:100%}.route{gap:7px}h1{font-size:25px}}
+</style>
+<main>
+<small>Proposed interaction · illustrative issue · no Jira connection</small>
+<h1>Move an issue back</h1>
+<section class="dialog" role="dialog" aria-modal="true" aria-labelledby="title">
+<header><h2 id="title">Move EXAMPLE-1 back?</h2><button type="button" aria-label="Close" onclick="document.getElementById('result').textContent='Cancelled. No status changes.'">×</button></header>
+<div class="body">
+<label class="field">Destination<select id="target"><option selected>In Progress</option><option>Ready for Dev</option><option>Ready for Test</option><option>New</option></select></label>
+<small>Possible route</small>
+<ol class="route" aria-label="Illustrative sequence"><li>Pending Verification</li><li class="reset">Blocked</li><li>New</li><li>Ready for Dev</li><li>Assigned</li><li id="destination">In Progress</li></ol>
+<p class="note">Uses a direct transition when available. Otherwise passes through Blocked, then New if needed, and advances one step at a time. Stops if Jira refuses a step.</p>
+<output id="result" aria-live="polite"></output>
+</div>
+<footer><button type="button" onclick="document.getElementById('result').textContent='Cancelled. No status changes.'">Cancel</button><button class="primary" id="move" type="button">Move back</button></footer>
+</section>
+<label class="field states">Preview state<select id="state"><option value="ready">Ready</option><option value="loading">Moving</option><option value="error">Stopped by Jira</option><option value="permission">Permission denied</option></select></label>
+</main>
+<script>
+const target=document.getElementById('target'),move=document.getElementById('move'),result=document.getElementById('result'),state=document.getElementById('state');
+target.onchange=()=>document.getElementById('destination').textContent=target.value;
+state.onchange=()=>{move.disabled=state.value==='loading';result.textContent=state.value==='loading'?'Moving EXAMPLE-1…':state.value==='error'?'Stopped at New. No next transition is available.':state.value==='permission'?'Stopped at Blocked. Jira refused the next step.':'';};
+move.onclick=()=>result.textContent='Preview complete. Destination: '+target.value+'. No Jira issue was changed.';
+</script>
+</html>

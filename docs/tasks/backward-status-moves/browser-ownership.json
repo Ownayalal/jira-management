@@ -1,0 +1,12 @@
+{
+  "task": "Backward status moves desktop/mobile smoke",
+  "targetId": "3DA9E4386A9A3D632BB524EA0C52D76C",
+  "windowId": 1936327356,
+  "createdAt": "2026-11-06T04:33:05.086529+00:00",
+  "daemonName": "jiraback20261106",
+  "daemonPid": 57154,
+  "cwd": "/Users/mac/Desktop/folder/jira-management",
+  "closed": true,
+  "daemonProcess": "Fri Nov  6 10:59:55 2026     /Users/mac/.local/share/uv/tools/browser-use/bin/python -m browser_harness.daemon",
+  "closedAt": "2026-11-06T04:33:15.323886+00:00"
+}

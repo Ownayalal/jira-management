@@ -69,6 +69,12 @@
   {{ clear_cta|safe }}
   <span class="count" id="count" style="color:var(--ink-soft);font-size:12px;margin-left:auto"></span>
 </div>
+{% if search_feedback %}
+<div class="search-feedback" role="status" aria-live="polite">
+  <div><strong>{{ search_feedback.title }}</strong><span>{{ search_feedback.message }}</span>{% if search_feedback.limit %}<span>{{ search_feedback.limit }}</span>{% endif %}</div>
+  {% if search_feedback.retry %}<button type="button" onclick="showLoading();location.reload()">Retry search</button>{% endif %}
+</div>
+{% endif %}
 <div class="chips" id="statuschips">{{ chips|safe }}</div>
 <div class="bulkbar" id="bulkbar"><b id="selcount">0 selected</b>
   <select id="bulkver"><option value="">⤳ set fix version to…</option>{{ vopts|safe }}</select>

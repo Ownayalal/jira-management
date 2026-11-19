@@ -1,0 +1,456 @@
+--- a/README.md
++++ b/README.md
+@@ -152,3 +152,7 @@
+ 
+ - Built for Jira **Server / Data Center** (REST API v2, Bearer PAT auth).
+ - Bulk edits run ~6 requests in parallel; a 20-ticket change takes a few seconds.
++
++## Similar-title recovery
++
++The main ticket search keeps its normal results first. If a search submitted through the search field finds none, it can show clearly labelled similar titles using meaningful word overlap. For example, a differently worded WhatsApp content-plan query can recover the current Marketing Calendar ticket. Filters still apply, and exact ticket keys and manually entered JQL retain their existing behavior. Include-description matching remains opt-in. Recovery checks at most 200 candidates and reports when that candidate set is incomplete; it is lexical matching rather than unrestricted semantic search. Jira failures show a retry action instead of appearing as a successful empty result.
+--- a/app/rendering.py
++++ b/app/rendering.py
+@@ -12,6 +12,7 @@
+ 
+ from .config import JIRA_URL
+ from . import jira_client as jc
++from .search import search_issues
+ from .jira_client import esc, fmt_dt, names, STATUS_COLORS, PRI_COLORS
+ 
+ # Per-issue-type icon (lucide name) + colour — a Jira-style marker at the front of each row.
+@@ -147,9 +148,11 @@
+     status_colors = jc.status_colors_for(project_statuses)
+     # Target statuses for the bulk status-change control.
+     bulk_status_opts = "".join(f'<option value="{esc(s)}">{esc(s)}</option>' for s in project_statuses)
+-    err = ""; issues = []; total = 0
++    err = ""; issues = []; total = 0; recovery = {}
+     try:
+-        data = jc.jira_search(jql, maxr); issues = data["issues"]; total = data.get("total", len(issues))
++        data = search_issues(jql, maxr, search)
++        issues = data["issues"]; total = data.get("total", len(issues))
++        recovery = data.get("recovery") or {}
+     except requests.exceptions.HTTPError as e:
+         err = f"JQL error ({e.response.status_code}): " + (e.response.text[:400] if e.response is not None else "")
+     except Exception as e:
+@@ -195,6 +198,20 @@
+     qvbtns = "".join(f'<a class="qv" href="/?jql={urllib.parse.quote(j)}&max={maxr}" onclick="clearSavedFilterState();showLoading()">{esc(n)}</a>' for n, j in QV)
+     maxopts = "".join(f'<option value="{m}"{" selected" if m==maxr else ""}>{m}</option>' for m in (100, 200, 500, 1000))
+     errbanner = f'<div class="errbar">{esc(err)}</div>' if err else ""
++    search_feedback = None
++    if search and not err:
++        if recovery and issues:
++            search_feedback = {
++                "title": "Similar matches" if recovery.get("includeDescription") else "Similar titles",
++                "message": "No full-word matches. Showing similar matches in titles and descriptions." if recovery.get("includeDescription") else "No full-word matches. Showing similar titles.",
++            }
++        elif not issues:
++            search_feedback = {"title": "No relevant tickets found", "message": "Try fewer distinctive words or a ticket key."}
++        if recovery.get("candidateCapped"):
++            search_feedback = search_feedback or {}
++            search_feedback["limit"] = f"Checked {recovery['candidateCount']} recent candidates. More candidates exist; narrow the search for complete results."
++    elif search and err:
++        search_feedback = {"title": "Search could not finish", "message": "Your search and filters are preserved.", "retry": True}
+     # Fix-version filter dropdown: option value = version name; pre-select the one in the current JQL.
+     _mfv = re.search(r'fixVersion\s*=\s*"([^"]+)"', jql, re.I)
+     cur_fv = _mfv.group(1) if _mfv else ("__NONE__" if re.search(r'fixVersion\s+is\s+EMPTY', jql, re.I) else "")
+@@ -218,6 +235,7 @@
+         "user_opts": user_opts, "maxr": maxr, "asg_filter_opts": asg_filter_opts,
+         "type_filter_opts": type_filter_opts, "bulk_status_opts": bulk_status_opts,
+         "status_colors": status_colors,
++        "search_feedback": search_feedback,
+         "user_opts_asg": jc.assignee_filter_options(""),
+         "type_icons": {k: list(v) for k, v in TYPE_ICONS.items()},
+         "type_edit_opts": jc.type_filter_options(),
+--- a/app/templates/index.html
++++ b/app/templates/index.html
+@@ -69,6 +69,12 @@
+   {{ clear_cta|safe }}
+   <span class="count" id="count" style="color:var(--ink-soft);font-size:12px;margin-left:auto"></span>
+ </div>
++{% if search_feedback %}
++<div class="search-feedback" role="status" aria-live="polite">
++  <div><strong>{{ search_feedback.title }}</strong><span>{{ search_feedback.message }}</span>{% if search_feedback.limit %}<span>{{ search_feedback.limit }}</span>{% endif %}</div>
++  {% if search_feedback.retry %}<button type="button" onclick="showLoading();location.reload()">Retry search</button>{% endif %}
++</div>
++{% endif %}
+ <div class="chips" id="statuschips">{{ chips|safe }}</div>
+ <div class="bulkbar" id="bulkbar"><b id="selcount">0 selected</b>
+   <select id="bulkver"><option value="">⤳ set fix version to…</option>{{ vopts|safe }}</select>
+--- a/static/css/app.css
++++ b/static/css/app.css
+@@ -261,6 +261,14 @@
+ .tempo-add-btn{grid-area:add;align-self:stretch;min-width:136px}
+ .tempo-issue-field em{display:block;margin-top:3px;color:var(--ink-soft);font-size:11px;font-style:normal;font-weight:600;text-transform:none;letter-spacing:0}
+ .tempo-issue-field em.ok{color:#0f805d}.tempo-issue-field em.err{color:#b01850}
++.search-feedback{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;margin-top:10px;border:1px solid var(--line-2);border-radius:8px;background:var(--surface);font-size:13px;overflow-wrap:anywhere}
++.search-feedback strong,.search-feedback span{display:block}.search-feedback span{margin-top:4px;color:var(--ink-soft)}
++.search-feedback button{min-height:44px;flex-shrink:0}
++@media(max-width:560px){
++  .search-feedback{align-items:flex-start;flex-wrap:wrap}.search-feedback button{width:100%}
++  /* Keep recovery results and retry reachable when Chrome expands its layout viewport for the table. */
++  body:has(.search-feedback){max-height:var(--status-viewport-height,100dvh);overflow-y:auto}
++}
+ .tempo-issue-picker{position:relative}
+ .tempo-issue-picker input{width:100%}
+ .tempo-issue-suggest{position:absolute;left:0;right:0;top:calc(100% + 5px);z-index:130;background:var(--surface);border:1px solid var(--line-2);border-radius:10px;box-shadow:var(--shadow);max-height:240px;overflow:auto}
+--- a/app/search.py
++++ b/app/search.py
+@@ -0,0 +1,163 @@
++"""Bounded recovery for searches submitted by the main ticket search form.
++
++Only replace an entire, canonical generated search clause. Manual JQL has no
++explicit search parameter and is always executed literally.
++"""
++import math
++import re
++import urllib.parse
++from difflib import SequenceMatcher
++
++from . import jira_client as jc
++
++CANDIDATE_LIMIT = 200
++STOP_WORDS = frozenset('a an and are as at be but by for from if in into is it no not of on or the to with'.split())
++_QUOTED = r'"(?:[^"\\]|\\.)*"'
++_VALUES = _QUOTED + r'(?:, ' + _QUOTED + r')*'
++_COMPONENTS = r'component in \(' + _VALUES + r'\)'
++_GENERATED_FILTER = re.compile(
++    r'(?:fixVersion|assignee) = ' + _QUOTED
++    + r'|(?:fixVersion|assignee|component) is EMPTY'
++    + r'|(?:status|issuetype) in \(' + _VALUES + r'\)'
++    + r'|status not in \("Done", "Cancelled"\)'
++    + r'|' + _COMPONENTS
++    + r'|\(component is EMPTY OR ' + _COMPONENTS + r'\)'
++)
++
++
++def text_term(value):
++    # Keep this normalization aligned with _textSearchTerm in static/js/app.js.
++    return re.sub(r'\s+', ' ', re.sub(r'[+\-&|!(){}\[\]^~*?:\\/"#]', ' ', value or '')).strip()
++
++
++def text_tokens(value):
++    return [word for word in text_term(value).split() if len(word) > 1 and word.casefold() not in STOP_WORDS]
++
++
++def _field_clause(field, term):
++    tokens = text_tokens(term)
++    parts = []
++    if tokens:
++        parts.append('(' + ' AND '.join(f'{field} ~ "{word}*"' for word in tokens) + ')')
++    if term:
++        parts.append(f'{field} ~ "{term}"')
++    return '(' + ' OR '.join(parts) + ')' if len(parts) > 1 else (parts[0] if parts else '')
++
++
++def generated_clause(raw, include_description=False):
++    """The complete text clause emitted by applyFilters, excluding key searches."""
++    term = text_term(raw)
++    wild = ' '.join(word + '*' for word in text_tokens(term))
++    parts = []
++    for field in (('summary', 'description') if include_description else ('summary',)):
++        parts.append(_field_clause(field, term))
++        if wild and wild != term:
++            parts.append(f'{field} ~ "{wild}"')
++    return '(' + ' OR '.join(parts) + ')' if len(parts) > 1 else parts[0]
++
++
++def _top_level_parts(value):
++    """Split generated top-level ANDs without touching quoted/parenthesized text."""
++    parts, start, depth = [], 0, 0
++    quoted = escaped = False
++    for index, char in enumerate(value):
++        if escaped:
++            escaped = False
++            continue
++        if char == '\\' and quoted:
++            escaped = True
++            continue
++        if char == '"':
++            quoted = not quoted
++        elif not quoted:
++            if char == '(':
++                depth += 1
++            elif char == ')':
++                depth -= 1
++                if depth < 0:
++                    return []
++            elif depth == 0 and value.startswith(' AND ', index):
++                parts.append(value[start:index])
++                start = index + 5
++    if quoted or depth:
++        return []
++    return parts + [value[start:]]
++
++
++def recovery_query(jql, raw):
++    if not raw or len(raw) > 2048 or re.fullmatch(r'(?:[A-Za-z][A-Za-z0-9]*-)?\d+\*?', raw.strip()):
++        return None
++    tokens = list(dict.fromkeys(word.casefold() for word in text_tokens(raw)))
++    if not 2 <= len(tokens) <= 24:
++        return None
++    suffix = ' ORDER BY updated DESC'
++    if not jql.endswith(suffix):
++        return None
++    parts = _top_level_parts(jql[:-len(suffix)])
++    if len(parts) < 2 or parts[0] != 'project = YOBO':
++        return None
++    if any(not _GENERATED_FILTER.fullmatch(part) for part in parts[1:-1]):
++        return None
++    for include_description in (False, True):
++        if parts[-1] != generated_clause(raw, include_description):
++            continue
++        fields = ('summary', 'description') if include_description else ('summary',)
++        alternatives = [f'{field} ~ "{word}*"' for field in fields for word in tokens]
++        # The prefix is copied intact, including every filter and its grouping.
++        return ' AND '.join(parts[:-1] + ['(' + ' OR '.join(alternatives) + ')']) + suffix, tokens, include_description
++    return None
++
++
++def _words(value):
++    return set(word.casefold() for word in re.findall(r'[^\W_]+', value or '') if len(word) > 1 and word.casefold() not in STOP_WORDS)
++
++
++def rank_candidates(issues, raw, tokens, include_description=False):
++    query_words = set(tokens)
++    minimum = max(2, math.ceil(len(query_words) / 2))
++    ranked, seen = [], set()
++    for issue in issues:
++        key = issue.get('key')
++        if not key or key in seen:
++            continue
++        seen.add(key)
++        fields = issue.get('fields') or {}
++        title = fields.get('summary') or ''
++        title_words = _words(title)
++        title_common = len(query_words & title_words)
++        description = fields.get('description')
++        description_words = _words(description) if include_description and isinstance(description, str) else set()
++        common = len(query_words & (title_words | description_words))
++        if common < minimum:
++            continue
++        # Titles meeting the threshold outrank description-dependent matches.
++        dice = 2 * title_common / max(1, len(query_words) + len(title_words))
++        sequence = SequenceMatcher(None, text_term(raw).casefold(), text_term(title).casefold()).ratio()
++        ranked.append(((title_common >= minimum, title_common, common, dice, sequence), issue))
++    ranked.sort(key=lambda item: item[0], reverse=True)
++    return [issue for _, issue in ranked]
++
++
++def search_issues(jql, maxr, raw=None):
++    result = jc.jira_search(jql, maxr)
++    if result.get('total', len(result.get('issues', []))) or result.get('issues'):
++        return result
++    recovery = recovery_query(jql, raw)
++    if recovery is None:
++        return result
++    query, tokens, include_description = recovery
++    fields = jc.LIST_FIELDS + (',description' if include_description else '')
++    params = urllib.parse.urlencode({'jql': query, 'fields': fields, 'maxResults': CANDIDATE_LIMIT})
++    candidates = jc.api_get('/rest/api/2/search?' + params)
++    fetched = (candidates.get('issues') or [])[:CANDIDATE_LIMIT]
++    ranked = rank_candidates(fetched, raw, tokens, include_description)
++    return {
++        'issues': ranked[:maxr], 'total': len(ranked),
++        'recovery': {
++            'used': True,
++            'candidateCapped': candidates.get('total', len(fetched)) > len(fetched),
++            'candidateLimit': CANDIDATE_LIMIT,
++            'candidateCount': len(fetched),
++            'includeDescription': include_description,
++        },
++    }
+--- a/tests/test_search_recovery.py
++++ b/tests/test_search_recovery.py
+@@ -0,0 +1,192 @@
++"""Regression coverage for zero-result recovery without live Jira traffic."""
++import copy
++import json
++from pathlib import Path
++import subprocess
++import urllib.parse
++
++import pytest
++import requests
++from fastapi.testclient import TestClient
++
++from app import jira_client as jc, rendering
++from app.main import app
++from app.search import generated_clause, rank_candidates, recovery_query, search_issues, text_tokens
++from tests.test_smoke import SEARCH_RESULT, fake_api_get, _clear_caches
++
++QUERY = 'WhatsApp agent cannot save content plans to Marketing Calendar'
++TITLE = 'Saving WhatsApp content plans to Marketing Calendar requires manual entry'
++
++
++def query(raw=QUERY, filters='', description=False):
++    return 'project = YOBO' + filters + ' AND ' + generated_clause(raw, description) + ' ORDER BY updated DESC'
++
++
++def issue(key='YOBO-4065', title=TITLE, description=''):
++    result = copy.deepcopy(SEARCH_RESULT['issues'][0])
++    result['key'] = key
++    result['fields'].update(summary=title, description=description)
++    return result
++
++
++@pytest.fixture
++def jira(monkeypatch):
++    calls = []
++
++    def get(path):
++        if path.startswith('/rest/api/2/search?'):
++            params = urllib.parse.parse_qs(urllib.parse.urlsplit(path).query)
++            calls.append(params)
++            return {'issues': [issue()], 'total': 1}
++        return fake_api_get(path)
++
++    monkeypatch.setattr(jc, 'api_get', get)
++    monkeypatch.setattr(jc, 'jira_search', lambda *args, **kwargs: {'issues': [], 'total': 0})
++    monkeypatch.setattr(requests.sessions.Session, 'request', lambda *args, **kwargs: pytest.fail('Unexpected external HTTP'))
++    _clear_caches(jc)
++    yield calls
++    _clear_caches(jc)
++
++
++def test_original_report_recovers_current_title_with_one_bounded_read(jira):
++    result = search_issues(query(), 100, QUERY)
++    assert [(r['key'], r['fields']['summary']) for r in result['issues']] == [('YOBO-4065', TITLE)]
++    assert result['recovery']['used']
++    assert len(jira) == 1
++    assert jira[0]['maxResults'] == ['200']
++    assert 'description' not in jira[0]['fields'][0].split(',')
++
++
++def test_strict_results_and_order_win_without_extra_reads(monkeypatch, jira):
++    expected = {'total': 2, 'issues': [issue('YOBO-8'), issue('YOBO-4')]}
++    monkeypatch.setattr(jc, 'jira_search', lambda *args, **kwargs: expected)
++    assert search_issues(query(), 100, QUERY) is expected
++    assert jira == []
++
++
++@pytest.mark.parametrize('filters', [
++    ' AND fixVersion = "Web App 2.0"',
++    ' AND assignee is EMPTY AND status in ("In Progress", "New")',
++    ' AND assignee = "alice" AND status not in ("Done", "Cancelled")',
++    ' AND issuetype in ("Story") AND component in ("API", "UI")',
++    ' AND (component is EMPTY OR component in ("A AND B", "C (D)"))',
++    ' AND fixVersion is EMPTY AND component is EMPTY',
++    ' AND component in ("A \\"quoted\\" component")',
++])
++def test_generated_filter_prefix_is_preserved_verbatim(filters):
++    result = recovery_query(query(filters=filters), QUERY)
++    assert result[0].startswith('project = YOBO' + filters + ' AND (summary ~ ')
++
++
++@pytest.mark.parametrize('raw,jql', [
++    ('YOBO-4065', 'project = YOBO AND key = "YOBO-4065" ORDER BY updated DESC'),
++    ('4065', query('4065')),
++    ('4065*', query('4065*')),
++    ('Calendar', query('Calendar')),
++    ('and the', query('and the')),
++    (None, query()),
++    (QUERY, 'project = YOBO AND summary ~ "Calendar" ORDER BY updated DESC'),
++    (QUERY, query().replace('ORDER BY updated DESC', 'ORDER BY key ASC')),
++    (QUERY, 'project = YMS AND ' + generated_clause(QUERY) + ' ORDER BY updated DESC'),
++    (QUERY, query() + ' OR project = YMS'),
++    (QUERY, query(filters=' AND status = "New" OR project = YMS')),
++    (QUERY, query(filters=' AND reporter = currentUser()')),
++])
++def test_keys_short_searches_and_unsupported_jql_never_broaden(raw, jql, jira):
++    assert search_issues(jql, 100, raw)['issues'] == []
++    assert jira == []
++
++
++def test_unrelated_or_single_word_candidates_are_rejected():
++    candidates = [issue('YOBO-1', 'WhatsApp login crashes'), issue('YOBO-2', 'Marketing home page'),
++                  issue('YOBO-3', TITLE)]
++    tokens = list(dict.fromkeys(w.casefold() for w in text_tokens(QUERY)))
++    assert [r['key'] for r in rank_candidates(candidates, QUERY, tokens)] == ['YOBO-3']
++
++
++def test_ranking_prefers_title_matches_and_deduplicates():
++    tokens = [w.casefold() for w in text_tokens(QUERY)]
++    candidates = [issue('YOBO-1', 'Daily brief', TITLE), issue('YOBO-2'), issue('YOBO-2')]
++    assert [r['key'] for r in rank_candidates(candidates, QUERY, tokens, True)] == ['YOBO-2', 'YOBO-1']
++    assert [r['key'] for r in rank_candidates(candidates, QUERY, tokens, False)] == ['YOBO-2']
++
++
++def test_description_fetch_requires_explicit_matching_clause(jira):
++    result = search_issues(query(description=True), 100, QUERY)
++    assert result['recovery']['includeDescription']
++    assert 'description' in jira[0]['fields'][0].split(',')
++    assert ' OR description ~ "whatsapp*"' in jira[0]['jql'][0]
++
++
++def test_description_mismatch_does_not_broaden(jira):
++    assert search_issues(query(description=True), 100, 'Different words')['issues'] == []
++    assert jira == []
++
++
++def test_service_failures_propagate_and_are_not_empty_results(monkeypatch, jira):
++    monkeypatch.setattr(jc, 'api_get', lambda *args, **kwargs: (_ for _ in ()).throw(requests.Timeout('Jira read timed out')))
++    with pytest.raises(requests.Timeout):
++        search_issues(query(), 100, QUERY)
++
++
++def test_strict_failure_does_not_trigger_fallback(monkeypatch, jira):
++    def failed(*args, **kwargs):
++        raise requests.Timeout('Strict read timed out')
++    monkeypatch.setattr(jc, 'jira_search', failed)
++    with pytest.raises(requests.Timeout):
++        search_issues(query(), 100, QUERY)
++    assert jira == []
++
++
++def test_candidate_cap_and_display_limit_are_reported(monkeypatch, jira):
++    monkeypatch.setattr(jc, 'api_get', lambda *args, **kwargs: {
++        'total': 250, 'issues': [issue('YOBO-' + str(i)) for i in range(200)]})
++    result = search_issues(query(), 10, QUERY)
++    assert len(result['issues']) == 10 and result['total'] == 200
++    assert result['recovery']['candidateCapped']
++
++
++@pytest.mark.parametrize('raw', ['Calendar "plans" AND WhatsApp', 'WhatsApp / Calendar (content)', 'CRM café notes'])
++def test_query_normalization_matches_actual_frontend_generator(raw):
++    source = Path('static/js/app.js').read_text()
++    functions = source[source.index('function _q('):source.index('function initMultiFilter(')]
++    script = functions + '\nconst term=_textSearchTerm(' + json.dumps(raw) + ');const wild=_textSearchWildcardTerm(term);let p=[_textSearchClause("summary",term)];if(wild&&wild!==term)p.push(\'summary ~ "\'+wild+\'"\');process.stdout.write(p.length>1?"("+p.join(" OR ")+")":p[0]);'
++    actual = subprocess.check_output(['node', '-e', script], text=True)
++    assert generated_clause(raw) == actual
++
++
++def test_route_renders_current_result_and_labels_approximation(jira):
++    response = TestClient(app).get('/', params={'jql': query(), 'search': QUERY})
++    assert response.status_code == 200
++    assert TITLE in response.text and 'YOBO-4065' in response.text
++    assert 'Similar titles' in response.text and 'No full-word matches.' in response.text
++    assert 'In Progress' in response.text
++    assert len(jira) == 1
++
++
++def test_manual_jql_route_remains_literal(jira):
++    response = TestClient(app).get('/', params={'jql': query()})
++    assert response.status_code == 200
++    assert 'Similar titles' not in response.text
++    assert jira == []
++
++
++def test_route_preserves_search_and_shows_retry_on_error(monkeypatch, jira):
++    original = jc.api_get
++    def failed(path):
++        if path.startswith('/rest/api/2/search?'):
++            raise requests.Timeout('Jira read timed out')
++        return original(path)
++    monkeypatch.setattr(jc, 'api_get', failed)
++    response = TestClient(app).get('/', params={'jql': query(), 'search': QUERY})
++    assert 'Search could not finish' in response.text and 'Retry search' in response.text
++    assert 'query error' in response.text and 'No relevant tickets found' not in response.text
++    assert QUERY in response.text
++
++
++def test_route_shows_empty_state_with_cap_warning(monkeypatch, jira):
++    original = jc.api_get
++    monkeypatch.setattr(jc, 'api_get', lambda path: {'issues': [issue(title='Unrelated')], 'total': 300} if path.startswith('/rest/api/2/search?') else original(path))
++    response = TestClient(app).get('/', params={'jql': query(), 'search': QUERY})
++    assert 'No relevant tickets found' in response.text
++    assert 'Checked 1 recent candidates.' in response.text

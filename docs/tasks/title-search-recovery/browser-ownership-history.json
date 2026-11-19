@@ -1,0 +1,74 @@
+[
+  {
+    "task": "Title search recovery desktop/mobile browser check",
+    "targetId": "3AC204DC1E1DBC5102B2607AEDBB3CDA",
+    "windowId": 1936328570,
+    "createdAt": "2026-11-11T04:17:43.045207+00:00",
+    "daemonName": "jirasearch1111",
+    "daemonPid": 41173,
+    "closed": true,
+    "daemonProcess": "Wed Nov 11 12:17:38 2026     /Users/mac/.local/share/uv/tools/browser-use/bin/python -m browser_harness.daemon",
+    "daemonCwd": "/Users/mac/Desktop/folder/jira-management",
+    "closedAt": "2026-11-11T04:17:56.536110+00:00"
+  },
+  {
+    "task": "Title search recovery desktop/mobile browser check",
+    "targetId": "4F280E1FBD1A8E4C4B3821020716331A",
+    "windowId": 1936328573,
+    "createdAt": "2026-11-11T04:18:38.322922+00:00",
+    "daemonName": "jirasearch1111",
+    "daemonPid": 41173,
+    "closed": true,
+    "daemonProcess": "Wed Nov 11 12:17:38 2026     /Users/mac/.local/share/uv/tools/browser-use/bin/python -m browser_harness.daemon",
+    "daemonCwd": "/Users/mac/Desktop/folder/jira-management",
+    "closedAt": "2026-11-11T04:18:51.609517+00:00"
+  },
+  {
+    "task": "Title search recovery desktop/mobile browser check",
+    "targetId": "19133CFE9FEFFB1DEB11CAF1BB73E05E",
+    "windowId": 1936328576,
+    "createdAt": "2026-11-11T04:19:57.086948+00:00",
+    "daemonName": "jirasearch1111",
+    "daemonPid": 41173,
+    "closed": true,
+    "daemonProcess": "Wed Nov 11 12:17:38 2026     /Users/mac/.local/share/uv/tools/browser-use/bin/python -m browser_harness.daemon",
+    "daemonCwd": "/Users/mac/Desktop/folder/jira-management",
+    "closedAt": "2026-11-11T04:20:04.214745+00:00"
+  },
+  {
+    "task": "Title search recovery desktop/mobile browser check",
+    "targetId": "18BBB8DDF9798302DC8213333E055721",
+    "windowId": 1936328579,
+    "createdAt": "2026-11-11T04:21:43.330659+00:00",
+    "daemonName": "jirasearch1111",
+    "daemonPid": 41173,
+    "closed": true,
+    "daemonProcess": "Wed Nov 11 12:17:38 2026     /Users/mac/.local/share/uv/tools/browser-use/bin/python -m browser_harness.daemon",
+    "daemonCwd": "/Users/mac/Desktop/folder/jira-management",
+    "closedAt": "2026-11-11T04:21:50.078891+00:00"
+  },
+  {
+    "task": "Title search recovery desktop/mobile browser check",
+    "targetId": "93FE911C3EAF724FD39CB936BB69AD91",
+    "windowId": 1936328584,
+    "createdAt": "2026-11-11T04:22:42.719720+00:00",
+    "daemonName": "jirasearch1111",
+    "daemonPid": 41173,
+    "closed": true,
+    "daemonProcess": "Wed Nov 11 12:17:38 2026     /Users/mac/.local/share/uv/tools/browser-use/bin/python -m browser_harness.daemon",
+    "daemonCwd": "/Users/mac/Desktop/folder/jira-management",
+    "closedAt": "2026-11-11T04:22:56.179442+00:00"
+  },
+  {
+    "task": "Title search recovery desktop/mobile browser check",
+    "targetId": "BF2BF2B2816F8B627C382320780750C3",
+    "windowId": 1936328587,
+    "createdAt": "2026-11-11T04:24:11.330422+00:00",
+    "daemonName": "jirasearch1111",
+    "daemonPid": 41173,
+    "closed": true,
+    "daemonProcess": "Wed Nov 11 12:17:38 2026     /Users/mac/.local/share/uv/tools/browser-use/bin/python -m browser_harness.daemon",
+    "daemonCwd": "/Users/mac/Desktop/folder/jira-management",
+    "closedAt": "2026-11-11T04:24:24.346902+00:00"
+  }
+]

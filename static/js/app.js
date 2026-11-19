@@ -28,13 +28,32 @@ function jqlHasStatusClause(){
   const jql=String((APP&&APP.jql)||document.querySelector('.jqlview')?.textContent||'');
   return /\bstatus\s*(?:!?=|in\b|not\s+in\b|was\b|changed\b|is\b)/i.test(jql);
 }
-function statusTransitionHint(status){
+function updateStatusViewport(){
+  const viewport=window.visualViewport,style=document.documentElement.style;
+  style.setProperty('--status-viewport-width',(viewport?viewport.width:window.innerWidth)+'px');
+  style.setProperty('--status-viewport-height',(viewport?viewport.height:window.innerHeight)+'px');
+  style.setProperty('--status-viewport-left',(viewport?viewport.offsetLeft:0)+'px');
+  style.setProperty('--status-viewport-top',(viewport?viewport.offsetTop:0)+'px');
+}
+function setupStatusViewport(){
+  updateStatusViewport();window.addEventListener('resize',updateStatusViewport);
+  if(window.visualViewport){window.visualViewport.addEventListener('resize',updateStatusViewport);window.visualViewport.addEventListener('scroll',updateStatusViewport);}
+}
+function statusForwardOrder(){return ['new','ready for dev','assigned','in progress','ready for code review','ready for test','under testing','ready for deploy','prod testing','prod tested','pending verification','done'];}
+function isBackwardStatusMove(from,to){
+  const order=statusForwardOrder(),source=order.indexOf(String(from||'').toLowerCase()),target=order.indexOf(String(to||'').toLowerCase());
+  return source>=0&&target>=0&&target<source;
+}
+function statusTransitionHint(status,from){
   const s=String(status||'').toLowerCase();
   if(s==='new')return 'If Jira has no direct transition to New, this app will reset through Blocked automatically.';
-  const forward=['ready for dev','assigned','in progress','ready for code review','ready for test','under testing','ready for deploy','prod testing','prod tested','pending verification','done'];
+  const forward=statusForwardOrder().slice(1);
   if(forward.includes(s)){
     const tail=s==='done'?' Done tickets may disappear from open-only views.':'';
-    return 'The app uses Jira’s API to move through the intermediate workflow statuses, verifying each step until it reaches '+status+'. For Lynn’s account, pickup may temporarily assign the issue to Lynn, then restore its original assignee. The move stops on detected conflicting edits; moves are never through New, Blocked, or Cancelled.'+tail;
+    if(isBackwardStatusMove(from,status)||String(from||'').toLowerCase()==='blocked'){
+      return 'If Jira has no direct transition, this move can pass through Blocked, then New if needed, and advance one step at a time to '+status+'. Each step is verified. The assignee is preserved; the move stops if Jira refuses a step or another edit is detected.';
+    }
+    return 'The app uses Jira’s API to move through the intermediate workflow statuses, verifying each step until it reaches '+status+'. Earlier destinations can reset through Blocked and New while preserving the assignee. Forward moves never reset through New, Blocked, or Cancelled. For Lynn’s account, forward pickup may temporarily assign the issue to Lynn, then restore its original assignee. The move stops on detected conflicting edits.'+tail;
   }
   return 'Only issues with a direct workflow transition to this status will change; others are reported.';
 }
@@ -48,7 +67,7 @@ function statusConfirmBody(from,to,count){
   const change=count
     ? 'Move <b>'+count+'</b> selected issue(s) to <b style="color:#cd6c98">'+_esc(to||'—')+'</b>.'
     : '<b>'+_esc(from||'—')+'</b> &rarr; <b style="color:#cd6c98">'+_esc(to||'—')+'</b>';
-  return change+'<div style="color:#93818c;margin-top:8px;font-size:13px">'+statusTransitionHint(to)+'</div>';
+  return change+'<div style="color:#93818c;margin-top:8px;font-size:13px">'+statusTransitionHint(to,from)+'</div>';
 }
 function applyRowStatus(tr,status){
   if(!tr||!status)return;
@@ -510,7 +529,7 @@ async function saveDetailField(field,value,sel){
   if(field==='status'||field==='type'||field==='fixVersion'){
     const label=field==='fixVersion'?(shownValue||'— none —'):shownValue;
     const title=(field==='status'?'Change status':field==='type'?'Change type':'Change fix version')+' of '+key+'?';
-    const note=field==='status'?statusTransitionHint(shownValue):'This writes straight to Jira.';
+    const note=field==='status'?statusTransitionHint(shownValue,old):'This writes straight to Jira.';
     const ok=await confirmDialog({title:field==='status'?statusConfirmTitle(shownValue,key):title,html:'<b>'+(Array.isArray(old)?old.join(', '):(old||'—'))+'</b> &rarr; <b style="color:#cd6c98">'+_esc(label||'—')+'</b><div style="color:#93818c;margin-top:8px;font-size:13px">'+note+'</div>',confirm:field==='status'?statusConfirmButton(shownValue):'Change'});
     if(!ok){renderDetailFields(_descCur.fields);return;}
   }
@@ -1728,19 +1747,20 @@ async function createVersion(){
   }catch(e){toast('Error: '+e,false);}
   btn.disabled=false;
 }
-repairLegacyCurrentView();applyColOrder();loadViews();initOpenOnly();updSel();addSummaryButtons();addKeyCopyButtons();addDescViewers();addStatusEditors();addAssigneeEditors();addReporterEditors();addTypeEditors();addComponentEditors();addPriorityEditors();setupColDrag();
+repairLegacyCurrentView();applyColOrder();loadViews();initOpenOnly();updSel();addSummaryButtons();addKeyCopyButtons();addDescViewers();addStatusEditors();addAssigneeEditors();addReporterEditors();addTypeEditors();addComponentEditors();addPriorityEditors();setupColDrag();setupStatusViewport();
 try{if(window.lucide)lucide.createIcons();}catch(e){}
 function mkTS(el,opts){if(!window.TomSelect||el.tomselect)return null;const ph=(el.options[0]&&el.options[0].value==='')?el.options[0].text:'';return new TomSelect(el,Object.assign({allowEmptyOption:true,maxOptions:null,placeholder:ph},opts||{}));}
 function fitTomSelectDropdown(ts){
   if(!ts||!ts.dropdown||!ts.control)return;
-  const r=ts.control.getBoundingClientRect(),g=8,minH=150,maxH=280;
-  const below=window.innerHeight-r.bottom-g,above=r.top-g;
+  const r=ts.control.getBoundingClientRect(),g=8,minH=150,maxH=280,v=window.visualViewport;
+  const vw=v?v.width:window.innerWidth,vh=v?v.height:window.innerHeight,ox=v?v.offsetLeft:0,oy=v?v.offsetTop:0;
+  const below=vh-(r.bottom-oy)-g,above=r.top-oy-g;
   const up=below<minH&&above>below;
   const h=Math.max(72,Math.min(maxH,up?above:below));
-  const w=Math.max(r.width,180),left=Math.max(g,Math.min(r.left,window.innerWidth-w-g));
+  const w=Math.min(Math.max(r.width,180),vw-2*g),left=Math.max(g,Math.min(r.left-ox,vw-w-g));
   ts.dropdown.classList.toggle('ts-drop-up',up);
-  const y=up?Math.max(g,r.top-h-g):Math.min(r.bottom+g,window.innerHeight-h-g);
-  Object.assign(ts.dropdown.style,{width:w+'px',left:(left+window.scrollX)+'px',top:(y+window.scrollY)+'px',zIndex:'180'});
+  const y=up?Math.max(g,r.top-oy-h-g):Math.min(r.bottom-oy+g,vh-h-g);
+  Object.assign(ts.dropdown.style,{width:w+'px',left:(left+window.scrollX+ox)+'px',top:(y+window.scrollY+oy)+'px',zIndex:'180'});
   if(ts.dropdown_content)ts.dropdown_content.style.maxHeight=h+'px';
 }
 function openInlineTomSelect(ts){

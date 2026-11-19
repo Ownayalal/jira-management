@@ -1,0 +1,12 @@
+{
+  "task": "Title search recovery desktop/mobile browser check",
+  "targetId": "96CC673536CE5529DFC37BF3C5E41C9B",
+  "windowId": 1936328590,
+  "createdAt": "2026-11-11T04:25:18.660227+00:00",
+  "daemonName": "jirasearch1111",
+  "daemonPid": 41173,
+  "closed": true,
+  "daemonProcess": "Wed Nov 11 12:17:38 2026     /Users/mac/.local/share/uv/tools/browser-use/bin/python -m browser_harness.daemon",
+  "daemonCwd": "/Users/mac/Desktop/folder/jira-management",
+  "closedAt": "2026-11-11T04:25:24.365008+00:00"
+}

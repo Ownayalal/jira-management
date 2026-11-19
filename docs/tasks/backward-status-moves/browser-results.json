@@ -1,0 +1,45 @@
+{
+  "passed": true,
+  "viewportVerification": "Chrome emulation, not a physical device",
+  "interactionMethod": "Native DOM scroll, DOM clicks and select widget changes; physical touch gestures are not verified",
+  "scenarios": [
+    {
+      "surface": "desktop",
+      "cancelWrites": 0,
+      "move": [
+        "Blocked",
+        "New",
+        "Ready for Dev",
+        "Assigned",
+        "In Progress"
+      ],
+      "assignee": "original.user",
+      "errors": [],
+      "screenshot": "/Users/mac/Desktop/folder/jira-management/docs/tasks/backward-status-moves/desktop-confirmation.png"
+    },
+    {
+      "surface": "mobile",
+      "cancelWrites": 0,
+      "move": [
+        "Blocked",
+        "New",
+        "Ready for Dev",
+        "Assigned",
+        "In Progress"
+      ],
+      "assignee": "original.user",
+      "errors": [],
+      "screenshot": "/Users/mac/Desktop/folder/jira-management/docs/tasks/backward-status-moves/mobile-confirmation.png"
+    },
+    {
+      "surface": "mobile",
+      "case": "partial failure",
+      "lastVerifiedStatus": "New",
+      "move": [
+        "Blocked",
+        "New"
+      ],
+      "screenshot": "/Users/mac/Desktop/folder/jira-management/docs/tasks/backward-status-moves/mobile-partial-failure.png"
+    }
+  ]
+}

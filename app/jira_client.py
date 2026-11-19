@@ -1099,22 +1099,20 @@ def _transition_menu(key):
     return api_get(f"/rest/api/2/issue/{key}/transitions").get("transitions", [])
 
 
-def _transition_to_new_via_blocked(key, transitions):
-    blocked = _transition_match(transitions, "Blocked")
-    if not blocked:
-        return {"ok": False, "error": f"No direct transition to 'New' from here. Available: {_transition_names(transitions)}"}
-    res = _apply_transition_id(key, blocked["id"], "Blocked")
-    if not res.get("ok"):
-        return res
-    after_blocked = _transition_menu(key)
-    to_new = _transition_match(after_blocked, "New")
-    if not to_new:
-        return {"ok": False, "now": "Blocked",
-                "error": f"Moved to Blocked, but no transition to New was available. Available: {_transition_names(after_blocked)}"}
-    res = _apply_transition_id(key, to_new["id"], "New")
-    if not res.get("ok"):
-        return {"ok": False, "now": res.get("now") or "Blocked", "status": res.get("status"), "error": res.get("error") or "New transition failed"}
-    return {"ok": True, "now": "New", "path": ["Blocked", "New"]}
+def _apply_transition_step(key, transition):
+    """Keep the caller's verified path when a request or conflict check raises."""
+    try:
+        return _apply_transition_id(key, transition["id"], _transition_target(transition))
+    except Exception as exc:
+        try:
+            now = _issue_status(key)
+        except Exception:
+            now = None
+        return {"ok": False, "now": now, "error": str(exc)}
+
+
+def _transition_to_new_via_blocked(key, transitions, current=""):
+    return _transition_to_status_via_reset(key, "New", transitions, current)
 
 
 DONE_FORWARD_PATH = [
@@ -1132,6 +1130,40 @@ DONE_FORWARD_PATH = [
 ]
 
 
+def _is_backward_status_move(current, target):
+    order = {name.casefold(): i for i, name in enumerate(["New"] + DONE_FORWARD_PATH)}
+    return (current.casefold() in order and target.casefold() in order
+            and order[target.casefold()] < order[current.casefold()])
+
+
+def _transition_to_status_via_reset(key, target, transitions, current):
+    """Reset at most once, preserving assignment, then follow the permitted path."""
+    path = []
+    now, menu = current, transitions
+    for destination in ("Blocked", "New"):
+        if destination == "Blocked" and now.casefold() == "blocked":
+            continue
+        step = _transition_match(menu, target) or _transition_match(menu, destination)
+        if not step:
+            prefix = f"Moved to {' -> '.join(path)}, but " if path else ""
+            return {"ok": False, "now": now, "path": path,
+                    "error": f"{prefix}no permitted reset step to {destination} was available. Jira offers from {now}: {_transition_names(menu)}"}
+        result = _apply_transition_step(key, step)
+        if not result.get("ok"):
+            return {**result, "now": result.get("now", now), "path": path}
+        now = result["now"]
+        path.append(now)
+        if now.casefold() == target.casefold():
+            return {"ok": True, "now": now, "path": path}
+        try:
+            menu = _transition_menu(key)
+        except Exception as exc:
+            return {"ok": False, "now": now, "path": path,
+                    "error": f"Moved to {' -> '.join(path)}, but the next Jira transitions could not be loaded: {exc}"}
+    result = _transition_to_status_via_forward_path(key, target, menu, now, allow_pickup=False)
+    return {**result, "path": path + result.get("path", [])}
+
+
 def _next_forward_transition(transitions, target, visited):
     rank = {name.lower(): i for i, name in enumerate(DONE_FORWARD_PATH)}
     target_rank = rank.get(target.lower())
@@ -1147,21 +1179,21 @@ def _next_forward_transition(transitions, target, visited):
     return min(candidates, key=lambda item: item[0])[1] if candidates else None
 
 
-def _transition_to_status_via_forward_path(key, target, transitions, current=""):
+def _transition_to_status_via_forward_path(key, target, transitions, current="", allow_pickup=True):
     path = []
     visited = {current.casefold()} if current else set()
     menu = transitions
     for _ in range(len(DONE_FORWARD_PATH) + 1):
         direct = _transition_match(menu, target)
         if direct:
-            res = _apply_transition_id(key, direct["id"], _transition_target(direct))
+            res = _apply_transition_step(key, direct)
             if not res.get("ok"):
                 return {"ok": False, "now": res.get("now", path[-1] if path else current), "path": path,
                         "status": res.get("status"), "error": res.get("error") or f"{target} transition failed"}
             return {"ok": True, "now": res["now"], "path": path + [res["now"]]}
 
         nxt = _next_forward_transition(menu, target, visited)
-        if not nxt and (path[-1] if path else current) == "Ready for Dev":
+        if allow_pickup and not nxt and (path[-1] if path else current) == "Ready for Dev":
             pickup = _prepare_lynn_pickup(key)
             if pickup.get("ok"):
                 menu = pickup["menu"]
@@ -1175,7 +1207,7 @@ def _transition_to_status_via_forward_path(key, target, transitions, current="")
             return {"ok": False, "now": now, "path": path,
                     "error": f"{prefix}no safe forward transition path to {target} was available. Jira offers from {now or 'the current status'}: {_transition_names(menu)}"}
         name = _transition_target(nxt)
-        res = _apply_transition_id(key, nxt["id"], name)
+        res = _apply_transition_step(key, nxt)
         if not res.get("ok"):
             return {"ok": False, "now": res.get("now", path[-1] if path else current), "path": path,
                     "status": res.get("status"), "error": res.get("error") or f"{name} transition failed"}
@@ -1197,8 +1229,9 @@ def _do_transition(payload):
 
     Jira only allows valid workflow transitions. For target New, use a path
     through Blocked when Jira does not expose a direct transition. For forward
-    workflow moves, walk only through known forward progress statuses and never
-    through New, Blocked, or Cancelled.
+    workflow moves, walk only through known forward progress statuses. Backward
+    moves may reset through Blocked and New once, preserving assignment. Never
+    use Cancelled or Done as an intermediate reset shortcut.
     """
     key = payload.get("key"); target = (payload.get("status") or "").strip()
     if not key or not target:
@@ -1210,12 +1243,15 @@ def _do_transition(payload):
     match = _transition_match(trans, target)
     if not match:
         if target.lower() == "new":
-            result = _transition_to_new_via_blocked(key, trans)
+            result = _transition_to_new_via_blocked(key, trans, current)
             if not result.get("ok"):
                 return result
             path = result.get("path") or ["New"]
         elif target.lower() in {s.lower() for s in DONE_FORWARD_PATH}:
-            result = _transition_to_status_via_forward_path(key, target, trans, current)
+            if current.casefold() == "blocked" or _is_backward_status_move(current, target):
+                result = _transition_to_status_via_reset(key, target, trans, current)
+            else:
+                result = _transition_to_status_via_forward_path(key, target, trans, current)
             if not result.get("ok"):
                 return result
             path = result.get("path") or [target]

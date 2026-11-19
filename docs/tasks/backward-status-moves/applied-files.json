@@ -1,0 +1,33 @@
+{
+  "baseline": "4bbd8fadbafb7ba52369f6565799f4419e4e4e2b",
+  "files": [
+    {
+      "file": "README.md",
+      "sha256": "309a5aa7a0fc64bd0b0842cda1ac2aac0bdf75605bd5c00490dccaac465345f7"
+    },
+    {
+      "file": "app/jira_client.py",
+      "sha256": "27833f31e9524cf5dde885c75029011916e86baec3ee85a4a0f41713f526085d"
+    },
+    {
+      "file": "static/css/app.css",
+      "sha256": "cac9c882357cde0323f4d8bad5ce0ac7bbd3cb6a8d3e8eb80af25ca2d82d5af0"
+    },
+    {
+      "file": "static/js/app.js",
+      "sha256": "9eaabc04cd5fa42d60deeb8b6d5451bb18fd7bc102f3c0b4b417b092d2e76ff2"
+    },
+    {
+      "file": "tests/saved_views.test.cjs",
+      "sha256": "98c9d7473985e06893e4e6b4a248760f2ef954d24e0e70e9935bdf9b8365cc17"
+    },
+    {
+      "file": "tests/test_smoke.py",
+      "sha256": "645fa948d89a704699ea12ee763ff56697d41cde145496b0329cb5407327a4f7"
+    },
+    {
+      "file": "tests/test_backward_status_moves.py",
+      "sha256": "15aa5bfa6a072ce4972eab694f34997fb9f5ea864ca223a220fc087f959a01dc"
+    }
+  ]
+}

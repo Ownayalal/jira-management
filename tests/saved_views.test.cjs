@@ -47,6 +47,50 @@ test('Legacy Prod Testing filter is repaired and forward move hint matches behav
   assert.match(h.ctx.statusTransitionHint('Prod Testing'),/intermediate workflow statuses/);
   assert.match(h.ctx.statusTransitionHint('Prod Testing'),/until it reaches Prod Testing/);
 });
+
+test('Backward confirmation explains the reset and preserves assignment',()=>{
+  const h=harness();
+  vm.runInContext(section('function statusTransitionHint(', 'function applyRowStatus('),h.ctx);
+  const body=h.ctx.statusConfirmBody('Pending Verification','In Progress');
+  assert.match(body,/Blocked, then New if needed/);
+  assert.match(body,/assignee is preserved/);
+  assert.ok(!body.includes('temporarily assign'));
+  assert.equal(h.ctx.isBackwardStatusMove('Prod Testing','Ready for Deploy'),true);
+  assert.equal(h.ctx.isBackwardStatusMove('New','In Progress'),false);
+  assert.equal(h.ctx.isBackwardStatusMove('Unknown','In Progress'),false);
+});
+
+test('Status UI uses the visible viewport when mobile layout is wider',()=>{
+  const h=harness(),properties=new Map();
+  h.ctx.window.visualViewport={width:390,height:600,offsetLeft:12,offsetTop:80};
+  h.ctx.document.documentElement={style:{setProperty:(name,value)=>properties.set(name,value)}};
+  vm.runInContext(section('function updateStatusViewport()', 'function statusForwardOrder()'),h.ctx);
+  h.ctx.updateStatusViewport();
+  assert.equal(properties.get('--status-viewport-width'),'390px');
+  assert.equal(properties.get('--status-viewport-height'),'600px');
+  assert.equal(properties.get('--status-viewport-left'),'12px');
+  assert.equal(properties.get('--status-viewport-top'),'80px');
+});
+
+test('Bulk status UI retains each verified result after a partial failure',async()=>{
+  const h=harness(),makeRow=()=>({classList:{add(){},remove(){}}}),first=makeRow(),second=makeRow();
+  const checked=[{dataset:{key:'YOBO-7'},checked:true,closest:()=>first},{dataset:{key:'YOBO-8'},checked:true,closest:()=>second}];
+  const nodes={bulkstatus:{value:'In Progress'},bulkstatusbtn:{disabled:false},bulkprog:{classList:{add(){},remove(){}}},progtxt:{textContent:''}};
+  const calls=[],updates=[],toasts=[];
+  Object.assign(h.ctx,{document:{getElementById:id=>nodes[id]},visibleCheckedRows:()=>checked,selall:{checked:true},
+    applyRowStatus:(row,status)=>updates.push([row===first?'YOBO-7':'YOBO-8',status]),
+    statusConfirmTitle:()=>'',statusConfirmBody:()=>'',updSel(){},filt(){},toast:(...args)=>toasts.push(args),
+    fetch:async(url,options)=>{const payload=JSON.parse(options.body);calls.push(payload);return {json:async()=>payload.key==='YOBO-7'
+      ?{ok:true,now:'In Progress',path:['Blocked','New','Ready for Dev','Assigned','In Progress']}
+      :{ok:false,now:'Blocked',path:['Blocked'],error:'Next transition unavailable'}};}});
+  vm.runInContext(section('async function bulkStatus()', 'async function bulkType()'),h.ctx);
+  await h.ctx.bulkStatus();
+  assert.deepEqual(calls,[{key:'YOBO-7',status:'In Progress'},{key:'YOBO-8',status:'In Progress'}]);
+  assert.deepEqual(updates,[['YOBO-7','In Progress'],['YOBO-8','Blocked']]);
+  assert.equal(checked[0].checked,false);assert.equal(checked[1].checked,true);
+  assert.equal(nodes.bulkstatusbtn.disabled,false);
+  assert.ok(toasts.some(([message])=>message.includes('1 moved, 1 failed')));
+});
 test('Save keeps executed history/date query rather than unrun editor draft',async()=>{
   const jql='project = YOBO AND status CHANGED TO "Prod Tested" AFTER "2026/10/13 00:00" ORDER BY updated DESC';
   const h=harness({jql});await h.ctx.saveView();assert.equal(h.views()[0].jql,jql);

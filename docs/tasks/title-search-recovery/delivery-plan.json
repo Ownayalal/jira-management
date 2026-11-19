@@ -1,0 +1,42 @@
+{
+  "status": "complete_local",
+  "task": "Recover relevant tickets when title wording differs",
+  "repository": "/Users/mac/Desktop/folder/jira-management",
+  "developSha": "b2f0adec38dc07d20729bd08c34aea0007a1b1bd",
+  "originalHead": "4bbd8fadbafb7ba52369f6565799f4419e4e4e2b",
+  "scope": {
+    "uiOnly": false,
+    "backendChanges": true,
+    "databaseChanges": false,
+    "schemaMigrations": [],
+    "dataMigrationsOrSeeds": [],
+    "environmentOrConfigurationChanges": [],
+    "repositories": [
+      "jira-management"
+    ],
+    "deploymentOrder": "None; local source update only"
+  },
+  "jiraTicketCount": 0,
+  "jiraException": "Retain documented repository-specific local-app no-ticket exception",
+  "worktree": "/private/tmp/jira-management-title-search-recovery-20261111",
+  "branch": "fix/title-search-recovery-20261111",
+  "carryCurrentApplicationBaseline": true,
+  "applyVerifiedDeltaToOriginalCheckout": "Proposed; only after no-intervening-edit checks",
+  "commit": false,
+  "push": false,
+  "externalWrites": false,
+  "sharedServiceRestart": false,
+  "approval": "User: please proceed",
+  "appliedToOriginalCheckout": true,
+  "appliedFiles": 6,
+  "tests": {
+    "pytest": 209,
+    "javascriptBehaviorCases": 27,
+    "newSearchCases": 35,
+    "desktopBrowser": "passed",
+    "mobileViewportBrowser": "passed",
+    "physicalDevice": "unverified"
+  },
+  "resourcesCleaned": true,
+  "pendingApproval": null
+}

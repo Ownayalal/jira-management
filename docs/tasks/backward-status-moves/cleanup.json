@@ -1,0 +1,7 @@
+{
+  "mockServer": {"pid": 54411, "startTimeLocal": "2026-11-06 10:54:53 Asia/Singapore", "cwd": "/private/tmp/jira-management-backward-status-moves-20261106", "port": 18766, "stop": "Ctrl-C to the verified owned PTY", "exitCode": 0, "pidAbsent": true, "portReleased": true},
+  "browserConnection": {"name": "jiraback20261106", "pid": 57154, "startTimeLocal": "2026-11-06 10:59:55 Asia/Singapore", "cwd": "/Users/mac/Desktop/folder/jira-management", "command": "python -m browser_harness.daemon", "stop": "Supported --reload scoped to the task-owned name", "pidAbsent": true},
+  "browser": {"lastTargetId": "3DA9E4386A9A3D632BB524EA0C52D76C", "lastWindowId": 1936327356, "exactTargetClosed": true, "absenceVerified": true, "previousTargets": "Recorded closed in browser-ownership-history.json"},
+  "retained": ["Verified worktree and evidence", "User tabs, shared browser daemons, app servers, CMUX sessions and monitors"],
+  "liveJiraWrites": false
+}

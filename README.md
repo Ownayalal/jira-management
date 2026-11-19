@@ -74,6 +74,13 @@ Prod Tested → Pending Verification**. Status filters, inline/bulk controls and
 creation place Prod Testing in workflow order. Explicit destination moves use Jira's
 available transitions and verify each intermediate result; Jira permissions still apply.
 
+For backward destinations, the app prefers a direct transition. When none exists, it
+can reset through Blocked, then New if needed, and advance through permitted steps to
+the selected destination. The reset preserves the assignee and stops on unavailable
+steps, denied permissions, conflicting edits or unverifiable results, reporting the
+last verified status. An issue already in Blocked resumes without repeating Blocked.
+Forward moves do not automatically reset when their next step is unavailable.
+
 The deprecated monolith below does not provide the modern status-transition endpoint.
 The historical `ut_to_pv.sh` and `rfd_to_pv.sh` helpers expect a direct transition from
 Ready for Deploy to Pending Verification and are incompatible with the new intermediate
@@ -145,3 +152,7 @@ jira-management/
 
 - Built for Jira **Server / Data Center** (REST API v2, Bearer PAT auth).
 - Bulk edits run ~6 requests in parallel; a 20-ticket change takes a few seconds.
+
+## Similar-title recovery
+
+The main ticket search keeps its normal results first. If a search submitted through the search field finds none, it can show clearly labelled similar titles using meaningful word overlap. For example, a differently worded WhatsApp content-plan query can recover the current Marketing Calendar ticket. Filters still apply, and exact ticket keys and manually entered JQL retain their existing behavior. Include-description matching remains opt-in. Recovery checks at most 200 candidates and reports when that candidate set is incomplete; it is lexical matching rather than unrestricted semantic search. Jira failures show a retry action instead of appearing as a successful empty result.

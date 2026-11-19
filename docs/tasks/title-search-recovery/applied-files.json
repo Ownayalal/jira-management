@@ -1,0 +1,29 @@
+{
+  "files": [
+    {
+      "file": "README.md",
+      "sha256": "b0c6be2dfd470ca49ba7677ea2fe7935fe7737d5b54a137b4834d2005fe107db"
+    },
+    {
+      "file": "app/rendering.py",
+      "sha256": "fad75a4551d00dfff3af1237a00939368dab1fd6f56c24a5bd8009838f103451"
+    },
+    {
+      "file": "app/templates/index.html",
+      "sha256": "6ee7dc1ab7e0dcc5332d21b43da572dd4c121dc050bd01ae8f7fc3217fb51ad5"
+    },
+    {
+      "file": "static/css/app.css",
+      "sha256": "97889e59dbdc2a007f7e36c341701a8dc62b814aa11b98eceb969c6af86bd66c"
+    },
+    {
+      "file": "app/search.py",
+      "sha256": "07ad2e35b6452ebc41a10b65eebf4c59c3ae2b7438ee04337aed0591ff14d10e"
+    },
+    {
+      "file": "tests/test_search_recovery.py",
+      "sha256": "7aa5a1178d67236025d6d9680ddf2f0341a34fbec75da213a52bd18f61b9267c"
+    }
+  ],
+  "indexPreserved": true
+}

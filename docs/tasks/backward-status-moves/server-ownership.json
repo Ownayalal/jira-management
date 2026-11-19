@@ -1,0 +1,13 @@
+{
+  "task": "Backward status moves browser smoke",
+  "pid": 54411,
+  "startedAt": "2026-11-06T02:54:55.438389+00:00",
+  "command": [
+    "/Users/mac/Desktop/folder/jira-management/docs/tasks/backward-status-moves/mock_server.py"
+  ],
+  "cwd": "/private/tmp/jira-management-backward-status-moves-20261106",
+  "port": 18766,
+  "worktree": "/private/tmp/jira-management-backward-status-moves-20261106",
+  "externalHttp": "disabled",
+  "database": "disabled"
+}

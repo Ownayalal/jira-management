@@ -1,0 +1,20 @@
+[
+  {
+    "task": "Title search recovery browser fixture",
+    "pid": 41017,
+    "startedAt": "2026-11-11T04:17:24.767633+00:00",
+    "process": "Wed Nov 11 12:17:22 2026     /Library/Developer/CommandLineTools/Library/Frameworks/Python3.framework/Versions/3.9/Resources/Python.app/Contents/MacOS/Python /Users/mac/Desktop/folder/jira-management/docs/tasks/title-search-recovery/mock_server.py",
+    "cwd": "/private/tmp/jira-management-title-search-recovery-20261111",
+    "command": "/Users/mac/Desktop/folder/jira-management/docs/tasks/title-search-recovery/mock_server.py",
+    "port": 18767
+  },
+  {
+    "task": "Title search recovery browser fixture",
+    "pid": 42786,
+    "startedAt": "2026-11-11T04:19:51.902257+00:00",
+    "process": "Wed Nov 11 12:19:50 2026     /Library/Developer/CommandLineTools/Library/Frameworks/Python3.framework/Versions/3.9/Resources/Python.app/Contents/MacOS/Python /Users/mac/Desktop/folder/jira-management/docs/tasks/title-search-recovery/mock_server.py",
+    "cwd": "/private/tmp/jira-management-title-search-recovery-20261111",
+    "command": "/Users/mac/Desktop/folder/jira-management/docs/tasks/title-search-recovery/mock_server.py",
+    "port": 18767
+  }
+]

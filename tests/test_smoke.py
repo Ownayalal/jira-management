@@ -488,7 +488,7 @@ def test_static_js_served():
     assert "reset through Blocked automatically" in r.text
     assert "function statusConfirmTitle" in r.text
     assert "Move '+key+' to Done?" in r.text
-    assert "never through New, Blocked, or Cancelled" in r.text
+    assert "Forward moves never reset through New, Blocked, or Cancelled" in r.text
     assert "function versionTsOptions" in r.text
     assert "lockOptgroupOrder:true" in r.text
     assert "ver-rel-tag" in r.text

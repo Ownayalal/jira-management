@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Proposed title-search recovery</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#fff9fc;color:#44333e;font:15px system-ui,sans-serif}main{max-width:1050px;margin:36px auto;padding:0 20px}h1{font-size:22px;color:#c53878}p{line-height:1.5}.proposal{font-size:13px;color:#795c70}form{display:flex;gap:10px;margin:26px 0 16px}input{flex:1;min-width:0;border:1px solid #eac9da;border-radius:8px;padding:12px;font:inherit}button{min-height:44px;border:1px solid #d44785;border-radius:8px;padding:10px 16px;background:#d44785;color:white;font:inherit;cursor:pointer}button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid #335fe3;outline-offset:3px}.states{display:flex;gap:8px;flex-wrap:wrap}.states button{background:white;color:#9d285b}.notice{margin-top:22px;padding:15px;border:1px solid #edc7d9;border-radius:8px;background:white}.notice strong{display:block;margin-bottom:5px}.table{overflow:auto;margin-top:16px;background:white;border:1px solid #efd7e3;border-radius:8px}table{width:100%;border-collapse:collapse;min-width:540px}th,td{text-align:left;padding:16px;border-bottom:1px solid #f5e8ef}th{font-size:12px;color:#806979}td:nth-child(2){min-width:300px}a{color:#b92e6b}.status{white-space:nowrap;background:#0052cc;color:white;border-radius:5px;padding:5px 9px;font-size:12px}.recovery{margin-top:12px;display:flex;gap:10px;flex-wrap:wrap}@media(max-width:560px){main{margin:20px auto;padding:0 14px}form{flex-wrap:wrap}input{flex-basis:100%}form button{width:100%}h1{font-size:20px}}
+</style>
+<main>
+<p class="proposal">PROPOSED UI · Illustrative result from verified Jira evidence · No Jira connection</p>
+<h1>Find a ticket</h1>
+<form onsubmit="event.preventDefault();show('results')"><input aria-label="Search tickets" value="WhatsApp agent cannot save content plans to Marketing Calendar"><button>Search</button></form>
+<div class="states" aria-label="Preview states"><button type="button" onclick="show('results')">Similar results</button><button type="button" onclick="show('empty')">No results</button><button type="button" onclick="show('error')">Search error</button></div>
+<div id="feedback" class="notice" role="status" aria-live="polite"></div>
+<div id="matches" class="table"><table><thead><tr><th>Key</th><th>Summary</th><th>Status</th></tr></thead><tbody><tr><td><a href="https://jira.jetdevs.com/browse/YOBO-4065" target="_blank" rel="noopener">YOBO-4065</a></td><td>Saving WhatsApp content plans to Marketing Calendar requires manual entry</td><td><span class="status">In Progress</span></td></tr></tbody></table></div>
+<p class="proposal">Production placement: notice above the existing ticket table. Existing filters and issue actions remain available. Mobile retains the existing horizontally scrollable table. This preview does not demonstrate browser or device verification.</p>
+</main>
+<script>
+function show(state){document.getElementById('matches').hidden=state!=='results';document.getElementById('feedback').innerHTML=state==='results'?'<strong>Similar titles</strong>No full-word matches. Showing similar titles.':state==='empty'?'<strong>No relevant tickets found</strong>Try fewer distinctive words or a ticket key.': '<strong>Search could not finish</strong>Your search is preserved.<div class="recovery"><button type="button" onclick="show(\'results\')">Retry search</button></div>';}
+show('results');
+</script></html>
