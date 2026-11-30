@@ -1,0 +1,13 @@
+{
+  "files": [
+    {
+      "file": "app/templates/index.html",
+      "sha256": "a72eda39682675f71650c5ac95ff2c19eecd39723d48539204a28f6fbc0a234a"
+    },
+    {
+      "file": "static/css/app.css",
+      "sha256": "d89984bed1105aedb840299bf92d3418e1276bf91c2a397903c461d9c69e205d"
+    }
+  ],
+  "indexPreserved": true
+}

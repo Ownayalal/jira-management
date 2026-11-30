@@ -1,0 +1,46 @@
+{
+  "status": "complete_local",
+  "task": "Compact fix-version column with readable wrapping",
+  "repository": "/Users/mac/Desktop/folder/jira-management",
+  "originalHead": "5992bd1e89768b1f97e7d60f242375e1995ed683",
+  "developSha": "b2f0adec38dc07d20729bd08c34aea0007a1b1bd",
+  "scope": {
+    "uiOnly": true,
+    "backendChanges": false,
+    "databaseChanges": false,
+    "schemaMigrations": [],
+    "dataMigrationsOrSeeds": [],
+    "environmentOrConfigurationChanges": [],
+    "repositories": [
+      "jira-management"
+    ],
+    "deploymentOrder": "None"
+  },
+  "sourceFiles": [
+    "static/css/app.css",
+    "app/templates/index.html"
+  ],
+  "columnWidthTargetCssPixels": 200,
+  "carryCommittedApplicationBaseline": "5992bd1e89768b1f97e7d60f242375e1995ed683",
+  "applyVerifiedDeltaToOriginalCheckout": true,
+  "jiraTicketCount": 0,
+  "commit": false,
+  "push": false,
+  "externalWrites": false,
+  "sharedServiceRestart": false,
+  "approval": "User: yes please",
+  "worktree": "/private/tmp/jira-management-compact-fix-version-20261130",
+  "branch": "fix/compact-fix-version-20261130",
+  "appliedToOriginalCheckout": true,
+  "appliedFiles": 2,
+  "tests": {
+    "pytest": 209,
+    "desktopBrowser": "passed",
+    "mobileViewportBrowser": "passed",
+    "redGreenBrowserRegression": true,
+    "physicalDevice": "unverified"
+  },
+  "independentReview": "No findings",
+  "resourcesCleaned": true,
+  "pendingApproval": null
+}

@@ -1,0 +1,14 @@
+[
+  {
+    "task": "Compact fix-version column browser regression",
+    "targetId": "E2A969A12DB55F9C73D3E727E0CB82F8",
+    "windowId": 1936332752,
+    "createdAt": "2026-11-30T04:26:48.170372+00:00",
+    "daemonName": "jirafixcol1130",
+    "daemonPid": 44856,
+    "closed": true,
+    "daemonProcess": "Mon Nov 30 12:26:43 2026     /Users/mac/.local/share/uv/tools/browser-use/bin/python -m browser_harness.daemon",
+    "cwd": "/Users/mac/Desktop/folder/jira-management",
+    "closedAt": "2026-11-30T04:26:49.802377+00:00"
+  }
+]

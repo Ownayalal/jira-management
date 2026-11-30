@@ -76,7 +76,9 @@ tbody tr:hover td{background:var(--pink-soft)}
 tbody tr:last-child td{border-bottom:0}
 td.key a{font-weight:700;color:var(--pink-deep);text-decoration:none;white-space:nowrap}td.key a:hover{text-decoration:underline}
 td.summary{min-width:240px;color:var(--ink)}
-td.fixv{white-space:nowrap}td.fixv .curfix{font-weight:700;color:var(--pink-ink);display:block;margin-bottom:4px}
+#t th.fixv,#t td.fixv{width:200px;min-width:200px;max-width:200px;white-space:normal}
+td.fixv .curfix{font-weight:700;color:var(--pink-ink);display:block;width:176px;margin-bottom:4px;white-space:normal;overflow-wrap:anywhere}
+#t td.fixv select.fixsel,#t td.fixv .ts-wrapper{width:176px;min-width:0;max-width:176px}
 select.fixsel{font-size:11px;padding:4px 6px;border:1px solid var(--line-2);border-radius:7px;max-width:160px;background:var(--surface);color:var(--ink-soft)}
 td.date{white-space:nowrap;color:var(--muted)}
 .badge{color:#fff;padding:3px 9px;border-radius:7px;font-size:11px;font-weight:600;white-space:nowrap;display:inline-block;box-shadow:var(--shadow-sm)}

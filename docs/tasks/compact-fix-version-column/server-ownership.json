@@ -1,0 +1,9 @@
+{
+  "task": "Compact fix-version column",
+  "pid": 44803,
+  "startedAt": "2026-11-30T04:26:40.272393+00:00",
+  "process": "Mon Nov 30 12:26:38 2026     /Library/Developer/CommandLineTools/Library/Frameworks/Python3.framework/Versions/3.9/Resources/Python.app/Contents/MacOS/Python /Users/mac/Desktop/folder/jira-management/docs/tasks/compact-fix-version-column/mock_server.py",
+  "cwd": "/private/tmp/jira-management-compact-fix-version-20261130",
+  "command": "/Users/mac/Desktop/folder/jira-management/docs/tasks/compact-fix-version-column/mock_server.py",
+  "port": 18768
+}

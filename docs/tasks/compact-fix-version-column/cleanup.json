@@ -1,0 +1,34 @@
+{
+  "verifiedAt": "2026-11-30T04:29:26.639069+00:00",
+  "server": {
+    "task": "Compact fix-version column",
+    "pid": 44803,
+    "startedAt": "2026-11-30T04:26:40.272393+00:00",
+    "process": "Mon Nov 30 12:26:38 2026     /Library/Developer/CommandLineTools/Library/Frameworks/Python3.framework/Versions/3.9/Resources/Python.app/Contents/MacOS/Python /Users/mac/Desktop/folder/jira-management/docs/tasks/compact-fix-version-column/mock_server.py",
+    "cwd": "/private/tmp/jira-management-compact-fix-version-20261130",
+    "command": "/Users/mac/Desktop/folder/jira-management/docs/tasks/compact-fix-version-column/mock_server.py",
+    "port": 18768,
+    "exited": true,
+    "portReleased": true
+  },
+  "browser": {
+    "task": "Compact fix-version column browser regression",
+    "targetId": "5CE5FF7068665984557A9B999DF79213",
+    "windowId": 1936332755,
+    "createdAt": "2026-11-30T04:27:12.369865+00:00",
+    "daemonName": "jirafixcol1130",
+    "daemonPid": 44856,
+    "closed": true,
+    "daemonProcess": "Mon Nov 30 12:26:43 2026     /Users/mac/.local/share/uv/tools/browser-use/bin/python -m browser_harness.daemon",
+    "cwd": "/Users/mac/Desktop/folder/jira-management",
+    "closedAt": "2026-11-30T04:27:23.409962+00:00",
+    "daemonExited": true,
+    "allRecordedTargetsClosed": true
+  },
+  "verification": "ps found neither owned PID; lsof found no listener on18768",
+  "retained": [
+    "isolated worktree and evidence",
+    "user Chrome and tabs",
+    "existing app servers, shared browser daemons, monitors and CMUX sessions"
+  ]
+}

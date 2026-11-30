@@ -1,0 +1,61 @@
+[
+  {
+    "passed": false,
+    "scenarios": [
+      {
+        "surface": "desktop",
+        "mode": "Tom Select",
+        "layout": [
+          {
+            "width": 776.15625,
+            "text": "CRM 1.21",
+            "textHeight": 18,
+            "lineHeight": 18,
+            "textOverflow": false,
+            "cellOverflow": false,
+            "controlWidth": 754.15625
+          },
+          {
+            "width": 776.15625,
+            "text": "Merchant Portal extended release candidate for November 2026",
+            "textHeight": 18,
+            "lineHeight": 18,
+            "textOverflow": false,
+            "cellOverflow": false,
+            "controlWidth": 754.15625
+          },
+          {
+            "width": 776.15625,
+            "text": "Merchant Portal 1.35, Global Site 1.22, CRM 1.21",
+            "textHeight": 18,
+            "lineHeight": 18,
+            "textOverflow": false,
+            "cellOverflow": false,
+            "controlWidth": 754.15625
+          },
+          {
+            "width": 776.15625,
+            "text": "VeryLongReleaseIdentifierWithoutSpacesVeryLongReleaseIdentifierWithoutSpacesVeryLongReleaseIdentifierWithoutSpaces",
+            "textHeight": 18,
+            "lineHeight": 18,
+            "textOverflow": false,
+            "cellOverflow": false,
+            "controlWidth": 754.15625
+          },
+          {
+            "width": 776.15625,
+            "text": "\u2014",
+            "textHeight": 18,
+            "lineHeight": 18,
+            "textOverflow": false,
+            "cellOverflow": false,
+            "controlWidth": 754.15625
+          }
+        ]
+      }
+    ],
+    "verification": "Actual responsive app with offline Jira, Chrome viewport emulation; no physical device or live writes",
+    "error": "Column should be about 200px: [{\"width\": 776.15625, \"text\": \"CRM 1.21\", \"textHeight\": 18, \"lineHeight\": 18, \"textOverflow\": false, \"cellOverflow\": false, \"controlWidth\": 754.15625}, {\"width\": 776.15625, \"text\": \"Merchant Portal extended release candidate for November 2026\", \"textHeight\": 18, \"lineHeight\": 18, \"textOverflow\": false, \"cellOverflow\": false, \"controlWidth\": 754.15625}, {\"width\": 776.15625, \"text\": \"Merchant Portal 1.35, Global Site 1.22, CRM 1.21\", \"textHeight\": 18, \"lineHeight\": 18, \"textOverflow\": false, \"cellOverflow\": false, \"controlWidth\": 754.15625}, {\"width\": 776.15625, \"text\": \"VeryLongReleaseIdentifierWithoutSpacesVeryLongReleaseIdentifierWithoutSpacesVeryLongReleaseIdentifierWithoutSpaces\", \"textHeight\": 18, \"lineHeight\": 18, \"textOverflow\": false, \"cellOverflow\": false, \"controlWidth\": 754.15625}, {\"width\": 776.15625, \"text\": \"\\u2014\", \"textHeight\": 18, \"lineHeight\": 18, \"textOverflow\": false, \"cellOverflow\": false, \"controlWidth\": 754.15625}]",
+    "runtimeErrors": []
+  }
+]
